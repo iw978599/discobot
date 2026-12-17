@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AudioEngine } from '../src/hooks/browserAudio';
+import { AudioEngine, NEAR_SILENT } from '../src/hooks/browserAudio';
 import { AUX_DEFAULT, AUX_KIND_DEFAULT, auxBuses, auxRate, auxSeconds, sanitizeAux } from '../src/services/auxSettings';
 import { guestSends } from '../src/services/guests';
 import { sanitizeEffects, sanitizeSends, sanitizeSynthParams } from '../src/services/projectSanitization';
@@ -9,6 +9,8 @@ import type { EffectsLoopState } from '../src/types';
 
 class Param {
   value = 0;
+  // As a real one says: a gain's is 1, and the engine floors only a level glided to 0.
+  defaultValue = 0;
   setTargetAtTime(value: number) { this.value = value; }
   setValueAtTime(value: number) { this.value = value; }
   linearRampToValueAtTime(value: number) { this.value = value; }
@@ -32,7 +34,7 @@ class Context {
   audioWorklet = { addModule: async () => {} };
   resume = async () => {};
   close = async () => { this.state = 'closed'; };
-  createGain = () => { const node = this.node('gain'); node.gain.value = 1; return node; };
+  createGain = () => { const node = this.node('gain'); node.gain.value = 1; node.gain.defaultValue = 1; return node; };
   createDynamicsCompressor = () => this.node('limiter');
   createWaveShaper = () => this.node('shaper');
   createDelay = () => this.node('delay');
@@ -87,7 +89,7 @@ test('a send to an aux bus is the lane\'s send, its level the bus\'s, and the re
   assert.ok(ctx().nodes.length > before, 'bus B is a Hall to start with');
   const sends = (lane.output as unknown as Node).connections.slice(1);
   assert.equal(sends.length, 7);
-  assert.equal(sends[5].gain.value, 0, 'bus A has no send');
+  assert.equal(sends[5].gain.value, NEAR_SILENT, 'bus A has no send');
   assert.equal(sends[6].gain.value, 0.25, 'the send is its level times the lane\'s return');
   await engine.dispose();
 });

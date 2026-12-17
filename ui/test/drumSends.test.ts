@@ -7,7 +7,7 @@ import { sanitizeDrums } from '../src/services/projectSanitization.ts';
 import { LocalProjectService } from '../src/services/localService.ts';
 import { contentHash } from '../src/services/projectSync.ts';
 import { DRUM_PARAMS, fromUnit, parseTarget, targetLabel } from '../src/services/paramTargets.ts';
-import { AudioEngine } from '../src/hooks/browserAudio.ts';
+import { AudioEngine, NEAR_SILENT } from '../src/hooks/browserAudio.ts';
 import { type ExportArrangement, renderArrangement, renderDrumMixes, renderDrums } from '../src/services/wavExport.ts';
 import type { DrumState, EffectsLoopState } from '../src/types.ts';
 
@@ -305,7 +305,7 @@ test('an export sends the kit to its effects as it always did, and a held-back d
 // Enough of a live context for a lane.
 class LiveNode {
   to: LiveNode[] = [];
-  gain = { value: 1, setTargetAtTime(value: number) { this.value = value; } };
+  gain = { value: 1, defaultValue: 1, setTargetAtTime(value: number) { this.value = value; } };
   frequency = { value: 0, setTargetAtTime() {} }; Q = { value: 0 }; delayTime = { value: 0, setTargetAtTime() {} };
   threshold = { value: 0 }; knee = { value: 0 }; ratio = { value: 0 }; attack = { value: 0 }; release = { value: 0 };
   curve?: Float32Array; oversample?: string; type?: string; buffer?: unknown; channelCount?: number; channelCountMode?: string;
@@ -336,7 +336,7 @@ test('live, the drums\' delay and reverb sends are fed from mixes of their own, 
     assert.ok(delay && reverb && delay !== reverb);
     assert.equal(ducker.to.length, 6, 'the kit goes to the master and to drive, phaser, chorus and the two aux buses');
     lane.setSends({ reverb: 0.8, delay: 0.6, drive: 0.5, phaser: 0.4, chorus: 0.3 }, 0.5);
-    assert.deepEqual(ducker.to.slice(1).map(node => node.gain.value), [0.25, 0.2, 0.15, 0, 0]);
+    assert.deepEqual(ducker.to.slice(1).map(node => node.gain.value), [0.25, 0.2, 0.15, NEAR_SILENT, NEAR_SILENT]);
     // Each mix: the lane's volume, the switch that hands the kit to a guest, its ducking, then the kit's send to that effect.
     const sendOf = (tap: LiveNode) => { assert.equal(tap.to.length, 1); assert.equal(tap.to[0].to.length, 1); assert.equal(tap.to[0].to[0].to.length, 1); return tap.to[0].to[0].to[0]; };
     assert.equal(sendOf(delay).gain.value, 0.3, 'the kit\'s delay send is the level of the delay mix');

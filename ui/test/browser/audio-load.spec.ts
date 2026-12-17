@@ -102,11 +102,6 @@ const setSwitch = async (page: Page, name: string, on: boolean) => {
   await expect(toggle).toHaveAttribute('aria-checked', String(on));
 };
 const setEffects = (page: Page, on: boolean) => setSwitch(page, 'Effects loop enabled', on);
-const roomReverb = (page: Page) => page.getByLabel('Reverb kind', { exact: true }).selectOption('room');
-// The same silence by another road: the loop left on and each of its five effects switched off.
-const eachEffectOff = async (page: Page) => {
-  for (const name of ['Drive', 'Phaser', 'Delay', 'Chorus', 'Reverb']) await setSwitch(page, `${name} enabled`, false);
-};
 
 // The example guest stands in for Axis Stack (another site, which a test never loads): it takes the
 // kit and plays it back unchanged, so the drums make the same trip out to a frame and back.
@@ -122,25 +117,19 @@ const addGuest = async (page: Page, testInfo: TestInfo, voiceLabel: 'Drums' | 'N
   await expect(voice.locator('option', { hasText: 'Drums' })).not.toHaveCount(0);
   await voice.selectOption({ label: voiceLabel });
 };
-const mute = (page: Page, lane: number) => page.getByRole('button', { name: `Mute Synth ${lane}`, exact: true }).click();
 
 // Each condition on a page of its own, so nothing one leaves behind is counted against the next, and
 // its rounds one after another on that page, so a page that gets slower as it plays shows as rounds
 // that climb.
 const CONDITIONS: Array<{ name: string; song: string; scene: string; set: (page: Page, testInfo: TestInfo) => Promise<void> }> = [
   { name: 'fracture: guest holds the drums', song: 'Fracture Line', scene: 'Drop', set: (page, info) => addGuest(page, info, 'Drums') },
-  { name: 'fracture: guest present, drums in the mix', song: 'Fracture Line', scene: 'Drop', set: (page, info) => addGuest(page, info, 'None') },
   { name: 'fracture: no guest', song: 'Fracture Line', scene: 'Drop', set: async () => {} },
   { name: 'fracture: no guest, effects off', song: 'Fracture Line', scene: 'Drop', set: page => setEffects(page, false) },
-  { name: 'fracture: no guest, loop on, each effect off', song: 'Fracture Line', scene: 'Drop', set: eachEffectOff },
-  // Which effect: its reverb is a Hall (feedback loops of native nodes), and so is its aux B.
-  { name: 'fracture: no guest, reverb a Room', song: 'Fracture Line', scene: 'Drop', set: roomReverb },
-  { name: 'fracture: no guest, reverb a Room, effects off', song: 'Fracture Line', scene: 'Drop', set: async page => { await roomReverb(page); await setEffects(page, false); } },
-  { name: 'fracture: no guest, only the delay off', song: 'Fracture Line', scene: 'Drop', set: page => setSwitch(page, 'Delay enabled', false) },
+  // One effect off was as bad as all of them (2026-12-17): its level glided to nothing, and stuck
+  // among the denormal numbers. Kept to show that it stays fixed (`glide` in browserAudio.ts).
   { name: 'fracture: no guest, only the reverb off', song: 'Fracture Line', scene: 'Drop', set: page => setSwitch(page, 'Reverb enabled', false) },
+  { name: 'fracture: no guest, only the delay off', song: 'Fracture Line', scene: 'Drop', set: page => setSwitch(page, 'Delay enabled', false) },
   { name: 'edge: as it is', song: 'Edge of the Room', scene: 'Stabs', set: async () => {} },
-  { name: 'edge: Surge lanes muted', song: 'Edge of the Room', scene: 'Stabs', set: async page => { await mute(page, 1); await mute(page, 2); } },
-  { name: 'edge: effects off', song: 'Edge of the Room', scene: 'Stabs', set: page => setEffects(page, false) },
 ];
 
 for (const condition of CONDITIONS) {

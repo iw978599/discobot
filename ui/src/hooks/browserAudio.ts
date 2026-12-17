@@ -9,8 +9,19 @@ const limit = (v: number | undefined, min: number, max: number, fallback = min) 
   v !== undefined && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
 // How fast a send moves to a step's automated level, live and in export.
 export const SEND_GLIDE = 0.005;
-const smooth = (p: AudioParam, value: number, ctx: AudioContext) =>
-  p.setTargetAtTime(value, ctx.currentTime, 0.015);
+// A glide to silence never arrives: setTargetAtTime closes on 0 by a share of what is left each
+// sample, so a level glided to 0 sinks into the denormal numbers below a float's smallest and can
+// stay there, and every sample through it is then many times slower to work out. With one effect
+// switched off, Fracture Line ran late over ten times as often on GitHub's machine (2026-12-17,
+// audio-load.spec.ts). So live, a level glides to NEAR_SILENT instead, 140 dB down, far under
+// what a 16-bit file can hold, and an ordinary number. A parameter whose own default is 0 (a
+// delay's time, a shelf's gain in dB) means something by 0 and is glided there as asked. Exports
+// set their levels without gliding (only a step's send glides there) and are unchanged.
+export const NEAR_SILENT = 1e-7;
+export const glide = (param: AudioParam, value: number, at: number, timeConstant: number) =>
+  param.setTargetAtTime(value === 0 && param.defaultValue !== 0 ? NEAR_SILENT : value, at, timeConstant);
+const smooth = (p: AudioParam, value: number, ctx: AudioContext) => glide(p, value, ctx.currentTime, 0.015);
+const towards = glide;
 type EffectName = keyof FxSendLevels;
 
 // Sidechain-style ducking: pull a gain down at a kick and let it swell back. Live playback
@@ -105,7 +116,7 @@ export function createWow(ctx: BaseAudioContext, time: AudioParam) {
     set(amount: number, at?: number) {
       const level = limit(amount, 0, 1);
       for (const [param, most] of [[wowDepth.gain, WOW_SECONDS], [flutterDepth.gain, FLUTTER_SECONDS]] as const) {
-        if (at === undefined) param.value = level * most; else param.setTargetAtTime(level * most, at, 0.05);
+        if (at === undefined) param.value = level * most; else glide(param, level * most, at, 0.05);
       }
     },
     oscillators: [wow, flutter],
@@ -260,7 +271,7 @@ export function createHallReverb(ctx: BaseAudioContext) {
   const set = (reverb: EffectsLoopState['reverb'], at?: number) => {
     const put = (param: AudioParam, value: number, glide = 0.015) => {
       if (at === undefined) param.value = value;
-      else param.setTargetAtTime(value, at, glide);
+      else towards(param, value, at, glide);
     };
     put(pre.delayTime, limit(reverb.preDelay, 0, MAX_PRE_DELAY), 0.05);
     for (const side of sides) put(side.level.gain, hallLevel(reverb.decay, reverb.damping));
@@ -328,7 +339,7 @@ export function createSpringReverb(ctx: BaseAudioContext) {
   const set = (reverb: EffectsLoopState['reverb'], at?: number) => {
     const put = (param: AudioParam, value: number, glide = 0.015) => {
       if (at === undefined) param.value = value;
-      else param.setTargetAtTime(value, at, glide);
+      else towards(param, value, at, glide);
     };
     put(pre.delayTime, limit(reverb.preDelay, 0, MAX_PRE_DELAY), 0.05);
     for (const tank of tanks) {
@@ -356,7 +367,7 @@ export interface AuxEffect {
 export function createAuxEffect(ctx: BaseAudioContext, kind: AuxKind): AuxEffect {
   const put = (param: AudioParam, value: number, at?: number) => {
     if (at === undefined) param.value = value;
-    else param.setTargetAtTime(value, at, 0.015);
+    else glide(param, value, at, 0.015);
   };
   if (kind === 'hall') {
     const hall = createHallReverb(ctx);
@@ -862,7 +873,7 @@ export class AudioEngine {
         for (const name of Object.keys(sends) as EffectName[]) {
           const level = limit(values[name], 0, 1) * limit(returnLevel, 0, 1);
           if (time === undefined) smooth(sends[name].gain, level, ctx);
-          else sends[name].gain.setTargetAtTime(level, Math.max(time, ctx.currentTime), SEND_GLIDE);
+          else glide(sends[name].gain, level, Math.max(time, ctx.currentTime), SEND_GLIDE);
         }
       },
       // A picture of the lane's sound (roadmap 21): after its level and its inserts, before its
