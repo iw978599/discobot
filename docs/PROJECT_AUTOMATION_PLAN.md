@@ -69,7 +69,13 @@ Sound is not verified by tests: say "not verified by ear".
 
 ## How far it has got
 
-- 2026-12-17: the plan written. Stage 1 being built.
+- 2026-12-17: the plan written. Stage 1 built: `scene.fxAutomation` and its operation, `services/fxAutomation.ts`, `AudioEngine.automateEffects`, the
+  export timeline in `connectEffects`, `FxAutomationRow` under the effects unit with the drum grid's bar choice, and Auto (`FX_PASS_KEY`). Unit
+  tests: `fxAutomation.test.ts` (checks, resizing, live and export agree, a project without any exports as before, the live engine) and the cases
+  in `storeEdits.test.ts` and `storeOps.test.ts`; `fx-automation.spec.ts` is written and parsed, and left to the checks on GitHub. Not verified by
+  ear, and not run in a browser on this machine. Choices beyond the plan: the operation names no scene (it is the open scene's, like
+  `scene.signature`); a scene's list is fitted to its bars at `commitScene` (it goes round again when the scene grows, as a drum's does);
+  an effect that is switched off stays off whatever a step says; an aux bus automated up from nothing is built in an export.
 - WebAssembly for the synth was tried first, the same day, and not taken: an AssemblyScript build
   of the voice's hot path was at best 1.04 times as fast as the JavaScript (the maths functions
   `tanh`, `tan` and `2 ** x` are about two thirds of a voice's time, and are no faster there). Fast

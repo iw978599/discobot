@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import type { Automation, DrumRow, DrumSettings, Pattern, SynthParameters } from '../types';
+import type { Automation, DrumRow, DrumSettings, EffectsLoopState, Pattern, SynthParameters } from '../types';
 import { AUTOMATABLE, MAX_AUTOMATED, describeRange, toUnit } from '../services/automation';
 import { DRUM_AUTOMATABLE } from '../services/drumAutomation';
+import { FX_AUTOMATABLE, FX_PARAMS, fxOwnValue } from '../services/fxAutomation';
 import { DRUM_PARAMS, LANE_PARAMS, fromUnit, type ParamRange } from '../services/paramTargets';
 import { surgePatch } from '../services/surgePatches';
 import { barSteps, onBeat, stepsAcross } from '../services/patternLength';
-import { usePlayheadMark } from '../hooks/usePlayhead';
+import { usePlayhead, usePlayheadMark } from '../hooks/usePlayhead';
+import { useFolded } from './UnitFold';
 
 // What the row needs to know about whose automation it draws: a lane's or a drum's.
 interface AutomationEditorProps {
   // Whose playhead lights the bar being played.
-  playheadLane: number | 'drums';
+  playheadLane: number | 'drums' | 'fx';
   // The name of the select, and what precedes each setting's name in the names of the strip and its steps.
   pickLabel: string;
   namePrefix: string;
-  // 'lane' or 'drum', for the hints.
+  // 'lane' or 'drum', for the hints, and the word before it.
   noun: string;
+  article?: string;
   automation: Automation | undefined;
   // The number of steps in the whole pattern.
   count: number;
@@ -46,7 +49,7 @@ const within = (unit: number) => Math.max(0, Math.min(1, unit));
 // bar on show, as tall as the value, and nothing where the step has none. It is laid out on the
 // lane's own columns, so each bar stands under its step. Which parameter is on show is this
 // row's own; everything else is the pattern's.
-function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, automation, count, choices, max, rangeOf, labelOf, restOf, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear, className }: AutomationEditorProps) {
+function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, article = 'a', automation, count, choices, max, rangeOf, labelOf, restOf, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear, className }: AutomationEditorProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState('');
   const [erasing, setErasing] = useState(false);
@@ -140,7 +143,7 @@ function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, automatio
               {automated.map(entry => <option key={entry} value={entry}>{nameOf(entry)}</option>)}
             </optgroup>
           )}
-          <optgroup label={full ? `Add… (a ${noun} can automate ${max === 8 ? 'eight' : max})` : 'Add…'}>
+          <optgroup label={full ? `Add… (${article} ${noun} can automate ${max === 8 ? 'eight' : max})` : 'Add…'}>
             {choices.filter(entry => !automated.includes(entry)).map(entry => <option key={entry} value={entry} disabled={full}>{nameOf(entry)}</option>)}
           </optgroup>
         </select>
@@ -190,7 +193,7 @@ function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, automatio
           className={recording ? 'rack-btn on' : 'rack-btn'}
           aria-pressed={recording}
           aria-label="Record automation"
-          title={`Auto: while the song plays, turning one of a ${noun}'s knobs is written into its pattern step by step, and the sound's own setting stays where it was. Stop, or Auto switched off, ends the pass; one Undo takes the whole pass back`}
+          title={`Auto: while the song plays, turning one of ${article} ${noun}'s knobs is written into its pattern step by step, and the sound's own setting stays where it was. Stop, or Auto switched off, ends the pass; one Undo takes the whole pass back`}
           onClick={() => onRecordingChange(!recording)}
         >
           Auto
@@ -252,5 +255,49 @@ export function DrumAutomationRow({ instrument, name, settings, automation, coun
       isPlaying={isPlaying} firstStep={firstStep} visibleSteps={visibleSteps} signature={signature}
       recording={recording} onRecordingChange={onRecordingChange} onDraw={onDraw} onClear={onClear}
     />
+  );
+}
+
+// The effects unit's automation (docs/PROJECT_AUTOMATION_PLAN.md): one effects knob's values through the open scene, a bar
+// at a time with the drum grid's bar choice. A step with no value plays the knob where the project has it.
+export function FxAutomationRow({ loop, automation, bars, isPlaying, signature, recording, onRecordingChange, onDraw, onClear }: {
+  loop: EffectsLoopState; automation: Automation | undefined; bars: number; isPlaying: boolean; signature: unknown;
+  recording: boolean; onRecordingChange: (recording: boolean) => void; onDraw: (key: string, steps: number[], value: number | null) => void; onClear: (key: string) => void;
+}) {
+  const folded = useFolded('effects');
+  const perBar = barSteps(signature);
+  const [viewBar, setViewBar] = useState(0);
+  const [follow, setFollow] = useState(false);
+  const barAtPlayhead = usePlayhead('fx', step => Math.max(0, Math.floor(step / perBar)));
+  const playingBar = isPlaying ? barAtPlayhead : null;
+  const shownBar = Math.min(bars - 1, follow && playingBar !== null ? playingBar : viewBar);
+  if (folded) return null;
+  return (
+    <div className="fx-auto" role="group" aria-label="Effects automation">
+      {bars > 1 && (
+        <div className="rack-row fx-auto-bars">
+          <span className="bar-tabs" role="group" aria-label="Effects bar on show">
+            {Array.from({ length: bars }, (_, bar) => (
+              <button
+                key={bar}
+                className={`rack-btn ${bar === shownBar ? 'on' : ''} ${bar === playingBar ? 'playing' : ''}`}
+                aria-label={`Effects bar ${bar + 1}`}
+                aria-pressed={bar === shownBar}
+                onClick={() => { setViewBar(bar); setFollow(false); }}
+              >
+                {bar + 1}
+              </button>
+            ))}
+            <button className={`rack-btn ${follow ? 'on' : ''}`} aria-pressed={follow} aria-label="Effects follow" title="Show whichever bar is playing" onClick={() => setFollow(value => !value)}>Follow</button>
+          </span>
+        </div>
+      )}
+      <AutomationEditor
+        playheadLane="fx" pickLabel="Effects automation parameter" namePrefix="" noun="effects unit" article="the" className="fx-auto-row"
+        automation={automation} count={bars * perBar} choices={FX_AUTOMATABLE} max={FX_AUTOMATABLE.length} rangeOf={key => FX_PARAMS[key]} restOf={key => fxOwnValue(loop, key)}
+        isPlaying={isPlaying} firstStep={shownBar * perBar} visibleSteps={perBar} signature={signature}
+        recording={recording} onRecordingChange={onRecordingChange} onDraw={onDraw} onClear={onClear}
+      />
+    </div>
   );
 }

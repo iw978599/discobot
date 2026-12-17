@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import type { Studio } from '../studio/useStudio';
 import { playSample } from '../hooks/browserAudio';
 import EffectsPanel from '../components/EffectsPanel';
+import { FxAutomationRow } from './AutomationRow';
 import MidiPanel from '../components/MidiPanel';
 import SamplePanel from '../components/SamplePanel';
 import TransportUnit from './TransportUnit';
@@ -515,6 +516,17 @@ export default function Rack({ studio }: { studio: Studio }) {
         <MixerModule studio={studio} channels={mixer.current} onHelp={openHelpAt} />
         <div className="rack-unit effects-unit" data-unit="effects">
           <EffectsPanel effectsLoop={studio.effectsLoop} onChange={studio.handleEffectsLoopChange} onHelp={openHelpAt} />
+          <FxAutomationRow
+            loop={studio.effectsLoop}
+            automation={studio.scenes.find(scene => scene.id === studio.currentSceneId)?.fxAutomation}
+            bars={studio.sceneInfo[studio.currentSceneId]?.bars ?? 1}
+            isPlaying={studio.isAnyPlaying}
+            signature={studio.signature}
+            recording={studio.autoRecording}
+            onRecordingChange={studio.setAutoRecording}
+            onDraw={studio.handleFxAutomationDraw}
+            onClear={studio.handleFxAutomationClear}
+          />
         </div>
         </div>
       </div>

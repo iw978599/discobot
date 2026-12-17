@@ -159,7 +159,10 @@ directly, with no builder.
     against the song. Asked for by the owner on 2026-12-17, in the order in
     `docs/PROJECT_AUTOMATION_PLAN.md`: the effects first, then ramps, MIDI
     files and knobs that follow; the tempo inside a scene and automation along
-    the song are asked about first. The drums were done on 2026-11-05.
+    the song are asked about first. The drums were done on 2026-11-05. The
+    effects (stage 1) are built (2026-12-17): `scene.fxAutomation`, a row under
+    the effects unit, Auto, live and export; not verified by ear or in a browser
+    on this machine. Ramps are next.
 29. **Pattern lengths that are not whole bars, and a part shared between
     scenes** (features 4).
 

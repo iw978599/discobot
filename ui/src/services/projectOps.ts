@@ -61,6 +61,8 @@ export type Operation =
   // A scene's own tempo; none plays it at the project's.
   | { type: 'scene.tempo'; sceneId: string; tempo?: number }
   | { type: 'scene.move'; sceneId: string; to: number }
+  // Some steps of one effects knob's automation in the open scene given values, or null to take one off (docs/PROJECT_AUTOMATION_PLAN.md).
+  | { type: 'scene.fxAutomation'; key: string; steps: number[]; values: Array<number | null> }
   // The open scene's time signature: one of the six, with every lane and the drum grid resized to it.
   | { type: 'scene.signature'; signature: string }
   // One part of the open scene, a lane's notes or one drum's row, put into another scene.
@@ -131,6 +133,7 @@ type OpResults = Total<{
   'scene.color': SceneAnswer;
   'scene.tempo': SceneAnswer;
   'scene.move': SceneAnswer;
+  'scene.fxAutomation': SceneAnswer;
   'scene.signature': SceneAnswer;
   'drum.addRow': SceneAnswer;
   'drum.removeRow': SceneAnswer;
@@ -205,6 +208,7 @@ export const OP_META: Record<OpType, { save: boolean; undoable: boolean; share: 
   'scene.rename': { save: true, undoable: true, share: true },
   'scene.color': { save: true, undoable: true, share: true },
   'scene.tempo': { save: true, undoable: true, share: true },
+  'scene.fxAutomation': { save: true, undoable: true, share: true },
   'scene.move': { save: true, undoable: true, share: true },
   'scene.signature': { save: true, undoable: true, share: true },
   'scene.copyPart': { save: true, undoable: true, share: true },

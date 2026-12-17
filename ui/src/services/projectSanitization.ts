@@ -5,13 +5,14 @@ import { DELAY_SYNCS } from './delayTime';
 import { storedRateSync } from './rateSync';
 import { CHORUS_DEFAULT, EQ_RANGE_DB, INSERT_DEFAULT, MAX_INSERT_DELAY_TIME, MAX_PRE_DELAY } from './effectSettings';
 import { MAX_STEP_NOTES, MAX_STEP_OFFSET, MAX_STRUM } from './noteScheduling';
-import { BAR_CHOICES, MAX_BARS, barSteps, clampLengths, laneBars, storedSignature } from './patternLength';
+import { BAR_CHOICES, MAX_BARS, barSteps, clampLengths, laneBars, sceneBars, storedSignature } from './patternLength';
 import { LANE_IDS, storedPresetName } from './lanes';
 import { sanitizeGuestMix, sanitizeSceneGuests } from './guests';
 import { MAX_REPEATS, MAX_SONG_ENTRIES } from './songPlayback';
 import { sceneColor } from './sceneColors';
 import { sanitizeAutomation } from './automation';
 import { sanitizeDrumAutomation } from './drumAutomation';
+import { sanitizeFxAutomation } from './fxAutomation';
 import { sanitizeAux } from './auxSettings';
 import { normalizeSynthModelId } from '../synthModels';
 import { noteNameToMidi } from '../utils/midiExport';
@@ -348,6 +349,7 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
       if (automation) automated[id] = automation;
     }
     const drums = sanitizeDrums(input.drums, defaults, signature);
+    const fxAutomation = sanitizeFxAutomation(input.fxAutomation, sceneBars({ lanes, drums, laneBars: lengths, signature }) * barSteps(signature));
     return [{
       id: input.id.slice(0, 200),
       name: (typeof input.name === 'string' && input.name.trim() ? input.name.trim() : 'Scene').slice(0, 40),
@@ -357,6 +359,7 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
       lanes,
       ...(Object.keys(lengths).length ? { laneBars: lengths } : {}),
       ...(Object.keys(automated).length ? { laneAutomation: automated } : {}),
+      ...(fxAutomation ? { fxAutomation } : {}),
       ...(sanitizeSceneGuests(input.guests) ? { guests: sanitizeSceneGuests(input.guests) } : {}),
       ...(sanitizeGuestMix(input.guestMix) ? { guestMix: sanitizeGuestMix(input.guestMix) } : {}),
       ...(sanitizeSceneMutes(input.mutes) ? { mutes: sanitizeSceneMutes(input.mutes) } : {}),

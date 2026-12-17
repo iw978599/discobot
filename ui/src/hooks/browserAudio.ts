@@ -5,6 +5,7 @@ import { readPlayback, type PlaybackReading } from '../services/audioHealth';
 import { latencyHint, steadyAudio } from '../services/audioLatency';
 import { rateHz } from '../services/rateSync';
 import { EQ_RANGE_DB, MAX_PRE_DELAY } from '../services/effectSettings';
+import { fxOwnValue } from '../services/fxAutomation';
 
 const limit = (v: number | undefined, min: number, max: number, fallback = min) =>
   v !== undefined && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
@@ -407,6 +408,22 @@ export function eqGains(eq: EffectsLoopState['eq']): [number, number, number] {
   const band = (level: number) => limit(level, -EQ_RANGE_DB, EQ_RANGE_DB, 0);
   return eq?.enabled ? [band(eq.low), band(eq.mid), band(eq.high)] : [0, 0, 0];
 }
+// What the graph's parameter is set to for an effects knob at a value, as the knob's own value would set it
+// (`update`), whether the knob is on or not: live playback gates it on the effect's switch, and an export builds
+// the node only when the effect is on. One place says it, so an automated sweep is the same in both.
+export function fxGraphValue(key: string, value: number, loop: EffectsLoopState): number {
+  switch (key) {
+    case 'delay.feedback': return limit(value, 0, 0.85);
+    case 'reverb.mix': return limit(value, 0, 1) * reverbLevel(loop.reverb.decay);
+    case 'phaser.mix': return limit(value, 0, 1) * 0.5;
+    case 'drive.tone': return 400 * Math.pow(40, limit(value, 0, 1));
+    case 'eq.low': case 'eq.mid': case 'eq.high': return limit(value, -EQ_RANGE_DB, EQ_RANGE_DB, 0);
+    default: return limit(value, 0, 1);
+  }
+}
+// How fast an automated effects knob moves to a step's value.
+export const FX_GLIDE = 0.015;
+const EQ_BANDS = ['eq.low', 'eq.mid', 'eq.high'];
 const EFFECT_NAMES: EffectName[] = ['reverb', 'delay', 'drive', 'phaser', 'chorus', 'auxA', 'auxB'];
 type Group = 'synth' | 'drums';
 type Live = { context: AudioContext; master: GainNode; eq: BiquadFilterNode[]; limiter: DynamicsCompressorNode; safety: WaveShaperNode; analyser?: AnalyserNode };
@@ -473,6 +490,8 @@ export class AudioEngine {
   // A tempo-synced delay, phaser and chorus follow this.
   private effectsTempo = 120;
   private readonly effects = new Map<Group, Effects>();
+  // The effects knobs an automated scene is holding away from the project's setting, and where.
+  private fxHeld = new Map<string, number>();
   private room?: SharedReverb;
   private readonly samples = new Map<AudioBufferSourceNode, GainNode>();
   private readonly clicks = new Map<OscillatorNode, GainNode>();
@@ -776,6 +795,64 @@ export class AudioEngine {
     this.effectsTempo = tempo;
     const { live, loop } = this;
     if (live && loop) this.effects.forEach((bus, group) => this.update(bus, group, loop, live.context));
+    this.holdEffects();
+  }
+
+  // One effects knob moved to a value at a time on the audio clock, gliding there: the parameter or
+  // parameters it is on, on both buses. Nothing is rebuilt, and the effect's own switch still rules.
+  private moveEffects(key: string, value: number, at: number) {
+    const live = this.live, loop = this.loop;
+    if (!live || !loop) return;
+    const time = Math.max(at, live.context.currentTime), target = fxGraphValue(key, value, loop), on = loop.enabled;
+    const move = (param: AudioParam, to: number) => glide(param, to, time, FX_GLIDE);
+    const band = EQ_BANDS.indexOf(key);
+    if (band >= 0) { move(live.eq[band].gain, loop.eq?.enabled ? target : 0); return; }
+    if (key === 'reverb.mix') { if (this.room) move(this.room.wet.gain, loop.reverb.enabled ? target : 0); return; }
+    this.effects.forEach((bus, group) => {
+      switch (key) {
+        case 'delay.mix': move(bus.wet.delay.gain, loop.delay.enabled ? target : 0); break;
+        case 'delay.feedback': move(bus.feedback.gain, loop.delay.enabled && on ? target : 0); break;
+        case 'phaser.mix': move(bus.wet.phaser.gain, loop.phaser.enabled ? target : 0); break;
+        case 'chorus.mix': move(bus.wet.chorus.gain, loop.chorus?.enabled ? target : 0); break;
+        case 'drive.tone': move(bus.tone.frequency, target); break;
+        case 'returns.synth': case 'returns.drums':
+          if (key === (group === 'synth' ? 'returns.synth' : 'returns.drums')) { move(bus.output.gain, on ? target : 0); move(bus.reverbReturn.gain, on ? target : 0); }
+          break;
+        case 'auxA.level': move(bus.wet.auxA.gain, target); break;
+        case 'auxB.level': move(bus.wet.auxB.gain, target); break;
+      }
+    });
+  }
+
+  // A step of an automated scene begins at `at`: each knob in `values` goes to its value, and a knob the
+  // last step held that this one does not goes back to the project's own setting. The effects' settings
+  // themselves are not changed (docs/PROJECT_AUTOMATION_PLAN.md).
+  automateEffects(values: Record<string, number>, at: number): void {
+    const loop = this.loop;
+    if (!this.live || !loop) return;
+    const keys = new Set([...Object.keys(values), ...this.fxHeld.keys()]);
+    if (keys.size === 0) return;
+    const next = new Map<string, number>();
+    for (const key of keys) {
+      const value = values[key];
+      if (value === undefined) this.moveEffects(key, fxOwnValue(loop, key), at);
+      else { this.moveEffects(key, value, at); next.set(key, value); }
+    }
+    this.fxHeld = next;
+  }
+
+  // Stop: every knob automation held goes back to the project's own setting.
+  endEffectsAutomation(): void {
+    if (this.fxHeld.size > 0) this.automateEffects({}, this.live?.context.currentTime ?? 0);
+  }
+
+  // A change to the effects puts every knob back to the project's setting; those an automated scene
+  // is holding are held again at once, not at the next step.
+  private holdEffects() {
+    if (!this.live || this.fxHeld.size === 0) return;
+    const held = Object.fromEntries(this.fxHeld);
+    this.fxHeld = new Map();
+    this.automateEffects(held, this.live.context.currentTime);
   }
 
   setEffectsLoop(state: EffectsLoopState): void {
@@ -785,6 +862,7 @@ export class AudioEngine {
     this.effects.forEach((bus, group) => this.update(bus, group, state, live.context));
     // The EQ is on the whole mix, so it works whether or not the effects loop is on.
     eqGains(state.eq).forEach((gain, band) => smooth(live.eq[band].gain, gain, live.context));
+    this.holdEffects();
   }
 
   // A picture of the whole mix as it leaves (roadmap 21), made the first time one is asked for.

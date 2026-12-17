@@ -6,13 +6,14 @@ import { MAX_GUESTS, guestUrl, patchGuest, sanitizeGuests } from './guests';
 import { DRUM_INSTRUMENTS, DRUM_KITS, EXTRA_ROW_SETTINGS, drumRowsOf } from './drumKits';
 import { EXTRA_DRUMS } from '@discobot/engine';
 import { LANE_IDS, MAX_LANES, laneOrderOf, storedLaneName, storedPresetName } from './lanes';
-import { BAR_CHOICES, TIME_SIGNATURES, barSteps, barTargets, clampLengths, copyBar, drumBars, laneBars, layAlong, resizeBars, resizeEachBar, stepsPerBar, storedSignature } from './patternLength';
+import { BAR_CHOICES, TIME_SIGNATURES, barSteps, barTargets, clampLengths, copyBar, drumBars, laneBars, layAlong, resizeBars, resizeEachBar, sceneBars, stepsPerBar, storedSignature } from './patternLength';
 import { emptySteps } from './songPlayback';
 import { layAutomationAlong, resizeAutomationEachBar } from './automation';
 import { DRUM_AUTOMATABLE, copyDrumAutomationBar, layDrumAutomationAlong, resizeDrumAutomationBars, resizeDrumAutomationEachBar, withDrumAutomationValues } from './drumAutomation';
+import { FX_AUTOMATABLE, fitFxAutomation, resizeFxAutomationEachBar, withFxAutomationValues } from './fxAutomation';
 import { nextSceneColor, sceneColor } from './sceneColors';
 import { normalizeSynthModelId } from '../synthModels';
-import type { DrumLanePattern, DrumState, DrumTrack, LaneSound, Pattern, Scene, TimeSignature } from '../types';
+import type { Automation, DrumLanePattern, DrumState, DrumTrack, LaneSound, Pattern, Scene, TimeSignature } from '../types';
 import { soundOf } from './sceneSounds';
 import type { ProjectDefaults, ProjectLane, ProjectState } from './localService';
 import type { Operation, OpResult, OpType, Outcome, Rejected } from './projectOps';
@@ -117,8 +118,16 @@ const transport = (playing: boolean) => ({ state }: ReducerContext, op: { synthI
 // `scenes`. These work on the state they are handed: the reducers below use them, and so does
 // the service on its open project.
 
-// The live lanes and drum grid as a scene.
-export const captureScene = (state: ProjectState, id: string, name: string, color?: string, signature?: TimeSignature, tempo?: number): Scene => ({
+// The live lanes and drum grid as a scene. What the live lanes cannot say (its colour, signature, tempo and
+// effects automation) is handed in from the scene's own slot. The effects' automation goes round again or
+// loses its last bars when the scene has been made longer or shorter, as a drum's does.
+export const captureScene = (state: ProjectState, id: string, name: string, color?: string, signature?: TimeSignature, tempo?: number, fxAutomation?: Automation): Scene => {
+  const scene = captureLive(state, id, name, color, signature, tempo);
+  const fx = fitFxAutomation(fxAutomation, barSteps(signature), sceneBars(scene));
+  if (fx) scene.fxAutomation = clone(fx);
+  return scene;
+};
+const captureLive = (state: ProjectState, id: string, name: string, color?: string, signature?: TimeSignature, tempo?: number): Scene => ({
   id, name,
   ...(color ? { color } : {}),
   ...(storedSignature(signature) ? { signature: storedSignature(signature) } : {}),
@@ -162,7 +171,7 @@ export const ensureScenes = (state: ProjectState) => {
 // drums, so this runs before anything reads `scenes`: saving, switching, exporting.
 export const commitScene = (state: ProjectState) => {
   const index = state.scenes.findIndex(scene => scene.id === state.currentSceneId);
-  if (index >= 0) state.scenes[index] = captureScene(state, state.currentSceneId, state.scenes[index].name, state.scenes[index].color, state.scenes[index].signature, state.scenes[index].tempo);
+  if (index >= 0) state.scenes[index] = captureScene(state, state.currentSceneId, state.scenes[index].name, state.scenes[index].color, state.scenes[index].signature, state.scenes[index].tempo, state.scenes[index].fxAutomation);
 };
 
 // A lane takes a sound, the whole of it.
@@ -628,10 +637,11 @@ export const reducers: Reducers = {
     const name = (typeof op.name === 'string' && op.name.trim() ? op.name.trim() : `Scene ${state.scenes.length + 1}`).slice(0, 40);
     // A new scene is in the time signature of the one it was made from.
     // A new scene plays as fast as the one it was made from.
-    const scene = captureScene(state, op.sceneId, name, nextSceneColor(state.scenes), openSignature(state), state.scenes.find(entry => entry.id === state.currentSceneId)?.tempo);
+    const scene = captureScene(state, op.sceneId, name, nextSceneColor(state.scenes), openSignature(state), state.scenes.find(entry => entry.id === state.currentSceneId)?.tempo, state.scenes.find(entry => entry.id === state.currentSceneId)?.fxAutomation);
     if (op.empty === true) {
       for (const id of Object.keys(scene.lanes)) scene.lanes[Number(id)] = emptySteps(scene.lanes[Number(id)].length);
       delete scene.laneAutomation;
+      delete scene.fxAutomation;
       // An empty scene keeps the lengths of the one it was made from.
       for (const instrument of drumRowsOf(scene.drums)) scene.drums[instrument] = { steps: Array(scene.drums[instrument]!.steps.length).fill(false) };
     }
@@ -662,6 +672,21 @@ export const reducers: Reducers = {
     if (!target) return refuse(400, 'That scene is not in the project.');
     const tempo = sceneTempoOf(op.tempo);
     if (tempo !== undefined) target.tempo = tempo; else delete target.tempo;
+    return sceneChanged(state);
+  },
+  // Some steps of one effects knob's automation in the open scene given values, or none. `steps` and
+  // `values` go together; they are read as sent, so a number that is not finite is a step with no value.
+  'scene.fxAutomation': ({ state }, op) => {
+    const body = sent({ key: op.key, steps: op.steps, values: op.values });
+    if (!body || !Array.isArray(body.steps) || !Array.isArray(body.values) || body.steps.length !== body.values.length) return refuse(400, BAD_DATA);
+    if (typeof body.key !== 'string' || !FX_AUTOMATABLE.includes(body.key)) return refuse(400, 'That effect setting cannot be automated');
+    commitScene(state);
+    const scene = state.scenes.find(entry => entry.id === state.currentSceneId);
+    if (!scene) return refuse(404, 'Scene not found');
+    const length = sceneBars(scene) * barSteps(scene.signature);
+    if (body.steps.some((step: unknown) => !Number.isInteger(step) || (step as number) < 0 || (step as number) >= length)) return refuse(400, 'Invalid effects step');
+    const next = withFxAutomationValues(scene.fxAutomation, body.key, body.steps, body.values, length);
+    if (next) scene.fxAutomation = next; else delete scene.fxAutomation;
     return sceneChanged(state);
   },
   // A scene to another place in the strip, counted as the list will be once it has moved; a place
@@ -778,6 +803,9 @@ export const reducers: Reducers = {
       for (const [key, blank] of DRUM_DETAILS) if (lane[key]) lane[key] = resizeEachBar(lane[key]!, from, to, () => blank);
       setAutomation(lane, resizeDrumAutomationEachBar(lane.stepAutomation, from, to));
     }
+    // The effects' automation keeps its bars and each becomes the new length, as the steps do.
+    const fx = resizeFxAutomationEachBar(scene.fxAutomation, from, to);
+    if (fx) scene.fxAutomation = fx; else delete scene.fxAutomation;
     if (storedSignature(signature)) scene.signature = signature; else delete scene.signature;
     state.drumState = sanitizeDrums(state.drumState, defaults.drumState, signature);
     return sceneChanged(state);

@@ -915,6 +915,7 @@ export class LocalProjectService {
   renameScene(sceneId: string, name: string) { return this.apply({ type: 'scene.rename', sceneId, name }); }
   setSceneColor(sceneId: string, color?: string) { return this.apply({ type: 'scene.color', sceneId, color }); }
   setSceneTempo(sceneId: string, tempo?: number) { return this.apply({ type: 'scene.tempo', sceneId, tempo }); }
+  setFxAutomation(key: string, steps: number[], values: Array<number | null>) { return this.apply({ type: 'scene.fxAutomation', key, steps, values }); }
   moveScene(sceneId: string, to: number) { return this.apply({ type: 'scene.move', sceneId, to }); }
   setSceneSignature(signature: string) { return this.apply({ type: 'scene.signature', signature }); }
   // Whether the open scene has a sound of its own for a lane.
