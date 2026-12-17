@@ -1,6 +1,7 @@
 import type { AuxBus, AuxKind, DriveKind, EffectsLoopState, FxSendLevels } from '../types';
 import { auxBuses, auxRate, auxSeconds } from '../services/auxSettings';
 import { delaySeconds } from '../services/delayTime';
+import { readPlayback, type PlaybackReading } from '../services/audioHealth';
 import { rateHz } from '../services/rateSync';
 import { EQ_RANGE_DB, MAX_PRE_DELAY } from '../services/effectSettings';
 
@@ -778,6 +779,12 @@ export class AudioEngine {
       live.safety.connect(live.analyser);
     }
     return live.analyser;
+  }
+
+  // The browser's own count of gaps in the audio (`services/audioHealth.ts`). Like `analyser`, it
+  // never makes a context to answer: before the audio has started there is nothing to count.
+  playback(): PlaybackReading | null {
+    return this.live ? readPlayback(this.live.context) : null;
   }
 
   // The whole mix as it leaves, as a stream a MediaRecorder can take (roadmap V24, recording a

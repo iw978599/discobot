@@ -1,0 +1,15 @@
+/* Dropouts: a label, the count as a lit figure, how long the gaps were, and Clear, on one line that
+   wraps where it must. A count above nothing is a failure, so it is said in the failure colour. */
+.dropouts {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  font-size: var(--type-caption); color: var(--text-label);
+}
+.dropouts-label { font-family: var(--panel-font); letter-spacing: 0.04em; text-transform: uppercase; }
+.dropouts-figure {
+  min-width: 2ch; padding: 0 4px; text-align: right;
+  font-family: var(--led-font); font-size: var(--type-label); color: var(--value);
+  background: var(--surface-display); border: 1px solid var(--edge-deep); border-radius: var(--corner-control);
+}
+.dropouts-figure[data-dropouts] { color: var(--danger-word); }
+.dropouts-gaps { color: var(--text-faint); }
+.dropouts .rack-btn { font-size: var(--type-caption); padding: 2px 8px; }

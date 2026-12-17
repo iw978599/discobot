@@ -1183,6 +1183,10 @@ for new accounts.
   long Room Decay, not in the WAV: the synth and drum buses each ran a Room
   convolver of up to 8 seconds, and they now share one, which halves that
   work and sounds the same (a reverb is linear). Not verified by ear.
+  On 2026-12-17 the mixer gained Dropouts, the browser's own count of gaps in
+  the audio (Chrome's `playbackStats`), with a Clear button: play a song with
+  the mixer open and the count says whether it crackled, without needing ears.
+  The owner is to read it on their computer while a song plays.
 - **A cover of Opus** (sample songs, 2026-10-26). Opus's tune is Eric
   Prydz's, and a song bundled with the app must be ours to redistribute, so
   Long Ascent is built the way Opus is built on a figure and chords of its
