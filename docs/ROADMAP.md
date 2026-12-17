@@ -156,7 +156,10 @@ directly, with no builder.
 
 28. **Automation for the rest of the project** (features 5): the drums, the
     effects, the tempo, macro knobs, ramps between steps, and automation
-    against the song.
+    against the song. Asked for by the owner on 2026-12-17, in the order in
+    `docs/PROJECT_AUTOMATION_PLAN.md`: the effects first, then ramps, MIDI
+    files and knobs that follow; the tempo inside a scene and automation along
+    the song are asked about first. The drums were done on 2026-11-05.
 29. **Pattern lengths that are not whole bars, and a part shared between
     scenes** (features 4).
 
@@ -1202,7 +1205,11 @@ for new accounts.
   took its few gaps to none. Making the synth voices cheaper without
   changing a sample was tried and gave 2%, within noise: what is left is
   tanh, tan and sin themselves, so the next step there is approximations
-  (an ear decision) or WebAssembly. Switching the effects loop off made
+  (an ear decision) or WebAssembly. WebAssembly was tried on 2026-12-17 at the
+  owner's word and not taken: an AssemblyScript build of a voice's hot path
+  was at best 1.04 times as fast (`docs/PROJECT_AUTOMATION_PLAN.md`, the end);
+  the maths functions are two thirds of a voice and approximations of them
+  would about halve it. Switching the effects loop off made
   Fracture Line far worse on GitHub: any one effect off, Room or Hall, cost
   the same (about 510 gaps a minute against 41), with no long tasks on the
   page, so the audio thread. Part of it was a level glided to 0 sinking into
