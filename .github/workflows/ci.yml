@@ -62,9 +62,11 @@ jobs:
       # updated something unrelated. If a browser ever fails to start for want of a library, the
       # error names it, and that is the time to put the step back.
       - run: npx playwright test --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
-        # A branch named for a design review also takes its pictures (design-shots.spec.ts).
+        # A branch named for a design review also takes its pictures (design-shots.spec.ts), and one
+        # named for audio load measures how often playback runs late (audio-load.spec.ts).
         env:
           DESIGN_SHOTS: ${{ contains(github.head_ref, 'design-review') && '1' || '' }}
+          AUDIO_LOAD: ${{ contains(github.head_ref, 'audio-load') && '1' || '' }}
       # Nobody watches these run. When a test fails, what Playwright kept for it (a screenshot,
       # the page as it stood and a trace of every step) is kept for a week. That is done even when
       # the job passes, because a test that failed and then passed on its second go leaves them too.
