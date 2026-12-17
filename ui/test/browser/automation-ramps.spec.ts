@@ -74,7 +74,11 @@ test('a lane\'s ramp is a switch beside its row, kept with the automation, undon
   await expect(page.getByRole('heading', { name: 'Discobot', exact: true })).toBeAttached();
   await expect(lane(page).getByRole('switch', { name: 'Synth 1 Cutoff automation ramp', exact: true })).toHaveAttribute('aria-checked', 'true');
 
-  // Playing sends the voice the steps' values and the ones between them, each at its own time.
+  // Playing sends the voice the steps' values and the ones between them, each at its own time. A lane's
+  // audio is made when it first sounds, so it is given a note a whole bar long first.
+  await lane(page).getByRole('button', { name: 'Piano Roll', exact: true }).click();
+  await lane(page).getByRole('button', { name: 'C3 step 1', exact: true }).click();
+  await page.getByLabel('Step 1 note length', { exact: true }).first().selectOption('16');
   await page.evaluate(() => { window.__params = []; });
   await page.getByRole('button', { name: /Play All/ }).click();
   await expect.poll(async () => {
