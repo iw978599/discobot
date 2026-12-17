@@ -12,6 +12,7 @@ import { useHandOvers } from '../hooks/useHandedTo';
 import Knob from '../components/Knob';
 import UnitHelp, { UNIT_HELP } from './UnitHelp';
 import Scope from '../components/Scope';
+import DropoutCount from '../components/DropoutCount';
 import { dragClass, useDragOrder } from './useDragOrder';
 import type { DrumInstrument, DrumRow } from '../types';
 import { TRACK_VOLUME } from '../services/audioTracks';
@@ -223,6 +224,7 @@ function MixerModule({ studio, channels, onHelp }: { studio: Studio; channels: M
             />
             <div className="mixer-picture">
               <Scope label="Mixer main" source={() => studio.soundAnalyser('master')} />
+              <DropoutCount read={studio.playbackReading} />
             </div>
           </Group>
         </div>

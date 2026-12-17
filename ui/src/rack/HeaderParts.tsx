@@ -267,6 +267,7 @@ function HelpContent({ at, onClose, onWalkthrough, onShortcuts }: { at: string |
             <li><strong>Order:</strong> a synth lane's strip can be dragged by its name to another lane's place, which moves that lane on the rack as well.</li>
             <li><strong>Hide:</strong> folds the strips away. This browser remembers it.</li>
             <li><strong>Picture:</strong> beside the main volume, the whole mix as it leaves, drawn as a <strong>Wave</strong> or a <strong>Spectrum</strong> (how loud each pitch is, low on the left). It is a picture, not a meter: it shows the shape of the sound, not a level to mix by.</li>
+            <li><strong>Dropouts:</strong> under the picture, how many times this browser's audio fell behind and played a gap, heard as a click or crackle, and how long the gaps were in all. The browser counts them itself; <strong>Clear</strong> starts the count again. Play a song with the mixer open to see whether it keeps up on this computer. Shown only in browsers that count (Chrome and Edge).</li>
           </ul>
         </section>
         <section id="help-effects" hidden={off('help-effects')}>

@@ -323,3 +323,14 @@ test('a guest player is built on the engine it is given, and sorts good blocks f
   assert.equal(player.stats.blocks, 1);
   player.dispose();
 });
+
+test('the dropout count reads the live context\'s playback stats and never makes a context to do it', async () => {
+  const { engine, contexts } = make();
+  assert.equal(engine.playback(), null, 'none before there is a context');
+  assert.equal(contexts.length, 0, 'and asking makes none');
+  engine.createLane('synth');
+  assert.equal(engine.playback(), null, 'a browser that does not count reads as nothing');
+  (contexts[0] as unknown as { playbackStats: object }).playbackStats = { underrunEvents: 2, underrunDuration: 0.006, totalDuration: 12 };
+  assert.deepEqual(engine.playback(), { underruns: 2, underrunSeconds: 0.006, seconds: 12 });
+  await engine.dispose();
+});
