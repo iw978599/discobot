@@ -118,3 +118,17 @@ without ramps rendering bit for bit as before, the drums, the effects timeline, 
 ### How far it has got
 
 - 2026-12-17: stage 2 built. Not verified by ear, and not run in a browser on this machine.
+
+## Stage 3: automation in MIDI files
+
+A lane's automated parameters are written to Scene MIDI and Song MIDI as Control Change messages on the lane's channel, at each
+step's tick and, for a ramped parameter, at the glide's eight points to a step (`services/automationMidi.ts`). The controller
+numbers are `AUTOMATION_CC`, listed in `docs/agents/midi-and-recording.md`. A value is 0 to 127 across the parameter's range as a
+knob travels. Not written: effects and drum automation, macros. MIDI import is unchanged (it reads no controllers). Tests:
+`automationMidi.test.ts` parses the file for the messages' ticks and values and holds a project without automation to its old bytes.
+
+### How far it has got
+
+- 2026-12-17: stage 3 built. Choices beyond the plan: a step with no value writes nothing (the file does not carry "the sound's
+  own" setting, which the exporter does not know); a repeated value is not written again; swing does not move a controller message.
+  Not verified in a DAW, and not verified by ear.
