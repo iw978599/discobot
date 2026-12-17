@@ -12,7 +12,8 @@ import { playhead } from '../services/playhead';
 import { stepNotes, withStepLength, withStepNotes } from '../services/noteScheduling';
 import { transposeSteps } from '../services/transpose';
 import { randomLine, type RandomChoice } from '../services/randomize';
-import { canAutomate, copyAutomationBar, resizeAutomationBars, resizeAutomationEachBar, sentAutomation, splitAutomated, stepSends, stepVoiceParams, stepsThrough, withAutomationValues, withoutAutomation } from '../services/automation';
+import { AUTOMATABLE, canAutomate, copyAutomationBar, resizeAutomationBars, resizeAutomationEachBar, sentAutomation, splitAutomated, stepSends, stepVoiceParams, stepsThrough, withAutomationValues, withoutAutomation } from '../services/automation';
+import { withRamp } from '../services/automationRamps';
 import { downloadFile } from '../services/wavExport';
 import { enterSynthModel, mapSynthModelToEngineParams, normalizeSynthModelId, normalizeSynthModelParams } from '../synthModels';
 import { DEFAULT_PARAMS, cloneSynthParams, cloneSynthModelParams } from './studioState';
@@ -202,6 +203,12 @@ export function useStudioLanes(core: StudioCore, needs: StudioLanesNeeds) {
     const synth = synthsRef.current.find(entry => entry.id === synthId);
     if (!synth?.pattern?.automation?.[key]) return;
     localService.writePattern(synthId, synth.pattern.id, { automation: sentAutomation(withoutAutomation(synth.pattern.automation, key)) });
+  }, []);
+  // One parameter's ramp switched on or off: its values glide from each step to the next that has one.
+  const handleAutomationRamp = useCallback((synthId: number, key: string, on: boolean) => {
+    const synth = synthsRef.current.find(entry => entry.id === synthId);
+    if (!synth?.pattern) return;
+    localService.writePattern(synthId, synth.pattern.id, { automationRamps: withRamp(synth.pattern.automationRamps, key, on, AUTOMATABLE) ?? [] });
   }, []);
   const handleSynthModelChange = useCallback(async (
     synthId: number,
@@ -437,5 +444,5 @@ export function useStudioLanes(core: StudioCore, needs: StudioLanesNeeds) {
   const handleDeleteSynthPreset = useCallback((presetId: string) => {
     setSynthPresets((prev) => prev.filter((preset) => preset.id !== presetId || preset.builtIn));
   }, []);
-  return { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset };
+  return { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset };
 }

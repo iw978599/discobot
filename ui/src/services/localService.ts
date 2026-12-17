@@ -874,6 +874,7 @@ export class LocalProjectService {
   setDrumStepVelocity(instrument: DrumRow, step: number, velocity: number) { return this.apply({ type: 'drum.stepVelocity', instrument, step, velocity }); }
   setDrumStepDetail(instrument: DrumRow, step: number, detail: { probability?: number; ratchet?: number }) { return this.apply({ type: 'drum.stepDetail', instrument, step, probability: detail.probability, ratchet: detail.ratchet }); }
   setDrumAutomation(instrument: DrumRow, key: string, steps: number[], values: Array<number | null>) { return this.apply({ type: 'drum.automation', instrument, key, steps, values }); }
+  setDrumAutomationRamp(instrument: DrumRow, key: string, on: boolean) { return this.apply({ type: 'drum.automationRamp', instrument, key, on }); }
   setDrumSettings(instrument: DrumRow, settings: Partial<DrumSettings>) { return this.apply({ type: 'drum.settings', instrument, settings }); }
   setDrumSample(instrument: DrumRow, sampleId?: string) { return this.apply({ type: 'drum.sample', instrument, sampleId }); }
   addDrumRow(row: ExtraDrum) { return this.apply({ type: 'drum.addRow', row }); }
@@ -916,6 +917,7 @@ export class LocalProjectService {
   setSceneColor(sceneId: string, color?: string) { return this.apply({ type: 'scene.color', sceneId, color }); }
   setSceneTempo(sceneId: string, tempo?: number) { return this.apply({ type: 'scene.tempo', sceneId, tempo }); }
   setFxAutomation(key: string, steps: number[], values: Array<number | null>) { return this.apply({ type: 'scene.fxAutomation', key, steps, values }); }
+  setFxAutomationRamp(key: string, on: boolean) { return this.apply({ type: 'scene.fxAutomationRamp', key, on }); }
   moveScene(sceneId: string, to: number) { return this.apply({ type: 'scene.move', sceneId, to }); }
   setSceneSignature(signature: string) { return this.apply({ type: 'scene.signature', signature }); }
   // Whether the open scene has a sound of its own for a lane.

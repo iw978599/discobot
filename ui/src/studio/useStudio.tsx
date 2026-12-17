@@ -477,9 +477,11 @@ export function useStudio(engine?: AudioEngine) {
       ...(signature ? { signature } : {}),
       ...(stored?.tempo !== undefined ? { tempo: stored.tempo } : {}),
       ...(stored?.fxAutomation ? { fxAutomation: stored.fxAutomation } : {}),
+      ...(stored?.fxAutomationRamps ? { fxAutomationRamps: stored.fxAutomationRamps } : {}),
       lanes: Object.fromEntries(lanes.map(synth => [synth.id, synth.pattern!.steps])),
       laneBars: Object.fromEntries(lanes.map(synth => [synth.id, laneBars(synth.pattern!.steps.length, synth.pattern!.bars, signature)])),
       ...(lanes.some(synth => synth.pattern!.automation) ? { laneAutomation: Object.fromEntries(lanes.filter(synth => synth.pattern!.automation).map(synth => [synth.id, synth.pattern!.automation!])) } : {}),
+      ...(lanes.some(synth => synth.pattern!.automationRamps) ? { laneAutomationRamps: Object.fromEntries(lanes.filter(synth => synth.pattern!.automationRamps).map(synth => [synth.id, synth.pattern!.automationRamps!])) } : {}),
       drums: drumStateRef.current,
     };
   };
@@ -932,7 +934,7 @@ export function useStudio(engine?: AudioEngine) {
   const { handleGlobalPlayStop, jumpToEntry } = useStudioTransport(core, { sceneLength, signatureOf, triggerStep, endRecordedHolds });
 
   const midiState = useMidiInput({ onMessage: handleMidiMessage });
-  const { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset } = useStudioLanes(core, { recordedStep });
+  const { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset } = useStudioLanes(core, { recordedStep });
 
   const { handleExportMidi, currentArrangement, handleExportSongMidi, handleExportWav, dismissExportStatus, reportExportError } = useStudioExport(core, { songArrangement });
   // What a picture of the sound reads (roadmap 21): a lane's, or the whole mix's.
@@ -951,7 +953,7 @@ export function useStudio(engine?: AudioEngine) {
     const hasSelected = data.kits.some((kit) => kit.id === selectedDrumKitIdRef.current);
     if (!hasSelected) setSelectedDrumKitId(data.defaultKitId);
   }, []);
-  const { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll } = useStudioDrums(core, { handleImportProject });
+  const { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll } = useStudioDrums(core, { handleImportProject });
 
   // Everything back to a new project's, as one undo step.
   const handleReset = useCallback(async () => {
@@ -1045,7 +1047,7 @@ export function useStudio(engine?: AudioEngine) {
     synths, selectedSynthId, setSelectedSynthId, drumState: memoizedDrumState, drumKits,
     selectedDrumKitId, drumMasterVolume, drumSwing, drumSwingGrid, drumFx, effectsLoop, browserMuted, setBrowserMuted,
     browserVolume, setBrowserVolume, globalTempo, storageError, setStorageError, changedElsewhere, loadOtherTabVersion, keepThisTabVersion, helpOpen, setHelpOpen, midiMode, setMidiMode,
-    recording, setRecording, autoRecording, setAutoRecording, handleAutomationDraw, handleAutomationClear, quantize, setQuantize, midiInChannels, handleMidiInChannel, handleMidiPanic, midiOutChannels, setMidiOutChannels, midiFollowClock, setMidiFollowClock, externalTempo, projectId, projectName, projects, synthPresets, drumAudio,
+    recording, setRecording, autoRecording, setAutoRecording, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, quantize, setQuantize, midiInChannels, handleMidiInChannel, handleMidiPanic, midiOutChannels, setMidiOutChannels, midiFollowClock, setMidiFollowClock, externalTempo, projectId, projectName, projects, synthPresets, drumAudio,
     handleUndo, handleRedo, midiImportData, setMidiImportData, midiImportAssignments, setMidiImportAssignments,
     handleMidiImportClick, handleMidiImportFile, handleMidiImportApplyAll, midiImportFileRef, handleRemoveSynth,
     ensureSynthExists, handleOctaveShift, handleTempoChange, handleGlobalPlayStop, handleStepChange, handleStepSelect, handleKeyboardModeChange,
@@ -1053,7 +1055,7 @@ export function useStudio(engine?: AudioEngine) {
     handleParameterChange, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, guests, audioTracks, handleTrackChange, handleAddTrack, handleRemoveTrack, handleAddRecording, handleRecordSession, handleClipChange, handleClipRemove, handleAddGuest, handleRemoveGuest, handleGuestChange, guestRecording, handleExportWav, exportStatus, dismissExportStatus, soundAnalyser, playbackReading, steadyInUse, missingDrumSamples, sampleStoreVersion, handleDrumSampleChange, handleLaneBarsChange, handleDrumBarsChange, sceneLength,
     handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, laneOrder, handleSaveSynthPreset, handleLoadSynthPreset, handleDeleteSynthPreset,
     handleExportMidi, currentArrangement, reportExportError, handleExportProject, projectImportFileRef, handleImportProjectFile, handleImportProject,
-    handleNewProject, handleOpenProject, handleCopyProject, handleRenameProject, handleDeleteProject, handleRestoreVersion, handleCopyVersion, handleImportSynthPreset, handleExportSynthPreset, presetImportReport, setPresetImportReport, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear,
+    handleNewProject, handleOpenProject, handleCopyProject, handleRenameProject, handleDeleteProject, handleRestoreVersion, handleCopyVersion, handleImportSynthPreset, handleExportSynthPreset, presetImportReport, setPresetImportReport, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp,
     handleDrumSettingsChange, handleDrumMixChange, handleDrumReset, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate,
     handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll, handleReset, handleAddDrumRow, handleRemoveDrumRow,
     scenes, currentSceneId, song, playMode, setPlayMode, songStartEntry, setSongStartEntry, handleSongJump, songPosition,

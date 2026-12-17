@@ -314,6 +314,7 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
           onRecordingChange={studio.setAutoRecording}
           onDraw={(key, steps, value) => studio.handleAutomationDraw(synthId, key, steps, value)}
           onClear={(key) => studio.handleAutomationClear(synthId, key)}
+          onRamp={(key, on) => studio.handleAutomationRamp(synthId, key, on)}
         />
       )}
 

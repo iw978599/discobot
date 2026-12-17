@@ -162,7 +162,10 @@ directly, with no builder.
     the song are asked about first. The drums were done on 2026-11-05. The
     effects (stage 1) are built (2026-12-17): `scene.fxAutomation`, a row under
     the effects unit, Auto, live and export; not verified by ear or in a browser
-    on this machine. Ramps are next.
+    on this machine. Ramps between steps (stage 2) are built (2026-12-17): a
+    Ramp switch for each automated lane parameter, drum setting and effects knob;
+    not verified by ear or in a browser on this machine. MIDI files and knobs
+    that follow the automation are next.
 29. **Pattern lengths that are not whole bars, and a part shared between
     scenes** (features 4).
 

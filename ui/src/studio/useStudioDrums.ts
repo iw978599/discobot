@@ -129,6 +129,12 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
     if (!track?.stepAutomation?.[key]) return;
     localService.setDrumAutomation(instrument, key, track.steps.map((_, step) => step), track.steps.map(() => null));
   }, []);
+  const handleDrumAutomationRamp = useCallback((instrument: DrumRow, key: string, on: boolean) => {
+    localService.setDrumAutomationRamp(instrument, key, on);
+  }, []);
+  const handleFxAutomationRamp = useCallback((key: string, on: boolean) => {
+    localService.setFxAutomationRamp(key, on);
+  }, []);
   const handleDrumMixChange = useCallback((instrument: DrumRow, mix: { muted?: boolean; solo?: boolean }) => {
     localService.setDrumMix(instrument, mix);
   }, []);
@@ -228,5 +234,5 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
     return row && localService.addDrumRow(row).ok ? row : null;
   }, []);
   const handleRemoveDrumRow = useCallback((row: ExtraDrum) => { localService.removeDrumRow(row); }, []);
-  return { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll };
+  return { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll };
 }

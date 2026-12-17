@@ -81,3 +81,40 @@ Sound is not verified by tests: say "not verified by ear".
   `tanh`, `tan` and `2 ** x` are about two thirds of a voice's time, and are no faster there). Fast
   approximations of those functions would roughly halve a voice's cost in JavaScript; they change
   the sound by a very little, so they are the owner's ear decision.
+
+## Stage 2: ramps between steps
+
+### Decisions (the coordinator's, and the choices made in building it)
+
+- **Chosen per automated parameter**, by a Ramp switch (`Toggle`) beside the row's Auto, Erase and Clear, named
+  "Synth 1 Cutoff automation ramp", "Snare Tune automation ramp", "Delay mix automation ramp". Off is the default and is
+  stored as nothing. Auto recording is unchanged and does not switch it on.
+- **Stored** as a list of keys beside the automation it belongs to, absent when empty (`services/automationRamps.ts`):
+  `pattern.automationRamps` and `scene.laneAutomationRamps` (by lane id), a drum's `stepAutomationRamps` (on the track and
+  in each scene's `drums[row]`) and `scene.fxAutomationRamps`. The list says which parameters, not where, so it does not
+  change when steps are resized, copied or cut into bars, and it is not tidied against the automation: a switch on a
+  parameter that has no values yet stays on. Only keys that can be automated are kept.
+- **Edited** by `pattern.write` for a lane (a lane's whole pattern is already one operation), and by two new operations,
+  `drum.automationRamp` and `scene.fxAutomationRamp`, each `{ key, on }`, undone and shared.
+- **What a ramp does.** A step with a value glides linearly to the next step in the same bar that has one, over the time
+  between them; the steps between hold no value of their own and are part of the glide. With no later value in the bar the
+  step's value is held for its step, and steps before a bar's first value or after its last play the sound's own, so an
+  older project and a parameter with a ramp but no later value sound as they did. A glide does not cross a bar line:
+  an export works a bar at a time (`sceneAsBars`), and live and export must send the same points. (Wanted for a hardware
+  knob's recorded sweep, which Auto fills with a value on every step, so only the last step of a bar is a step.)
+- **Playback**, live and in export from the same functions: a lane's voice parameters and sends are read at
+  `RAMP_POINTS` (8) points to a step (`stepVoiceParams`/`stepSends` take a `RampAt`), the first being the step's start,
+  and the other seven are sent timed through the `synthAudio.automate` that already carries the step's start, so
+  `SynthCore` has no new DSP; the sends and the effects glide to each point (`glide`, keeping the `NEAR_SILENT` rule). A
+  drum hit takes the glide's value at its own time (`hitSettings` with the hit's offset in the step). A whole-number
+  parameter is rounded. The MIDI export reads no ramps (stage 3 is MIDI automation).
+
+### Tests
+
+`automationRamps.test.ts` (the arithmetic, the lists, export against the scheduler's sequence point by point, a project
+without ramps rendering bit for bit as before, the drums, the effects timeline, what is stored and carried), the cases in
+`storeEdits.test.ts` and `storeOps.test.ts`, and `automation-ramps.spec.ts` (written and parsed, left to GitHub's checks).
+
+### How far it has got
+
+- 2026-12-17: stage 2 built. Not verified by ear, and not run in a browser on this machine.

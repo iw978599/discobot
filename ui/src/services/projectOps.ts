@@ -31,6 +31,8 @@ export type Operation =
   | { type: 'drum.step'; instrument: DrumRow; step: number; active: boolean }
   | { type: 'drum.stepVelocity'; instrument: DrumRow; step: number; velocity: number }
   | { type: 'drum.automation'; instrument: DrumRow; key: string; steps: number[]; values: Array<number | null> }
+  // One setting's ramp (a glide from step to step instead of a held value) on or off (docs/PROJECT_AUTOMATION_PLAN.md, stage 2).
+  | { type: 'drum.automationRamp'; instrument: DrumRow; key: string; on: boolean }
   | { type: 'drum.stepDetail'; instrument: DrumRow; step: number; probability?: number; ratchet?: number }
   | { type: 'drum.settings'; instrument: DrumRow; settings: Partial<DrumSettings> }
   | { type: 'drum.sample'; instrument: DrumRow; sampleId?: string }
@@ -63,6 +65,8 @@ export type Operation =
   | { type: 'scene.move'; sceneId: string; to: number }
   // Some steps of one effects knob's automation in the open scene given values, or null to take one off (docs/PROJECT_AUTOMATION_PLAN.md).
   | { type: 'scene.fxAutomation'; key: string; steps: number[]; values: Array<number | null> }
+  // One effects knob's ramp in the open scene on or off.
+  | { type: 'scene.fxAutomationRamp'; key: string; on: boolean }
   // The open scene's time signature: one of the six, with every lane and the drum grid resized to it.
   | { type: 'scene.signature'; signature: string }
   // One part of the open scene, a lane's notes or one drum's row, put into another scene.
@@ -108,6 +112,7 @@ type OpResults = Total<{
   'drum.stepVelocity': DrumAnswer;
   'drum.stepDetail': DrumAnswer;
   'drum.automation': DrumAnswer;
+  'drum.automationRamp': DrumAnswer;
   'drum.settings': DrumAnswer;
   'drum.sample': DrumAnswer;
   'drum.mix': DrumAnswer;
@@ -134,6 +139,7 @@ type OpResults = Total<{
   'scene.tempo': SceneAnswer;
   'scene.move': SceneAnswer;
   'scene.fxAutomation': SceneAnswer;
+  'scene.fxAutomationRamp': SceneAnswer;
   'scene.signature': SceneAnswer;
   'drum.addRow': SceneAnswer;
   'drum.removeRow': SceneAnswer;
@@ -182,6 +188,7 @@ export const OP_META: Record<OpType, { save: boolean; undoable: boolean; share: 
   'drum.stepVelocity': { save: true, undoable: true, share: true },
   'drum.stepDetail': { save: true, undoable: true, share: true },
   'drum.automation': { save: true, undoable: true, share: true },
+  'drum.automationRamp': { save: true, undoable: true, share: true },
   'drum.settings': { save: true, undoable: true, share: true },
   'drum.sample': { save: true, undoable: true, share: true },
   'drum.mix': { save: true, undoable: true, share: true },
@@ -209,6 +216,7 @@ export const OP_META: Record<OpType, { save: boolean; undoable: boolean; share: 
   'scene.color': { save: true, undoable: true, share: true },
   'scene.tempo': { save: true, undoable: true, share: true },
   'scene.fxAutomation': { save: true, undoable: true, share: true },
+  'scene.fxAutomationRamp': { save: true, undoable: true, share: true },
   'scene.move': { save: true, undoable: true, share: true },
   'scene.signature': { save: true, undoable: true, share: true },
   'scene.copyPart': { save: true, undoable: true, share: true },

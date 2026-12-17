@@ -89,6 +89,7 @@ export function cloneDrumState(state: DrumState): DrumState {
         stepProbabilities: state[instrument].stepProbabilities ? [...state[instrument].stepProbabilities!] : undefined,
         stepRatchets: state[instrument].stepRatchets ? [...state[instrument].stepRatchets!] : undefined,
         stepAutomation: state[instrument].stepAutomation ? structuredClone(state[instrument].stepAutomation) : undefined,
+        ...(state[instrument].stepAutomationRamps ? { stepAutomationRamps: [...state[instrument].stepAutomationRamps!] } : {}),
       },
     ])
   ) as DrumState;

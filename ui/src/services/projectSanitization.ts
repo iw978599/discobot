@@ -10,9 +10,10 @@ import { LANE_IDS, storedPresetName } from './lanes';
 import { sanitizeGuestMix, sanitizeSceneGuests } from './guests';
 import { MAX_REPEATS, MAX_SONG_ENTRIES } from './songPlayback';
 import { sceneColor } from './sceneColors';
-import { sanitizeAutomation } from './automation';
-import { sanitizeDrumAutomation } from './drumAutomation';
-import { sanitizeFxAutomation } from './fxAutomation';
+import { AUTOMATABLE, sanitizeAutomation } from './automation';
+import { sanitizeDrumAutomation, sanitizeDrumRamps } from './drumAutomation';
+import { sanitizeFxAutomation, sanitizeFxRamps } from './fxAutomation';
+import { sanitizeRamps } from './automationRamps';
 import { sanitizeAux } from './auxSettings';
 import { normalizeSynthModelId } from '../synthModels';
 import { noteNameToMidi } from '../utils/midiExport';
@@ -235,12 +236,14 @@ export function sanitizePattern(value: unknown, tempo: number, signature?: unkno
   const input = record(value);
   if (typeof input.id !== 'string' || !input.id || !Array.isArray(input.steps)) return null;
   const steps = sanitizeSteps(input.steps, input.bars, signature), automation = sanitizeAutomation(input.automation, steps.length);
+  const automationRamps = sanitizeRamps(input.automationRamps, AUTOMATABLE);
   return {
     id: input.id.slice(0, 200), name: typeof input.name === 'string' ? input.name.slice(0, 200) : 'Recovered pattern',
     tempo, steps,
     ...(laneBars(input.steps.length, input.bars, signature) > 1 ? { bars: laneBars(input.steps.length, input.bars, signature) } : {}),
     // Held to the pattern's length; a pattern with none has no such key, as before there was any.
     ...(automation ? { automation } : {}),
+    ...(automationRamps ? { automationRamps } : {}),
   };
 }
 
@@ -288,6 +291,7 @@ export function sanitizeDrums(value: unknown, defaults: DrumState, signature?: u
         stepRatchets: Array.from({ length: total }, (_, i) => Math.round(number(track.stepRatchets[i], 1, 1, MAX_RATCHET))),
       } : {}),
       ...(sanitizeDrumAutomation(track.stepAutomation, total) ? { stepAutomation: sanitizeDrumAutomation(track.stepAutomation, total) } : {}),
+      ...(sanitizeDrumRamps(track.stepAutomationRamps) ? { stepAutomationRamps: sanitizeDrumRamps(track.stepAutomationRamps) } : {}),
     };
     return [instrument, state];
   })) as DrumState;
@@ -339,6 +343,7 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
     const lanes: Scene['lanes'] = {};
     const lengths: Record<number, number> = {};
     const automated: NonNullable<Scene['laneAutomation']> = {};
+    const ramped: NonNullable<Scene['laneAutomationRamps']> = {};
     for (const id of LANE_IDS) {
       const steps = record(input.lanes)[id];
       if (!Array.isArray(steps)) continue;
@@ -347,6 +352,8 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
       if (bars > 1) lengths[id] = bars;
       const automation = sanitizeAutomation(record(input.laneAutomation)[id], lanes[id].length);
       if (automation) automated[id] = automation;
+      const ramps = sanitizeRamps(record(input.laneAutomationRamps)[id], AUTOMATABLE);
+      if (ramps) ramped[id] = ramps;
     }
     const drums = sanitizeDrums(input.drums, defaults, signature);
     const fxAutomation = sanitizeFxAutomation(input.fxAutomation, sceneBars({ lanes, drums, laneBars: lengths, signature }) * barSteps(signature));
@@ -359,16 +366,18 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
       lanes,
       ...(Object.keys(lengths).length ? { laneBars: lengths } : {}),
       ...(Object.keys(automated).length ? { laneAutomation: automated } : {}),
+      ...(Object.keys(ramped).length ? { laneAutomationRamps: ramped } : {}),
       ...(fxAutomation ? { fxAutomation } : {}),
+      ...(sanitizeFxRamps(input.fxAutomationRamps) ? { fxAutomationRamps: sanitizeFxRamps(input.fxAutomationRamps) } : {}),
       ...(sanitizeSceneGuests(input.guests) ? { guests: sanitizeSceneGuests(input.guests) } : {}),
       ...(sanitizeGuestMix(input.guestMix) ? { guestMix: sanitizeGuestMix(input.guestMix) } : {}),
       ...(sanitizeSceneMutes(input.mutes) ? { mutes: sanitizeSceneMutes(input.mutes) } : {}),
       ...(sanitizeSceneSounds(input.sounds, synthDefaults) ? { sounds: sanitizeSceneSounds(input.sounds, synthDefaults) } : {}),
       drums: Object.fromEntries(drumRowsOf(drums).map(instrument => {
-        const { steps, stepVelocities, stepProbabilities, stepRatchets, stepAutomation } = drums[instrument]!;
+        const { steps, stepVelocities, stepProbabilities, stepRatchets, stepAutomation, stepAutomationRamps } = drums[instrument]!;
         return [instrument, {
           steps, ...(stepVelocities ? { stepVelocities } : {}), ...(stepProbabilities ? { stepProbabilities } : {}),
-          ...(stepRatchets ? { stepRatchets } : {}), ...(stepAutomation ? { stepAutomation } : {}),
+          ...(stepRatchets ? { stepRatchets } : {}), ...(stepAutomation ? { stepAutomation } : {}), ...(stepAutomationRamps ? { stepAutomationRamps } : {}),
         }];
       })) as Scene['drums'],
     }];

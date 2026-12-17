@@ -223,6 +223,7 @@ export function sceneDrumState(scene: Scene, kit: DrumState): DrumState {
       ...(pattern?.stepProbabilities ? { stepProbabilities: pattern.stepProbabilities } : {}),
       ...(pattern?.stepRatchets ? { stepRatchets: pattern.stepRatchets } : {}),
       ...(pattern?.stepAutomation ? { stepAutomation: pattern.stepAutomation } : {}),
+      ...(pattern?.stepAutomationRamps ? { stepAutomationRamps: pattern.stepAutomationRamps } : {}),
     }];
   })) as DrumState;
 }

@@ -730,7 +730,7 @@
 .auto-cell.playing .auto-bar { background: var(--on-bright); }
 .rack-page .auto-cell:focus-visible { z-index: 2; }
 .auto-empty { min-height: 36px; display: flex; align-items: center; }
-.auto-tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.auto-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
 .auto-tools .rack-btn { padding: 3px 8px; min-width: 0; }
 .auto-readout { flex: none; width: 9ch; text-align: right; white-space: nowrap; overflow: hidden; }
 /* A drum's automation: the setting to show, then the strip on the grid's own cells' column, then its buttons. */

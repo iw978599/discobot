@@ -2,11 +2,12 @@ import { createDefaultSynthParameters, toVoiceParams, type VoiceParams } from '@
 import type { Automation, FxSendLevels, SynthParameters } from '../types';
 import { LANE_PARAMS, type ParamRange } from './paramTargets';
 import { copyBar, layAlong, resizeBars, resizeEachBar } from './patternLength';
+import { RAMP_POINTS, hasRamps, rampedValue } from './automationRamps';
 
 // A lane's automation is kept with its pattern: for each automated parameter, a value for every
 // step or nothing for a step that has none. A step with a value plays the parameter at that
 // value from the step's start until the next step; a step with none plays the sound's own
-// setting. Values are held for the step, not ramped. Everything here is a plain function: what a
+// setting. Values are held for the step unless the parameter is ramped (automationRamps.ts). Everything here is a plain function: what a
 // step plays (the scheduler and the exporter both ask `stepVoiceParams`), and what every edit
 // that moves, copies or resizes a lane's steps does to the automation beside them.
 
@@ -97,11 +98,18 @@ export function withoutAutomation(automation: Automation | undefined, key: strin
   return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
-// The values a step has, by parameter. A parameter with none on this step is not in the answer.
-export function automationAt(automation: Automation | undefined, step: number): Record<string, number> {
+// Where a step is read from when some parameters are ramped (`rampedValue`): the parameters ramped,
+// the steps in a bar of the pattern, and how far through the step (`sub` of RAMP_POINTS).
+export interface RampAt { keys: readonly string[] | undefined; perBar: number; sub: number }
+
+// The values a step has, by parameter. A parameter with none on this step is not in the answer. A
+// ramped parameter has the value the glide is at, which may be on a step that has none of its own.
+export function automationAt(automation: Automation | undefined, step: number, ramp?: RampAt): Record<string, number> {
   const values: Record<string, number> = {};
   for (const key of automatedKeys(automation)) {
-    const value = automation![key][step];
+    const ramped = ramp?.keys?.includes(key);
+    let value = ramped ? rampedValue(automation![key], step + ramp!.sub / RAMP_POINTS, ramp!.perBar) : automation![key][step];
+    if (ramped && typeof value === 'number' && LANE_PARAMS[key].whole) value = Math.round(value);
     if (typeof value === 'number') values[key] = value;
   }
   return values;
@@ -140,19 +148,26 @@ export function voiceKeysOf(key: string): Array<keyof VoiceParams> {
 // automation, which is sent nothing. `held` is values a person is recording right now, which
 // play in place of whatever the pattern holds. Live playback and export both ask this, so a
 // rendered sweep is the one that was heard.
-export function stepVoiceParams(params: SynthParameters, automation: Automation | undefined, step: number, tempo: number, held: Record<string, number> = {}): Partial<VoiceParams> | null {
+export function stepVoiceParams(params: SynthParameters, automation: Automation | undefined, step: number, tempo: number, held: Record<string, number> = {}, ramp?: RampAt): Partial<VoiceParams> | null {
   const keys = AUTOMATABLE.filter(key => automation?.[key]?.some(value => value !== null) || typeof held[key] === 'number');
   if (keys.length === 0) return null;
-  const voice = toVoiceParams(withParamValues(params, { ...automationAt(automation, step), ...held }), tempo) as unknown as Record<string, unknown>;
+  const voice = toVoiceParams(withParamValues(params, { ...automationAt(automation, step, ramp), ...held }), tempo) as unknown as Record<string, unknown>;
   return Object.fromEntries(keys.flatMap(key => voiceKeysOf(key)).map(name => [name, voice[name]])) as Partial<VoiceParams>;
 }
 
 // A lane's send levels at the start of a step, when any send is automated: each at the step's value
 // or, where the step has none, the sound's own. Null when no send is, and the sound's sends stand.
-export function stepSends(params: SynthParameters, automation: Automation | undefined, step: number, held: Record<string, number> = {}): FxSendLevels | null {
+export function stepSends(params: SynthParameters, automation: Automation | undefined, step: number, held: Record<string, number> = {}, ramp?: RampAt): FxSendLevels | null {
   if (!SEND_PARAMS.some(key => automation?.[key]?.some(value => value !== null) || typeof held[key] === 'number')) return null;
-  return withParamValues(params, { ...automationAt(automation, step), ...held }).fxSends;
+  return withParamValues(params, { ...automationAt(automation, step, ramp), ...held }).fxSends;
 }
+
+// Where in a step a glide is read, `sub` points of RAMP_POINTS into it: nothing for a lane with no ramps, which is
+// then read exactly as it was.
+export const rampAt = (ramps: readonly string[] | undefined, perBar: number, sub = 0): RampAt | undefined => (ramps?.length ? { keys: ramps, perBar, sub } : undefined);
+// The points after a step's start that a glide is sent at: none unless a ramped parameter has values.
+export const rampSubs = (ramps: readonly string[] | undefined, automation: Automation | undefined): number[] =>
+  (hasRamps(ramps, automation) ? Array.from({ length: RAMP_POINTS - 1 }, (_, point) => point + 1) : []);
 
 // What the voice is sent when one step's automated parameters follow another's: the step's own,
 // and the sound's own value for any parameter the step before set and this one does not (another

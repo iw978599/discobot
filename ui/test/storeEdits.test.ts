@@ -91,7 +91,7 @@ const unchanged = (result: Result, service: LocalProjectService, _ctx: any, befo
 
 const cases: Case[] = [
   // --- An instrument the drums do not have
-  ...(['drum.step', 'drum.stepVelocity', 'drum.stepDetail', 'drum.automation', 'drum.settings', 'drum.sample', 'drum.mix'] as const).flatMap((type): Case[] => [
+  ...(['drum.step', 'drum.stepVelocity', 'drum.stepDetail', 'drum.automation', 'drum.automationRamp', 'drum.settings', 'drum.sample', 'drum.mix'] as const).flatMap((type): Case[] => [
     { type, title: 'an instrument that does not exist is an unknown operation, whatever else is sent', body: { instrument: 'cowbell', step: -1, muted: true }, status: 404, error: NO_LANE },
     { type, title: 'no instrument is an unknown operation', body: { step: 0 }, status: 404, error: NO_LANE },
   ]),
@@ -1208,6 +1208,35 @@ const cases: Case[] = [
     ['no steps at all', { key: 'tune', values: [.5] }, 'Invalid local operation data']] as const).map(([what, body, error]): Case => (
     { type: 'drum.automation', title: `${what} is refused`, body: { instrument: 'snare', ...body } as any, status: 400, error }
   )),
+  drumChange('a drum\'s ramp is switched on beside its automation, and off again with the last one taking the list away', {
+    type: 'drum.automationRamp', body: { instrument: 'snare', key: 'tune', on: true },
+    arrange: service => ok(service.setDrumAutomationRamp('snare', 'pan', true)),
+    check: (result, service) => {
+      assert.deepEqual(result.events[0].data.drumState.snare.stepAutomationRamps, ['tune', 'pan']);
+      assert.equal('stepAutomationRamps' in result.events[0].data.drumState.kick, false);
+      ok(service.setDrumAutomationRamp('snare', 'tune', false));
+      ok(service.setDrumAutomationRamp('snare', 'pan', false));
+      assert.equal('stepAutomationRamps' in service.snapshot().drumState.snare, false);
+    },
+  }),
+  ...([['a setting that cannot be automated', { key: 'humanize', on: true }], ['a setting that is not one', { key: 'constructor', on: true }], ['an on that is not a boolean', { key: 'tune', on: 'yes' }]] as const).map(([what, body]): Case => (
+    { type: 'drum.automationRamp', title: `${what} cannot be ramped`, body: { instrument: 'snare', ...body } as any, status: 400, error: 'That drum setting cannot be ramped' }
+  )),
+  sceneChange('the open scene is given an effects ramp, which the other scenes do not have, and a new scene made from it keeps', {
+    type: 'scene.fxAutomationRamp', arrange: twoScenes, body: { key: 'delay.mix', on: true },
+    check: (result, service, ids) => {
+      const [first, second] = result.events[0].data.scenes;
+      assert.equal('fxAutomationRamps' in first, false);
+      assert.deepEqual(second.fxAutomationRamps, ['delay.mix']);
+      assert.equal(result.events[0].data.currentSceneId, ids.second);
+      ok(service.createScene({}));
+      const open = service.snapshot().scenes.find((scene: any) => scene.id === service.snapshot().currentSceneId);
+      assert.deepEqual(open.fxAutomationRamps, ['delay.mix']);
+      ok(service.createScene({ empty: true }));
+      assert.equal('fxAutomationRamps' in service.snapshot().scenes.find((scene: any) => scene.id === service.snapshot().currentSceneId), false);
+    },
+  }),
+  { type: 'scene.fxAutomationRamp', title: 'a knob that cannot be ramped is refused', body: { key: 'delay.time', on: true }, status: 400, error: 'That effect setting cannot be ramped' },
   drumChange('a drum\'s settings are merged into what is there, then checked', {
     type: 'drum.settings', body: { instrument: 'ride', settings: { pan: -3, tune: .4, cymbalType: 'crash', bogus: 1 } },
     arrange: service => ok(service.setDrumSettings('ride', { volume: .9 })),

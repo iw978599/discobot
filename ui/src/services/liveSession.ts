@@ -98,9 +98,9 @@ interface Own { n?: number; edit?: Edit; keys?: string[]; project?: unknown }
 // Edits that change the open scene, and so are applied in the scene they were made in. A lane's sound
 // is one: in a scene with a sound of its own for the lane, an edit to it is that scene's.
 const SCENE_BOUND = new Set<OpType>([
-  'drum.state', 'drum.reset', 'drum.bars', 'drum.copyBar', 'drum.step', 'drum.stepVelocity', 'drum.stepDetail', 'drum.automation', 'drum.mix',
+  'drum.state', 'drum.reset', 'drum.bars', 'drum.copyBar', 'drum.step', 'drum.stepVelocity', 'drum.stepDetail', 'drum.automation', 'drum.automationRamp', 'drum.mix',
   'synth.create', 'synth.mix', 'pattern.write', 'scene.signature', 'scene.copyPart', 'scene.create',
-  'synth.params', 'synth.model', 'synth.preset', 'scene.sound', 'scene.fxAutomation',
+  'synth.params', 'synth.model', 'synth.preset', 'scene.sound', 'scene.fxAutomation', 'scene.fxAutomationRamp',
 ]);
 
 function patchKeys(prefix: string, patch: unknown): string[] {
@@ -122,6 +122,7 @@ export function editKeys(op: Operation, scene: string): string[] {
     case 'drum.bars': case 'drum.copyBar': return [`${here}/drums`];
     case 'drum.step': case 'drum.stepVelocity': case 'drum.stepDetail': return [`${here}/drums/${op.instrument}/${op.step}`];
     case 'drum.automation': return [`${here}/drums/${op.instrument}/automation/${op.key}`];
+    case 'drum.automationRamp': return [`${here}/drums/${op.instrument}/automation/${op.key}`, `${here}/drums/${op.instrument}/automationRamps`];
     case 'drum.mix': return [`${here}/drums/${op.instrument}/mix`];
     case 'drum.addRow': case 'drum.removeRow': return ['drums', 'scenes'];
     case 'drum.settings': return [`drums/settings/${op.instrument}`];
@@ -146,6 +147,7 @@ export function editKeys(op: Operation, scene: string): string[] {
     case 'scene.tempo': return [`scenes/${op.sceneId}/tempo`];
     case 'scene.move': return ['scenes'];
     case 'scene.fxAutomation': return [`${here}/fxAutomation/${op.key}`];
+    case 'scene.fxAutomationRamp': return [`${here}/fxAutomationRamps`];
     case 'scene.signature': return [here];
     case 'scene.copyPart': return [`scenes/${op.toSceneId}`];
     case 'scene.replace': return [''];
