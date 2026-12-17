@@ -2,8 +2,8 @@
 // asks the browser for the quickest response it can give (`latencyHint: 'interactive'`), which the
 // owner chose to keep. On, it asks for the larger buffer a browser uses for playing media
 // (`'playback'`): a key is heard a little later, and a computer that falls behind now and then has
-// more room before a gap is heard. The buffer is fixed when the audio starts, so a change is used
-// from the next time the page is opened.
+// more room before a gap is heard. The buffer is fixed when the page makes its audio context, so a
+// change is used from the next time the page is opened.
 //
 // Chrome's `renderSizeHint` (a larger block, not only a larger buffer) is not used: the Hall and the
 // shared delay are loops of native nodes whose lengths count Chrome's 128-frame block

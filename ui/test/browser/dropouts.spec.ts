@@ -85,14 +85,16 @@ test('Steadier asks the browser for the larger buffer from the next start, and s
 
   await open(page, phone);
   await expect(steady()).toHaveAttribute('aria-checked', 'false');
-  // Before the audio has started there is nothing to wait for: the next start uses it.
+  // The page has made its audio context by the time it shows, so a change waits for the page to be
+  // opened again, and says so.
   await steady().click();
   await expect(steady()).toHaveAttribute('aria-checked', 'true');
+  await expect(waiting()).toBeVisible();
+  await open(page, phone);
   await expect(waiting()).toHaveCount(0);
   await page.getByRole('button', { name: /Play All/ }).click();
   await expect.poll(hints).toEqual(['playback']);
 
-  // Changed while the audio plays, it waits for the page to be opened again, and says so.
   await steady().click();
   await expect(steady()).toHaveAttribute('aria-checked', 'false');
   await expect(waiting()).toBeVisible();

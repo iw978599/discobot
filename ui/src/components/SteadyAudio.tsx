@@ -9,8 +9,9 @@ interface SteadyAudioProps {
 }
 
 // Steadier audio (`services/audioLatency.ts`): a larger buffer, at the cost of hearing a key a
-// little later. This browser's, never saved with a project. The buffer is fixed when the audio
-// starts, so a change made after that waits for the page to be opened again, and says so.
+// little later. This browser's, never saved with a project. The buffer is fixed when the page makes
+// its audio context, which it has done by the time the mixer shows, so a change waits for the page
+// to be opened again, and says so.
 export default function SteadyAudio({ inUse }: SteadyAudioProps) {
   const [on, setOn] = useState(steadyAudio);
   const [waiting, setWaiting] = useState(false);
