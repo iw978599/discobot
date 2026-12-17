@@ -1199,10 +1199,13 @@ for new accounts.
   took its few gaps to none. Making the synth voices cheaper without
   changing a sample was tried and gave 2%, within noise: what is left is
   tanh, tan and sin themselves, so the next step there is approximations
-  (an ear decision) or WebAssembly. Open lead: switching the effects loop
-  off made Fracture Line far worse on GitHub, twice (107 and 173 gaps against
-  7 to 11), though off only sets the effects' levels to nothing. Not
-  understood; worth the owner trying on their computer.
+  (an ear decision) or WebAssembly. Switching the effects loop off made
+  Fracture Line far worse on GitHub: any one effect off, Room or Hall, cost
+  the same (about 510 gaps a minute against 41), with no long tasks on the
+  page, so the audio thread. Part of it was a level glided to 0 sinking into
+  the denormal numbers; live levels now glide to 1e-7 (140 dB down), which
+  halved it (171 to 306 against 30). The rest is still open: worth the owner
+  reading Dropouts on their computer with an effect off.
 - **A cover of Opus** (sample songs, 2026-10-26). Opus's tune is Eric
   Prydz's, and a song bundled with the app must be ours to redistribute, so
   Long Ascent is built the way Opus is built on a figure and chords of its
