@@ -1,4 +1,4 @@
-import { Svf, svfCoefficient } from '../dsp';
+import { Svf, fastSinTurns, fastTanh, svfCoefficient } from '../dsp';
 
 // What a lane's insert effects are told, flat like the rest of the voice's parameters. All of
 // it at its neutral value (everything 0) is no insert at all.
@@ -95,8 +95,8 @@ export class InsertChain {
       if (this.drive > 0.0005) {
         const gain = 1 + this.drive * 9;
         const makeup = 1 / Math.sqrt(gain);
-        l = Math.tanh(l * gain) * makeup;
-        r = Math.tanh(r * gain) * makeup;
+        l = fastTanh(l * gain) * makeup;
+        r = fastTanh(r * gain) * makeup;
       }
 
       if (Math.abs(this.tone) > 0.002) {
@@ -112,7 +112,7 @@ export class InsertChain {
       {
         this.chorusL[this.writeChorus] = l;
         this.chorusR[this.writeChorus] = r;
-        const sweepL = Math.sin(2 * Math.PI * this.phase), sweepR = Math.sin(2 * Math.PI * (this.phase + 0.25));
+        const sweepL = fastSinTurns(this.phase), sweepR = fastSinTurns(this.phase + 0.25);
         const wetL = InsertChain.read(this.chorusL, this.writeChorus, (CHORUS_CENTRE + sweepL * chorusSweep) * sr);
         const wetR = InsertChain.read(this.chorusR, this.writeChorus, (CHORUS_CENTRE + sweepR * chorusSweep) * sr);
         l = l * (1 - this.chorusMix) + wetL * this.chorusMix;
