@@ -9,7 +9,7 @@ export type { DrumHitMessage, DrumRecordings, DrumSample } from './drums/DrumCor
 export { LaneHost, MAX_SURGE_LANES } from './synth/LaneHost';
 export { SurgeVoice, SURGE_VOICE_LIMIT } from './synth/SurgeVoice';
 export type { SurgeModule } from './synth/SurgeVoice';
-export type { DrumWorkletMessage, GuestPlayerMessage, GuestTapMessage, LanesWorkletEvent, LanesWorkletMessage, SurgeModuleMessage, SynthWorkletMessage } from './workletMessages';
+export type { DrumWorkletMessage, GuestPlayerMessage, GuestTapMessage, GuestTapReturn, LanesWorkletEvent, LanesWorkletMessage, SurgeModuleMessage, SynthWorkletMessage } from './workletMessages';
 export { GUEST_TAP_FRAMES } from './workletMessages';
 export * from './types';
 // The values types.ts holds are named here as well: a star export does not carry them to every way this file is loaded.

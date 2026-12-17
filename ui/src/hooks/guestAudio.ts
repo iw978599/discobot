@@ -1,7 +1,7 @@
 import { audioEngine, type AudioEngine } from './browserAudio';
 import { GUEST_LATENCY_MS, NO_SENDS, contextTimeAtWall, latencyAfterLateBlocks, placeBlock, resample } from '../services/guests';
 import type { FxSendLevels } from '../types';
-import type { GuestPlayerMessage, GuestTapMessage } from '@discobot/engine';
+import type { GuestPlayerMessage, GuestTapMessage, GuestTapReturn } from '@discobot/engine';
 
 const MAX_BLOCK_FRAMES = 16384;
 // Audio that would start sooner than this from now is too late to place where it belongs.
@@ -19,7 +19,12 @@ export interface GuestPlayerStats { blocks: number; late: number; latencyMs: num
 // that arrives after its time is still played, straight away, so a guest is late rather than
 // silent. If that keeps happening the latency is raised by what was missing and `onLatency`
 // is called, so the guest can be told to play that much earlier and land on the beat again.
-const send = (node: AudioWorkletNode | null, message: GuestPlayerMessage) => node?.port.postMessage(message);
+//
+// A block's buffers are transferred to the audio thread rather than copied there: a copy is made
+// on the audio thread itself, many times a second, and the garbage it leaves can make a block late
+// (2026-12-17). So the block sent is always one of this page's own, which nothing else holds.
+const send = (node: AudioWorkletNode | null, message: GuestPlayerMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer);
+const own = (block: Float32Array, given: Float32Array) => (block === given ? block.slice() : block);
 
 // `engine` is the app's unless another is given (a test's, say).
 export function createGuestPlayer(onLatency: (latencyMs: number) => void, initialLatencyMs = GUEST_LATENCY_MS, engine: AudioEngine = audioEngine) {
@@ -49,7 +54,8 @@ export function createGuestPlayer(onLatency: (latencyMs: number) => void, initia
       stats.blocks += 1;
       if (!node) return true;
       const rate = context.sampleRate;
-      const l = resample(left, sampleRate, rate), r = resample(right, sampleRate, rate);
+      // The guest's own blocks are still wanted after this (an export's recording keeps them).
+      const l = own(resample(left, sampleRate, rate), left), r = own(resample(right, sampleRate, rate), right);
       const soonest = Math.round((context.currentTime + HEADROOM_SECONDS) * rate);
       let frame = placeBlock(expected, contextTimeAtWall(context, wall + stats.latencyMs) * rate, rate);
       if (frame < soonest) {
@@ -67,7 +73,7 @@ export function createGuestPlayer(onLatency: (latencyMs: number) => void, initia
         lateRun = 0; worstLate = 0;
       }
       expected = frame + l.length;
-      send(node, { type: 'block', frame, left: l, right: r });
+      send(node, { type: 'block', frame, left: l, right: r }, [l.buffer, r.buffer]);
       return true;
     },
     clear() { expected = null; lateRun = 0; worstLate = 0; send(node, { type: 'clear' }); },
@@ -83,14 +89,21 @@ export type GuestPlayer = ReturnType<typeof createGuestPlayer>;
 
 // Where a voice handed to a guest is taken (services/guestInput): the `guest-tap` processor, whose
 // blocks are handed to `onBlock` with the frame each starts on. Its own output is silence, sent
-// to the speakers only so that the browser keeps running it.
+// to the speakers only so that the browser keeps running it. `onBlock` is given copies, which it
+// may keep or transfer, and the tap's own buffers go back to it to be filled again.
 export function createGuestTap(onBlock: (frame: number, left: Float32Array, right: Float32Array) => void, engine: AudioEngine = audioEngine) {
   const context = engine.getContext();
   let node: AudioWorkletNode | null = null, keepAlive: GainNode | null = null, disposed = false;
   const ready = engine.loadWorklet().then(() => {
     if (disposed) return null;
     node = new AudioWorkletNode(context, 'guest-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
-    node.port.onmessage = ({ data }: MessageEvent<GuestTapMessage>) => { if (data?.type === 'block') onBlock(data.frame, data.left, data.right); };
+    const tap = node;
+    tap.port.onmessage = ({ data }: MessageEvent<GuestTapMessage>) => {
+      if (data?.type !== 'block') return;
+      onBlock(data.frame, data.left.slice(), data.right.slice());
+      const back: GuestTapReturn = { type: 'return', left: data.left, right: data.right };
+      tap.port.postMessage(back, [data.left.buffer, data.right.buffer]);
+    };
     keepAlive = context.createGain();
     keepAlive.gain.value = 0;
     node.connect(keepAlive).connect(context.destination);

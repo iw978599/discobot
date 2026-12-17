@@ -2,7 +2,7 @@
 // the DSP itself lives in the engine so offline export runs exactly the same code.
 import { LaneHost } from '../../../engine/src/synth/LaneHost';
 import { DrumCore } from '../../../engine/src/drums/DrumCore';
-import { GUEST_TAP_FRAMES, type DrumWorkletMessage, type GuestPlayerMessage, type GuestTapMessage, type LanesWorkletEvent, type LanesWorkletMessage, type SurgeModuleMessage } from '../../../engine/src/workletMessages';
+import { GUEST_TAP_FRAMES, type DrumWorkletMessage, type GuestPlayerMessage, type GuestTapMessage, type GuestTapReturn, type LanesWorkletEvent, type LanesWorkletMessage, type SurgeModuleMessage } from '../../../engine/src/workletMessages';
 import type { SurgeModule } from '../../../engine/src/synth/SurgeVoice';
 
 declare const sampleRate: number;
@@ -120,11 +120,27 @@ class GuestPlayer extends AudioWorkletProcessor {
 
 // Takes a voice handed to a guest: what reaches it is gathered into blocks and posted to the page,
 // silence included, each with the frame it starts on. What it puts out is silence.
+// The page gives each block's buffers back once it has copied them (`GuestTapReturn`), and the tap
+// fills those again: making two new buffers for every block, many times a second, left garbage on
+// the audio thread whose clearing up could make a block late (2026-12-17). New ones are made only
+// while none have come back yet.
+const SPARE_BLOCKS = 4;
+
 class GuestTap extends AudioWorkletProcessor {
   private left = new Float32Array(GUEST_TAP_FRAMES);
   private right = new Float32Array(GUEST_TAP_FRAMES);
   private filled = 0;
   private start = 0;
+  private spare: Array<[Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]> = [];
+
+  constructor() {
+    super();
+    this.port.onmessage = ({ data }: MessageEvent<GuestTapReturn>) => {
+      if (data?.type !== 'return' || this.spare.length >= SPARE_BLOCKS) return;
+      const { left, right } = data;
+      if (left instanceof Float32Array && right instanceof Float32Array && left.length === GUEST_TAP_FRAMES && right.length === GUEST_TAP_FRAMES) this.spare.push([left as Float32Array<ArrayBuffer>, right as Float32Array<ArrayBuffer>]);
+    };
+  }
 
   process(inputs: Float32Array[][]): boolean {
     const input = inputs[0] ?? [], left = input[0], right = input[1] ?? left, length = left?.length ?? 128;
@@ -135,8 +151,9 @@ class GuestTap extends AudioWorkletProcessor {
       if (++this.filled < GUEST_TAP_FRAMES) continue;
       const message: GuestTapMessage = { type: 'block', frame: this.start, left: this.left, right: this.right };
       this.port.postMessage(message, [this.left.buffer, this.right.buffer]);
-      this.left = new Float32Array(GUEST_TAP_FRAMES);
-      this.right = new Float32Array(GUEST_TAP_FRAMES);
+      const reused = this.spare.pop();
+      if (reused) [this.left, this.right] = reused;
+      else { this.left = new Float32Array(GUEST_TAP_FRAMES); this.right = new Float32Array(GUEST_TAP_FRAMES); }
       this.filled = 0;
     }
     return true;
