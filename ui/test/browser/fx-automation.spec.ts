@@ -68,9 +68,11 @@ test('a delay mix drawn on a step is stored on the scene, undone, kept over a re
   await expect.poll(() => page.evaluate(() => window.__targets.length)).toBeGreaterThan(0);
   await expect.poll(async () => (await page.evaluate(() => window.__targets)).some(near(drawn)), { timeout: 15_000 }).toBe(true);
   await page.getByRole('button', { name: /Stop All/ }).click();
-  const targets = await page.evaluate(() => window.__targets);
-  const last = targets.map(near(drawn)).lastIndexOf(true);
-  expect(targets.slice(last + 1).some(near(own)), 'the project\'s own mix is moved back to').toBe(true);
+  // Stop reaches the engine when React has run the transport's effect, a moment after the click.
+  await expect.poll(async () => {
+    const targets = await page.evaluate(() => window.__targets);
+    return targets.slice(targets.map(near(drawn)).lastIndexOf(true) + 1).some(near(own));
+  }, { message: 'the project\'s own mix is moved back to' }).toBe(true);
   expect((await stored(page)).effectsLoop.delay.mix, 'playing never changes the effect\'s own mix').toBe(own);
 
   // Clear takes the whole knob's automation away.
