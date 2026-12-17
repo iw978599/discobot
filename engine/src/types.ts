@@ -358,6 +358,9 @@ export interface Pattern {
   bars?: number;
   // knob movements kept with the steps. Absent means none, as every pattern was before there were any.
   automation?: Automation;
+  // Which of those parameters glide from each step's value to the next step's that has one, instead of
+  // being held (docs/PROJECT_AUTOMATION_PLAN.md, stage 2). Absent means none, as every pattern was before.
+  automationRamps?: string[];
 }
 
 // A lane's automation: for each parameter that has any (named as in the UI's table of lane
@@ -429,6 +432,8 @@ export interface DrumTrack {
   // (volume, tone, extra, tune, pan, delaySend, reverbSend), null for a step that has none. A hit on
   // a step with a value plays with it in place of the drum's own. Absent means none.
   stepAutomation?: Automation;
+  // Which of those settings glide from step to step instead of being held. Absent means none.
+  stepAutomationRamps?: string[];
   settings: DrumSettings;
   muted?: boolean;
   solo?: boolean;
@@ -446,6 +451,7 @@ export interface DrumLanePattern {
   stepProbabilities?: number[];
   stepRatchets?: number[];
   stepAutomation?: Automation;
+  stepAutomationRamps?: string[];
 }
 
 // The drive's ways of clipping besides its own smooth one: soft and lopsided, hard, and extreme.
@@ -476,9 +482,13 @@ export interface Scene {
   laneBars?: Record<number, number>;
   // automation per synth lane id, for lanes that have any
   laneAutomation?: Record<number, Automation>;
+  // which of each lane's automated parameters glide between steps (see Pattern.automationRamps)
+  laneAutomationRamps?: Record<number, string[]>;
   // the shared effects' automation in this scene (docs/PROJECT_AUTOMATION_PLAN.md): for each automated
   // knob, a value for every sixteenth of the scene or null. Absent means none, as every scene was before.
   fxAutomation?: Automation;
+  // which of the effects knobs glide between steps; absent means none
+  fxAutomationRamps?: string[];
   // each guest instrument's settings in this scene, by guest id. Opaque to Discobot.
   guests?: Record<string, unknown>;
   // each guest's level and mute in this scene, by guest id

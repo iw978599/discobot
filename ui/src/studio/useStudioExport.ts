@@ -51,7 +51,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
     ...(liveSceneRef.current().signature ? { signature: liveSceneRef.current().signature } : {}),
     // A scene longer than one bar is rendered a bar at a time, each lane looping at its own length.
     ...(sceneBars(liveSceneRef.current()) > 1 ? { bars: sceneAsBars(liveSceneRef.current()) }
-      : liveSceneRef.current().fxAutomation ? { fxAutomation: liveSceneRef.current().fxAutomation } : {}),
+      : liveSceneRef.current().fxAutomation ? { fxAutomation: liveSceneRef.current().fxAutomation, ...(liveSceneRef.current().fxAutomationRamps ? { fxAutomationRamps: liveSceneRef.current().fxAutomationRamps } : {}) } : {}),
   }), [drumMasterVolume, drumSwing, drumSwingGrid]);
   currentArrangementRef.current = currentArrangement;
   const handleExportSongMidi = useCallback(async () => {

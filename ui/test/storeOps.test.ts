@@ -150,6 +150,7 @@ const drumStep = drumCase('drum.step', (service, body) => service.setDrumStep(bo
 const drumVelocity = drumCase('drum.stepVelocity', (service, body) => service.setDrumStepVelocity(body.instrument, body.step, body.velocity));
 const drumDetail = drumCase('drum.stepDetail', (service, body) => service.setDrumStepDetail(body.instrument, body.step, { probability: body.probability, ratchet: body.ratchet }));
 const drumAutomation = drumCase('drum.automation', (service, body) => service.setDrumAutomation(body.instrument, body.key, body.steps, body.values));
+const drumRamp = drumCase('drum.automationRamp', (service, body) => service.setDrumAutomationRamp(body.instrument, body.key, body.on));
 const drumSettings = drumCase('drum.settings', (service, body) => service.setDrumSettings(body.instrument, body.settings));
 const drumSample = drumCase('drum.sample', (service, body) => service.setDrumSample(body.instrument, body.sampleId));
 const drumMix = drumCase('drum.mix', (service, body) => service.setDrumMix(body.instrument, { muted: body.muted, solo: body.solo }));
@@ -212,6 +213,10 @@ const drumCases: Case[] = [
   drumAutomation('a setting that cannot be automated is refused', { instrument: 'snare', key: 'humanize', steps: [4], values: [.5] }, { status: 400, error: 'That drum setting cannot be automated' }),
   drumAutomation('an instrument that does not exist is refused', { instrument: 'cowbell', key: 'tune', steps: [4], values: [.5] }, { status: 404, error: NO_LANE }),
   drumAutomation('a step that is not there is refused', { instrument: 'snare', key: 'tune', steps: [16], values: [.5] }, { status: 400, error: NO_STEP }),
+  drumRamp('a ramp is kept beside the steps', { instrument: 'snare', key: 'tune', on: true }, { answer: drums({ snare: { stepAutomationRamps: ['tune'] } }) }),
+  drumRamp('off takes it away again', { instrument: 'snare', key: 'tune', on: false }, { answer: drums() }, service => { assert.ok(service.setDrumAutomationRamp('snare', 'tune', true).ok); }),
+  drumRamp('a setting that cannot be automated is refused', { instrument: 'snare', key: 'humanize', on: true }, { status: 400, error: 'That drum setting cannot be ramped' }),
+  drumRamp('an instrument that does not exist is refused', { instrument: 'cowbell', key: 'tune', on: true }, { status: 404, error: NO_LANE }),
   drumSettings('settings are laid over the lane\'s own', { instrument: 'kick', settings: { volume: .9, pan: -.5 } }, { answer: drums({ kick: { settings: { volume: .9, pan: -.5 } } }) }),
   drumSettings('each setting is held to its range, and one that is not a setting is dropped', { instrument: 'kick', settings: { volume: 7, tone: -1, tune: -3, bogus: 1 } },
     { answer: drums({ kick: { settings: { volume: 1, tone: 0, tune: -1 } } }) }),
@@ -669,6 +674,8 @@ const sceneTempo = sceneChange('scene.tempo', (service, body) => service.setScen
 const sceneTempoRefused = sceneRefused('scene.tempo', (service, body) => service.setSceneTempo(body.sceneId, body.tempo));
 const fxAutomation = sceneChange('scene.fxAutomation', (service, body) => service.setFxAutomation(body.key, body.steps, body.values));
 const fxAutomationRefused = sceneRefused('scene.fxAutomation', (service, body) => service.setFxAutomation(body.key, body.steps, body.values));
+const fxRamp = sceneChange('scene.fxAutomationRamp', (service, body) => service.setFxAutomationRamp(body.key, body.on));
+const fxRampRefused = sceneRefused('scene.fxAutomationRamp', (service, body) => service.setFxAutomationRamp(body.key, body.on));
 const sceneSound = sceneChange('scene.sound', (service, body) => service.setSceneSound(body.synthId, body.own));
 const sceneSoundRefused = sceneRefused('scene.sound', (service, body) => service.setSceneSound(body.synthId, body.own));
 const sceneMove = sceneChange('scene.move', (service, body) => service.moveScene(body.sceneId, body.to));
@@ -793,6 +800,15 @@ const sceneCases: Case[] = [
     const open = project.scenes.find((scene: any) => scene.id === project.currentSceneId);
     assert.deepEqual(open.fxAutomation['delay.mix'].slice(3, 7), [null, null, .4, null]);
   }),
+  fxRamp('an effects ramp is kept on the open scene', { key: 'reverb.mix', on: true }, undefined, project => {
+    const open = project.scenes.find((scene: any) => scene.id === project.currentSceneId);
+    assert.deepEqual(open.fxAutomationRamps, ['reverb.mix']);
+  }),
+  fxRamp('off takes it away, and the last one takes the list', { key: 'reverb.mix', on: false }, service => { assert.ok(service.setFxAutomationRamp('reverb.mix', true).ok); }, project => {
+    const open = project.scenes.find((scene: any) => scene.id === project.currentSceneId);
+    assert.equal('fxAutomationRamps' in open, false);
+  }),
+  fxRampRefused('a knob that is not automatable is refused', { key: 'reverb.decay', on: true }, 400, 'That effect setting cannot be ramped'),
   fxAutomationRefused('a knob that is not automatable is refused', { key: 'reverb.decay', steps: [0], values: [1] }, 400, 'That effect setting cannot be automated'),
   fxAutomationRefused('a step past the scene is refused', { key: 'delay.mix', steps: [16], values: [.5] }, 400, 'Invalid effects step'),
   sceneTempoRefused('a scene that does not exist cannot be given a tempo', { sceneId: 'nope', tempo: 90 }, 400, 'That scene is not in the project.'),
@@ -1369,6 +1385,7 @@ test('an instrument named after a built-in property is an unknown instrument, an
     ['drum.stepVelocity', (service, name) => service.setDrumStepVelocity(wrong(name), 0, .5)],
     ['drum.stepDetail', (service, name) => service.setDrumStepDetail(wrong(name), 0, { ratchet: 2 })],
     ['drum.automation', (service, name) => service.setDrumAutomation(wrong(name), 'tune', [0], [.5])],
+    ['drum.automationRamp', (service, name) => service.setDrumAutomationRamp(wrong(name), 'tune', true)],
     ['drum.settings', (service, name) => service.setDrumSettings(wrong(name), { volume: 1 })],
     ['drum.sample', (service, name) => service.setDrumSample(wrong(name), SAMPLE)],
     ['drum.mix', (service, name) => service.setDrumMix(wrong(name), { muted: true })],
@@ -1623,7 +1640,7 @@ test('the store keeps nothing of a scene or song operation\'s own objects', () =
 // Undo puts back the whole project, so every edit to the scenes and the song is undone. Opening a
 // scene is moving about in the project, not an edit.
 test('scene operations are saved, undone and shared; opening a scene is neither undone nor shared', () => {
-  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.fxAutomation', 'scene.copyPart', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
+  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.fxAutomation', 'scene.fxAutomationRamp', 'scene.copyPart', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
     assert.deepEqual(OP_META[type], { save: true, undoable: true, share: true }, type);
   }
   // Each person in a live session opens their own scenes; an edit says the scene it was made in.

@@ -10,7 +10,8 @@ import { LIVE_LEAD_SECONDS, liveTransport } from '../services/liveSession';
 import { barSteps, barTicks, drumBars, laneBars } from '../services/patternLength';
 import { contextTimeAtWall, guestLink, wallAtContextTime } from '../services/guests';
 import { playhead } from '../services/playhead';
-import { stepSends, stepVoiceParams } from '../services/automation';
+import { rampAt, rampSubs, stepSends, stepVoiceParams } from '../services/automation';
+import { RAMP_POINTS } from '../services/automationRamps';
 import { CLICK_LEVEL, clickAt, clickLevel, countInBars } from '../services/metronome';
 import { BrowserTransport } from '../services/browserTransport';
 import { expandDrumStep, swingLate } from '../services/drumScheduling';
@@ -142,8 +143,15 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       const automation = scene ? scene.laneAutomation?.[synth.id] : synth.pattern.automation, held = scene ? undefined : autoPassRef.current.get(synth.id)?.held;
       // A scene played from its stored copy brings its own sounds too.
       const sound = scene ? normalizeSynthParams(soundIn(scene, synth.id, synth as typeof synth & { synthParams: SynthParameters }))! : synth.synthParams;
+      // A parameter that is ramped glides to the next step's value: the points between are sent as the export renders them.
+      const ramps = scene ? scene.laneAutomationRamps?.[synth.id] : synth.pattern.automationRamps;
       synthAudio.automate(synth.id, sound, globalTempoRef.current,
-        stepVoiceParams(sound, automation, index, globalTempoRef.current, held), time - early, stepSends(sound, automation, index, held));
+        stepVoiceParams(sound, automation, index, globalTempoRef.current, held, rampAt(ramps, perBar)), time - early, stepSends(sound, automation, index, held, rampAt(ramps, perBar)));
+      for (const sub of rampSubs(ramps, automation)) {
+        const ramp = rampAt(ramps, perBar, sub);
+        synthAudio.automate(synth.id, sound, globalTempoRef.current,
+          stepVoiceParams(sound, automation, index, globalTempoRef.current, held, ramp), time - early + sub * duration * divisor / RAMP_POINTS, stepSends(sound, automation, index, held, ramp));
+      }
       // A lane that swings plays late as the drums' swing moves their steps. Its automation stays on the step.
       const late = synth.swing ? swingLate(step * duration, duration * 2, drumSwingRef.current, drumSwingGridRef.current) : 0;
       if (heard.has(synth.id) && note?.active && note.note) {
@@ -160,7 +168,12 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     const fxScene = scene ?? scenesRef.current.find(entry => entry.id === currentSceneIdRef.current);
     const fxStep = (passBar % Math.max(1, sceneLength(fxScene?.id ?? currentSceneIdRef.current))) * barSteps(signature) + stepInBar;
     showStep('fx', fxStep, time);
-    engine.automateEffects(fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, scene ? undefined : autoPassRef.current.get(FX_PASS_KEY)?.held) ?? {}, time);
+    const fxHeld = scene ? undefined : autoPassRef.current.get(FX_PASS_KEY)?.held, fxRamps = fxScene?.fxAutomationRamps;
+    const fxPerBar = barSteps(signature);
+    engine.automateEffects(fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, fxHeld, fxRamps?.length ? { keys: fxRamps, perBar: fxPerBar, sub: 0 } : undefined) ?? {}, time);
+    for (const sub of rampSubs(fxRamps, fxScene?.fxAutomation)) {
+      engine.automateEffects(fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, fxHeld, { keys: fxRamps, perBar: fxPerBar, sub }) ?? {}, time + sub * duration * 2 / RAMP_POINTS);
+    }
     const drumStep = (passBar % drumBars(state, signature)) * barSteps(signature) + stepInBar;
     showStep('drums', drumStep, time);
     const drumSolo = (Object.keys(state) as DrumInstrument[]).some(i => state[i].solo);
@@ -170,8 +183,9 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       if (track.muted || (drumSolo && !track.solo)) continue;
       const velocity = track.stepVelocities?.[drumStep] ?? 1;
       // The step's automated settings, and a knob being recorded right now, play in place of the drum's own.
-      const settings = hitSettings(track, drumStep, scene ? undefined : autoPassRef.current.get(drumPassKey(instrument))?.held);
+      const heldDrum = scene ? undefined : autoPassRef.current.get(drumPassKey(instrument))?.held;
       for (const offset of expandDrumStep(track, drumStep)) {
+        const settings = hitSettings(track, drumStep, heldDrum, { perBar: barSteps(signature), offset });
         const hitTime = time + swingOffset + offset * duration * 2;
         const early = guestInputs.leadSeconds('drums') || guestInputs.leadSeconds(`drum:${instrument}`);
         void drumAudio.playDrumHit(instrument, settings, velocity, hitTime - early);

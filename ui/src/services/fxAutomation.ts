@@ -3,12 +3,13 @@ import type { ParamRange } from './paramTargets';
 import { EQ_DEFAULT, EQ_RANGE_DB, CHORUS_DEFAULT } from './effectSettings';
 import { auxBuses } from './auxSettings';
 import { type BarTime, copyBar, resizeBars, resizeEachBar } from './patternLength';
+import { RAMP_POINTS, hasRamps, rampedValue, sanitizeRamps, withRamp } from './automationRamps';
 
 // The shared effects' automation (docs/PROJECT_AUTOMATION_PLAN.md, stage 1) is kept on the scene,
 // `scene.fxAutomation`, as a drum's is on its steps: for each automated knob, a value for every
 // sixteenth of the scene (its bars times the bar's steps) or null for a step that has none. A step
 // with a value sets the knob to it as that step begins and a step with none sets it back to where
-// the project has it. Values are held for the step, not ramped. The effects' own settings are never
+// the project has it. Values are held for the step unless ramped (automationRamps.ts). The effects' own settings are never
 // changed by it. Live playback (`AudioEngine.automateEffects`) and export (`fxTimeline`) both ask
 // `fxStepValues`' kind of answer, so a rendered sweep is the one that was heard.
 
@@ -121,25 +122,37 @@ export function fxOwnValue(loop: EffectsLoopState, key: string): number {
 // What the effects are set to as a step begins: every knob this scene automates, and every knob a
 // person is holding while recording (`heldValues`), each at the step's value, or the project's own
 // where the step has none. Null when there is nothing to set.
-export function fxStepValues(automation: Automation | undefined, step: number, loop: EffectsLoopState, heldValues?: Record<string, number>): FxValues | null {
+// With `ramp`, a ramped knob is where its glide is `sub` points of RAMP_POINTS into the step (docs/PROJECT_AUTOMATION_PLAN.md, stage 2).
+export interface FxRamp { keys: readonly string[] | undefined; perBar: number; sub: number }
+export function fxStepValues(automation: Automation | undefined, step: number, loop: EffectsLoopState, heldValues?: Record<string, number>, ramp?: FxRamp): FxValues | null {
   const keys = new Set([...fxAutomatedKeys(automation), ...Object.keys(heldValues ?? {}).filter(key => FX_AUTOMATABLE.includes(key))]);
   if (keys.size === 0) return null;
-  return Object.fromEntries([...keys].map(key => [key, heldValues?.[key] ?? automation?.[key]?.[step] ?? fxOwnValue(loop, key)]));
+  const at = (key: string) => (ramp?.keys?.includes(key) && automation?.[key] ? rampedValue(automation[key], step + ramp.sub / RAMP_POINTS, ramp.perBar) : automation?.[key]?.[step]);
+  return Object.fromEntries([...keys].map(key => [key, heldValues?.[key] ?? at(key) ?? fxOwnValue(loop, key)]));
 }
+
+// A knob's ramp switched on or off in the scene's list.
+export const withFxRamp = (ramps: string[] | undefined, key: string, on: boolean) => withRamp(ramps, key, on, FX_AUTOMATABLE);
+export const sanitizeFxRamps = (value: unknown) => sanitizeRamps(value, FX_AUTOMATABLE);
 
 // An export's effects automation: for each step of the arrangement, from its time on, the values of
 // every knob any bar automates, as `fxStepValues` gives them. Empty when no bar automates anything,
 // which leaves the export graph exactly as it was. `perBar` is each bar's steps.
 export type FxTimeline = Array<{ time: number; values: FxValues }>;
-export function fxTimeline(automation: Array<Automation | undefined>, perBar: number[], times: BarTime[], loop: EffectsLoopState): FxTimeline {
+// A bar whose ramped knobs have values has RAMP_POINTS entries to a step, the glide's points; any other has one.
+export function fxTimeline(automation: Array<Automation | undefined>, perBar: number[], times: BarTime[], loop: EffectsLoopState, ramps: Array<readonly string[] | undefined> = []): FxTimeline {
   const keys = FX_AUTOMATABLE.filter(key => automation.some(bar => bar?.[key]?.some(value => value !== null)));
   if (keys.length === 0) return [];
   return automation.flatMap((bar, index) => {
     const { start, duration } = times[index], steps = perBar[index], each = duration / Math.max(1, steps);
-    return Array.from({ length: steps }, (_, step) => ({
-      time: start + step * each,
-      values: Object.fromEntries(keys.map(key => [key, bar?.[key]?.[step] ?? fxOwnValue(loop, key)])),
-    }));
+    const points = hasRamps(ramps[index], bar) ? RAMP_POINTS : 1;
+    return Array.from({ length: steps * points }, (_, count) => {
+      const step = Math.floor(count / points), sub = count % points;
+      return {
+        time: start + step * each + sub * each / RAMP_POINTS,
+        values: Object.fromEntries(keys.map(key => [key, (ramps[index]?.includes(key) && bar?.[key] ? rampedValue(bar[key], step + sub / RAMP_POINTS, steps) : bar?.[key]?.[step]) ?? fxOwnValue(loop, key)])),
+      };
+    });
   });
 }
 

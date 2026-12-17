@@ -8,6 +8,7 @@ import { surgePatch } from '../services/surgePatches';
 import { barSteps, onBeat, stepsAcross } from '../services/patternLength';
 import { usePlayhead, usePlayheadMark } from '../hooks/usePlayhead';
 import { useFolded } from './UnitFold';
+import Toggle from '../components/Toggle';
 
 // What the row needs to know about whose automation it draws: a lane's or a drum's.
 interface AutomationEditorProps {
@@ -40,6 +41,11 @@ interface AutomationEditorProps {
   onRecordingChange: (recording: boolean) => void;
   onDraw: (key: string, steps: number[], value: number | null) => void;
   onClear: (key: string) => void;
+  // The settings whose values glide from step to step instead of being held, and the switch for one. `rampName` is what
+  // precedes the setting's name in the switch's own: "Synth 1", "Kick", or nothing for the effects.
+  ramps: string[] | undefined;
+  rampName: string;
+  onRamp: (key: string, on: boolean) => void;
   className?: string;
 }
 
@@ -49,7 +55,7 @@ const within = (unit: number) => Math.max(0, Math.min(1, unit));
 // bar on show, as tall as the value, and nothing where the step has none. It is laid out on the
 // lane's own columns, so each bar stands under its step. Which parameter is on show is this
 // row's own; everything else is the pattern's.
-function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, article = 'a', automation, count, choices, max, rangeOf, labelOf, restOf, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear, className }: AutomationEditorProps) {
+function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, article = 'a', automation, count, choices, max, rangeOf, labelOf, restOf, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear, ramps, rampName, onRamp, className }: AutomationEditorProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const [chosen, setChosen] = useState('');
   const [erasing, setErasing] = useState(false);
@@ -200,6 +206,14 @@ function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, article =
         </button>
         {range && (
           <>
+            <Toggle
+              label={`${rampName ? `${rampName} ` : ''}${nameOf(key)} automation ramp`}
+              checked={ramps?.includes(key) ?? false}
+              onChange={on => onRamp(key, on)}
+              title={`Ramp: each step's value glides to the next step in the bar that has one, over the time between them, instead of being held. A step with no value outside a glide plays the ${noun}'s own setting`}
+            >
+              Ramp
+            </Toggle>
             <button className={erasing ? 'rack-btn on' : 'rack-btn'} aria-pressed={erasing} aria-label="Erase automation steps" title="Drawing across steps takes their values away instead of setting them" onClick={() => setErasing(on => !on)}>Erase</button>
             <button className="rack-btn" aria-label="Clear this automation" title={`Take all of ${nameOf(key)}'s automation out of this ${noun}'s pattern`} disabled={!values} onClick={() => onClear(key)}>Clear</button>
             <span className="rack-readout auto-readout">{shown === null ? '' : `${shown + 1}: ${values?.[shown] == null ? '–' : describeRange(range, values[shown]!)}`}</span>
@@ -211,9 +225,10 @@ function AutomationEditor({ playheadLane, pickLabel, namePrefix, noun, article =
 }
 
 // A lane's automation, drawn under its steps.
-export default function AutomationRow({ synthId, pattern, params, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear }: {
+export default function AutomationRow({ synthId, pattern, params, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear, onRamp }: {
   synthId: number; pattern: Pattern; params: SynthParameters; isPlaying: boolean; firstStep: number; visibleSteps: number; signature: unknown;
   recording: boolean; onRecordingChange: (recording: boolean) => void; onDraw: (key: string, steps: number[], value: number | null) => void; onClear: (key: string) => void;
+  onRamp: (key: string, on: boolean) => void;
 }) {
   const restOf = (key: string) => {
     const range = LANE_PARAMS[key], own = range.path!.reduce<unknown>((inner, name) => (inner as Record<string, unknown> | undefined)?.[name], params);
@@ -229,6 +244,7 @@ export default function AutomationRow({ synthId, pattern, params, isPlaying, fir
       automation={pattern.automation} count={pattern.steps.length} choices={choices} max={MAX_AUTOMATED} rangeOf={key => LANE_PARAMS[key]} labelOf={labelOf} restOf={restOf}
       isPlaying={isPlaying} firstStep={firstStep} visibleSteps={visibleSteps} signature={signature}
       recording={recording} onRecordingChange={onRecordingChange} onDraw={onDraw} onClear={onClear}
+      ramps={pattern.automationRamps} rampName={`Synth ${synthId}`} onRamp={onRamp}
     />
   );
 }
@@ -237,10 +253,11 @@ export default function AutomationRow({ synthId, pattern, params, isPlaying, fir
 const DRUM_RESTING: Record<string, number> = { tune: 0, pan: 0, delaySend: 1, reverbSend: 1 };
 
 // A drum's automation, drawn under the grid for the drum selected.
-export function DrumAutomationRow({ instrument, name, settings, automation, count, labels, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear }: {
-  instrument: DrumRow; name: string; settings: DrumSettings; automation: Automation | undefined; count: number; labels?: Record<string, string>;
+export function DrumAutomationRow({ instrument, name, settings, automation, ramps, count, labels, isPlaying, firstStep, visibleSteps, signature, recording, onRecordingChange, onDraw, onClear, onRamp }: {
+  instrument: DrumRow; name: string; settings: DrumSettings; automation: Automation | undefined; ramps: string[] | undefined; count: number; labels?: Record<string, string>;
   isPlaying: boolean; firstStep: number; visibleSteps: number; signature: unknown;
   recording: boolean; onRecordingChange: (recording: boolean) => void; onDraw: (key: string, steps: number[], value: number | null) => void; onClear: (key: string) => void;
+  onRamp: (key: string, on: boolean) => void;
 }) {
   const restOf = (key: string) => {
     const own = (settings as unknown as Record<string, number | undefined>)[key];
@@ -254,15 +271,17 @@ export function DrumAutomationRow({ instrument, name, settings, automation, coun
       automation={automation} count={count} choices={DRUM_AUTOMATABLE} max={DRUM_AUTOMATABLE.length} rangeOf={key => DRUM_PARAMS[key]} labelOf={key => labels?.[key] ?? DRUM_PARAMS[key].label} restOf={restOf}
       isPlaying={isPlaying} firstStep={firstStep} visibleSteps={visibleSteps} signature={signature}
       recording={recording} onRecordingChange={onRecordingChange} onDraw={onDraw} onClear={onClear}
+      ramps={ramps} rampName={name} onRamp={onRamp}
     />
   );
 }
 
 // The effects unit's automation (docs/PROJECT_AUTOMATION_PLAN.md): one effects knob's values through the open scene, a bar
 // at a time with the drum grid's bar choice. A step with no value plays the knob where the project has it.
-export function FxAutomationRow({ loop, automation, bars, isPlaying, signature, recording, onRecordingChange, onDraw, onClear }: {
-  loop: EffectsLoopState; automation: Automation | undefined; bars: number; isPlaying: boolean; signature: unknown;
+export function FxAutomationRow({ loop, automation, ramps, bars, isPlaying, signature, recording, onRecordingChange, onDraw, onClear, onRamp }: {
+  loop: EffectsLoopState; automation: Automation | undefined; ramps: string[] | undefined; bars: number; isPlaying: boolean; signature: unknown;
   recording: boolean; onRecordingChange: (recording: boolean) => void; onDraw: (key: string, steps: number[], value: number | null) => void; onClear: (key: string) => void;
+  onRamp: (key: string, on: boolean) => void;
 }) {
   const folded = useFolded('effects');
   const perBar = barSteps(signature);
@@ -297,6 +316,7 @@ export function FxAutomationRow({ loop, automation, bars, isPlaying, signature, 
         automation={automation} count={bars * perBar} choices={FX_AUTOMATABLE} max={FX_AUTOMATABLE.length} rangeOf={key => FX_PARAMS[key]} restOf={key => fxOwnValue(loop, key)}
         isPlaying={isPlaying} firstStep={shownBar * perBar} visibleSteps={perBar} signature={signature}
         recording={recording} onRecordingChange={onRecordingChange} onDraw={onDraw} onClear={onClear}
+        ramps={ramps} rampName="" onRamp={onRamp}
       />
     </div>
   );

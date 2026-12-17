@@ -519,6 +519,7 @@ export default function Rack({ studio }: { studio: Studio }) {
           <FxAutomationRow
             loop={studio.effectsLoop}
             automation={studio.scenes.find(scene => scene.id === studio.currentSceneId)?.fxAutomation}
+            ramps={studio.scenes.find(scene => scene.id === studio.currentSceneId)?.fxAutomationRamps}
             bars={studio.sceneInfo[studio.currentSceneId]?.bars ?? 1}
             isPlaying={studio.isAnyPlaying}
             signature={studio.signature}
@@ -526,6 +527,7 @@ export default function Rack({ studio }: { studio: Studio }) {
             onRecordingChange={studio.setAutoRecording}
             onDraw={studio.handleFxAutomationDraw}
             onClear={studio.handleFxAutomationClear}
+            onRamp={studio.handleFxAutomationRamp}
           />
         </div>
         </div>

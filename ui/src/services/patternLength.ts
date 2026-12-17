@@ -196,7 +196,9 @@ export function sceneBar(scene: Scene, bar: number): Scene {
         return [id, Object.fromEntries(Object.entries(automation).map(([key, values]) => [key, barOf(values, perBar, bar)]))];
       })),
     } : {}),
+    ...(scene.laneAutomationRamps ? { laneAutomationRamps: scene.laneAutomationRamps } : {}),
     ...(scene.mutes ? { mutes: scene.mutes } : {}),
+    ...(scene.fxAutomationRamps ? { fxAutomationRamps: scene.fxAutomationRamps } : {}),
     // The effects' automation is cut at the same place as the steps.
     ...(scene.fxAutomation ? { fxAutomation: Object.fromEntries(Object.entries(scene.fxAutomation).map(([key, values]) => [key, barOf(values, barSteps(scene.signature), bar)])) } : {}),
     ...(scene.color ? { color: scene.color } : {}),

@@ -359,6 +359,7 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
           name={LABELS[selected]}
           settings={track.settings}
           automation={track.stepAutomation}
+          ramps={track.stepAutomationRamps}
           count={track.steps.length}
           labels={{ extra: extra.knob }}
           isPlaying={studio.isAnyPlaying}
@@ -369,6 +370,7 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
           onRecordingChange={studio.setAutoRecording}
           onDraw={(key, steps, value) => studio.handleDrumAutomationDraw(selected, key, steps, value)}
           onClear={(key) => studio.handleDrumAutomationClear(selected, key)}
+          onRamp={(key, on) => studio.handleDrumAutomationRamp(selected, key, on)}
         />
 
         <div className="rack-knobs">

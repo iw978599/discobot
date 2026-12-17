@@ -3,11 +3,12 @@ import { DRUM_PARAMS, type ParamRange } from './paramTargets';
 import { EXTRA_DRUMS } from '@discobot/engine';
 import { DRUM_INSTRUMENTS } from './drumKits';
 import { copyBar, resizeBars, resizeEachBar } from './patternLength';
+import { rampedValue, sanitizeRamps, withRamp } from './automationRamps';
 
 // A drum row's automation (docs/DRUM_AUTOMATION_PLAN.md) is kept beside its steps, as its velocities
 // are: for each automated setting, a value for every step of the drum grid or null for a step that
 // has none. A hit on a step with a value plays with it in place of the drum's own setting (and so do
-// its repeats); a step with none plays the drum's own. Values are held for the step, not ramped. The
+// its repeats); a step with none plays the drum's own. Values are held for the step unless ramped (automationRamps.ts). The
 // drum's settings are never changed by it. Live playback and export both ask `hitSettings`, so a
 // rendered sweep is the one that was heard.
 
@@ -74,6 +75,10 @@ export function withDrumAutomationValues(automation: Automation | undefined, key
   return Object.keys(next).length > 0 ? next : undefined;
 }
 
+// A setting's ramp switched on or off in a drum's list (docs/PROJECT_AUTOMATION_PLAN.md, stage 2).
+export const withDrumRamp = (ramps: string[] | undefined, key: string, on: boolean) => withRamp(ramps, key, on, DRUM_AUTOMATABLE);
+export const sanitizeDrumRamps = (value: unknown) => sanitizeRamps(value, DRUM_AUTOMATABLE);
+
 // A setting's automation taken away altogether.
 export function withoutDrumAutomation(automation: Automation | undefined, key: string): Automation | undefined {
   const { [key]: _gone, ...rest } = automation ?? {};
@@ -83,10 +88,13 @@ export function withoutDrumAutomation(automation: Automation | undefined, key: s
 // What a hit on this step plays with: the drum's settings, with the step's automated values over
 // them, and `heldValues` (what a person is recording right now) over those. The track's own
 // settings are handed back as they are when there is nothing to put over them.
-export function hitSettings(track: Pick<DrumTrack, 'settings' | 'stepAutomation'>, step: number, heldValues?: Record<string, number>): DrumSettings {
+// A ramped setting takes the value its glide is at for the hit's own time (`at`: the steps in a bar and how far
+// into the step the hit falls, 0 up to 1), which a hit on a step with no value of its own may have too.
+export function hitSettings(track: Pick<DrumTrack, 'settings' | 'stepAutomation' | 'stepAutomationRamps'>, step: number, heldValues?: Record<string, number>, at?: { perBar: number; offset: number }): DrumSettings {
   let settings = track.settings;
   for (const key of DRUM_AUTOMATABLE) {
-    const value = heldValues?.[key] ?? track.stepAutomation?.[key]?.[step];
+    const ramped = at && track.stepAutomationRamps?.includes(key) && track.stepAutomation?.[key];
+    const value = heldValues?.[key] ?? (ramped ? rampedValue(track.stepAutomation![key], step + at!.offset, at!.perBar) : track.stepAutomation?.[key]?.[step]);
     if (typeof value === 'number') settings = { ...settings, [key]: value };
   }
   return settings;

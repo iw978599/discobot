@@ -6,7 +6,8 @@ import { type BarTime, barSteps, barTimes, wholeNotes } from './patternLength';
 import { sceneDrumState } from './songPlayback';
 import { drumRowsOf } from './drumKits';
 import { expandStepNotes } from './noteScheduling';
-import { SEND_PARAMS, automationChange, stepSends, stepVoiceParams } from './automation';
+import { SEND_PARAMS, automationChange, rampAt, rampSubs, stepSends, stepVoiceParams } from './automation';
+import { RAMP_POINTS } from './automationRamps';
 import { sampleKey } from './sceneSounds';
 import { delaySeconds } from './delayTime';
 import { auxBuses, auxSeconds } from './auxSettings';
@@ -36,6 +37,7 @@ export interface ExportArrangement {
   bars?: Scene[];
   // The effects' automation of the one bar that is rendered when there are no `bars` (the open scene's, when it is one bar long).
   fxAutomation?: Automation;
+  fxAutomationRamps?: string[];
   // The time signature of the one bar that is rendered when there are no `bars`. Absent means 4/4.
   signature?: TimeSignature;
   // Decoded samples for the drum lanes that use one. A lane without an entry is synthesized.
@@ -121,7 +123,7 @@ export function renderSynthLane(
   pattern: Pattern, params: SynthParameters, tempo: number, frames: number, sampleRate: number,
   bars = 1, barDuration = 240 / tempo,
 ): Stereo {
-  return renderSynthBars(Array.from({ length: bars }, () => pattern.steps), params, tempo, frames, sampleRate, barDuration, undefined, undefined, Array.from({ length: bars }, () => pattern.automation));
+  return renderSynthBars(Array.from({ length: bars }, () => pattern.steps), params, tempo, frames, sampleRate, barDuration, undefined, undefined, Array.from({ length: bars }, () => pattern.automation), 0, 16, [], undefined, Array.from({ length: bars }, () => pattern.automationRamps));
 }
 
 const evenBars = (count: number, barDuration: number): BarTime[] => Array.from({ length: count }, (_, bar) => ({ start: bar * barDuration, duration: barDuration }));
@@ -138,6 +140,9 @@ export function renderSynthBars(
   sounds: Array<{ params: SynthParameters; sample: SynthSample | null } | undefined> = [],
   // Surge's engine and patches, and the lane's number, which seeds its engine as it does live.
   surge?: { kit: SurgeKit; lane: number },
+  // Each bar's ramped parameters (docs/PROJECT_AUTOMATION_PLAN.md, stage 2): their values glide between steps, in the
+  // points of RAMP_POINTS to a step that the live scheduler sends.
+  ramps: Array<readonly string[] | undefined> = [],
 ): Stereo {
   const core = new SynthCore(sampleRate);
   let sound = toVoiceParams(params, tempo);
@@ -172,9 +177,14 @@ export function renderSynthBars(
       automated = null;
     }
     steps.forEach((step, index) => {
-      const now = stepVoiceParams(params, automation[bar], index, tempo), moved = automationChange(automated, now, sound);
+      const now = stepVoiceParams(params, automation[bar], index, tempo, {}, rampAt(ramps[bar], steps.length)), moved = automationChange(automated, now, sound);
       if (moved) { core.setParams(moved, start + index * stepDuration); voice?.setParams(moved, start + index * stepDuration); }
       automated = now;
+      for (const sub of rampSubs(ramps[bar], automation[bar])) {
+        const at = start + (index + sub / RAMP_POINTS) * stepDuration, point = stepVoiceParams(params, automation[bar], index, tempo, {}, rampAt(ramps[bar], steps.length, sub)), change = automationChange(automated, point, sound);
+        if (change) { core.setParams(change, at); voice?.setParams(change, at); }
+        automated = point;
+      }
       const late = swingLate(index * stepDuration, 15 / tempo, swing, grid);
       for (const scheduled of expandStepNotes(step, params, stepDuration, tempo, random)) {
         const note = {
@@ -249,8 +259,8 @@ export function drumHits(arrangement: DrumArrangement, bars = 1, barDuration = 2
       if (track.muted || (solo && !track.solo)) continue;
       for (let step = 0; step < steps; step++) {
         // The step's automated settings play in place of the drum's own, as they do live.
-        const settings = hitSettings(track, step);
         for (const offset of expandDrumStep(track, step, random)) {
+          const settings = hitSettings(track, step, undefined, { perBar: steps, offset });
           hits.push({
             instrument, velocity: track.stepVelocities?.[step] ?? 1,
             settings: { ...settings, volume: settings.volume * arrangement.drumMasterVolume },
@@ -394,12 +404,17 @@ const AUX_SENDS = ['auxA', 'auxB'] as const;
 export type SendTimeline = Array<{ time: number; sends: FxSendLevels }>;
 const automatesSends = (automation: Automation | undefined) => SEND_PARAMS.some(key => automation?.[key]?.some(value => value !== null));
 // `sounds` is each bar's sound where a scene has one of its own (`barSounds`), with sends of its own.
-export function sendTimeline(bars: SequencerStep[][], params: SynthParameters, automation: Array<Automation | undefined>, times: BarTime[], sounds: Array<{ params: SynthParameters } | undefined> = []): SendTimeline {
+export function sendTimeline(bars: SequencerStep[][], params: SynthParameters, automation: Array<Automation | undefined>, times: BarTime[], sounds: Array<{ params: SynthParameters } | undefined> = [], ramps: Array<readonly string[] | undefined> = []): SendTimeline {
   const own = (bar: number) => sounds[bar]?.params ?? params;
   if (!automation.some(automatesSends) && !sounds.some(sound => sound && JSON.stringify(sound.params.fxSends) !== JSON.stringify(params.fxSends))) return [];
   return bars.flatMap((steps, bar) => {
     const { start, duration } = times[bar], each = duration / Math.max(1, steps.length);
-    return steps.map((_, index) => ({ time: start + index * each, sends: stepSends(own(bar), automation[bar], index) ?? own(bar).fxSends }));
+    // A send that is ramped has the glide's points as well as the step's start, as the scheduler sends them.
+    const sendRamps = ramps[bar]?.filter(key => SEND_PARAMS.includes(key)), subs = rampSubs(sendRamps, automation[bar]);
+    return steps.flatMap((_, index) => [0, ...subs].map(sub => ({
+      time: start + (index + sub / RAMP_POINTS) * each,
+      sends: stepSends(own(bar), automation[bar], index, {}, rampAt(sendRamps, steps.length, sub)) ?? own(bar).fxSends,
+    })));
   });
 }
 
@@ -478,7 +493,8 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
   const times = barTimes(barSignatures(arrangement, bars), barDuration, barScales(arrangement));
   // The effects' automation, step by step through the bars: empty when no scene automates a knob.
   const fx = fxTimeline(song ? song.map(scene => scene.fxAutomation) : Array.from({ length: bars }, () => arrangement.fxAutomation),
-    barSignatures(arrangement, bars).map(signature => barSteps(signature)), times, arrangement.effectsLoop);
+    barSignatures(arrangement, bars).map(signature => barSteps(signature)), times, arrangement.effectsLoop,
+    song ? song.map(scene => scene.fxAutomationRamps) : Array.from({ length: bars }, () => arrangement.fxAutomationRamps));
   const ctx = new OfflineAudioContext(2, frames, sampleRate);
   const master = ctx.createGain(), limiter = ctx.createDynamicsCompressor(), safety = ctx.createWaveShaper();
   safety.curve = safetyCurve();
@@ -537,11 +553,12 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
     if (!lane.pattern || !lane.synthParams) continue;
     const laneBars = song ? song.map(scene => scene.lanes[lane.id] ?? []) : Array.from({ length: bars }, () => lane.pattern!.steps);
     const laneAutomation = song ? song.map(scene => scene.laneAutomation?.[lane.id]) : Array.from({ length: bars }, () => lane.pattern!.automation);
+    const laneRamps = song ? song.map(scene => scene.laneAutomationRamps?.[lane.id]) : Array.from({ length: bars }, () => lane.pattern!.automationRamps);
     const sounds = barSounds(song, lane.id, lane.synthParams, arrangement), params = lane.synthParams;
     // A scene's own sound has a duck of its own: the amount is the one of the bar the kick is in.
     const duck = sounds.length ? (time: number) => (sounds[barAt(times, time)]?.params ?? params).duck ?? 0 : params.duck ?? 0;
-    play(renderSynthBars(laneBars, params, arrangement.tempo, frames, sampleRate, barDuration, arrangement.synthSamples?.[lane.id], times, laneAutomation, lane.swing ? arrangement.drumSwing : 0, arrangement.drumSwingGrid, sounds, kit && { kit, lane: lane.id }),
-      params.fxSends, params.fxReturn, 'synth', duck, {}, sendTimeline(laneBars, params, laneAutomation, times, sounds));
+    play(renderSynthBars(laneBars, params, arrangement.tempo, frames, sampleRate, barDuration, arrangement.synthSamples?.[lane.id], times, laneAutomation, lane.swing ? arrangement.drumSwing : 0, arrangement.drumSwingGrid, sounds, kit && { kit, lane: lane.id }, laneRamps),
+      params.fxSends, params.fxReturn, 'synth', duck, {}, sendTimeline(laneBars, params, laneAutomation, times, sounds, laneRamps));
     await partDone();
   }
   if (drums) {

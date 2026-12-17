@@ -9,8 +9,8 @@ import { LANE_IDS, MAX_LANES, laneOrderOf, storedLaneName, storedPresetName } fr
 import { BAR_CHOICES, TIME_SIGNATURES, barSteps, barTargets, clampLengths, copyBar, drumBars, laneBars, layAlong, resizeBars, resizeEachBar, sceneBars, stepsPerBar, storedSignature } from './patternLength';
 import { emptySteps } from './songPlayback';
 import { layAutomationAlong, resizeAutomationEachBar } from './automation';
-import { DRUM_AUTOMATABLE, copyDrumAutomationBar, layDrumAutomationAlong, resizeDrumAutomationBars, resizeDrumAutomationEachBar, withDrumAutomationValues } from './drumAutomation';
-import { FX_AUTOMATABLE, fitFxAutomation, resizeFxAutomationEachBar, withFxAutomationValues } from './fxAutomation';
+import { DRUM_AUTOMATABLE, copyDrumAutomationBar, layDrumAutomationAlong, resizeDrumAutomationBars, resizeDrumAutomationEachBar, withDrumAutomationValues, withDrumRamp } from './drumAutomation';
+import { FX_AUTOMATABLE, fitFxAutomation, resizeFxAutomationEachBar, withFxAutomationValues, withFxRamp } from './fxAutomation';
 import { nextSceneColor, sceneColor } from './sceneColors';
 import { normalizeSynthModelId } from '../synthModels';
 import type { Automation, DrumLanePattern, DrumState, DrumTrack, LaneSound, Pattern, Scene, TimeSignature } from '../types';
@@ -121,10 +121,11 @@ const transport = (playing: boolean) => ({ state }: ReducerContext, op: { synthI
 // The live lanes and drum grid as a scene. What the live lanes cannot say (its colour, signature, tempo and
 // effects automation) is handed in from the scene's own slot. The effects' automation goes round again or
 // loses its last bars when the scene has been made longer or shorter, as a drum's does.
-export const captureScene = (state: ProjectState, id: string, name: string, color?: string, signature?: TimeSignature, tempo?: number, fxAutomation?: Automation): Scene => {
+export const captureScene = (state: ProjectState, id: string, name: string, color?: string, signature?: TimeSignature, tempo?: number, fxAutomation?: Automation, fxRamps?: string[]): Scene => {
   const scene = captureLive(state, id, name, color, signature, tempo);
   const fx = fitFxAutomation(fxAutomation, barSteps(signature), sceneBars(scene));
   if (fx) scene.fxAutomation = clone(fx);
+  if (fxRamps?.length) scene.fxAutomationRamps = [...fxRamps];
   return scene;
 };
 const captureLive = (state: ProjectState, id: string, name: string, color?: string, signature?: TimeSignature, tempo?: number): Scene => ({
@@ -138,6 +139,8 @@ const captureLive = (state: ProjectState, id: string, name: string, color?: stri
   // Automation is the pattern's, like its steps and its length, and goes into the scene with them.
   ...(state.synths.some(synth => synth.pattern.automation)
     ? { laneAutomation: Object.fromEntries(state.synths.filter(synth => synth.pattern.automation).map(synth => [synth.synthId, clone(synth.pattern.automation!)])) } : {}),
+  ...(state.synths.some(synth => synth.pattern.automationRamps)
+    ? { laneAutomationRamps: Object.fromEntries(state.synths.filter(synth => synth.pattern.automationRamps).map(synth => [synth.synthId, [...synth.pattern.automationRamps!]])) } : {}),
   ...(state.guests?.some(guest => guest.state !== undefined)
     ? { guests: Object.fromEntries(state.guests.filter(guest => guest.state !== undefined).map(guest => [guest.id, clone(guest.state)])) } : {}),
   ...(state.guests?.length ? { guestMix: Object.fromEntries(state.guests.map(guest => [guest.id, { volume: guest.volume, muted: guest.muted }])) } : {}),
@@ -149,10 +152,10 @@ const captureLive = (state: ProjectState, id: string, name: string, color?: stri
     drums: Object.fromEntries(drumRowsOf(state.drumState).map(instrument => [instrument, { muted: state.drumState[instrument]!.muted, solo: state.drumState[instrument]!.solo }])),
   },
   drums: Object.fromEntries(drumRowsOf(state.drumState).map(instrument => {
-    const { steps, stepVelocities, stepProbabilities, stepRatchets, stepAutomation } = state.drumState[instrument]!;
+    const { steps, stepVelocities, stepProbabilities, stepRatchets, stepAutomation, stepAutomationRamps } = state.drumState[instrument]!;
     return [instrument, clone({
       steps, ...(stepVelocities ? { stepVelocities } : {}), ...(stepProbabilities ? { stepProbabilities } : {}),
-      ...(stepRatchets ? { stepRatchets } : {}), ...(stepAutomation ? { stepAutomation } : {}),
+      ...(stepRatchets ? { stepRatchets } : {}), ...(stepAutomation ? { stepAutomation } : {}), ...(stepAutomationRamps ? { stepAutomationRamps } : {}),
     })];
   })) as Scene['drums'],
 });
@@ -171,7 +174,7 @@ export const ensureScenes = (state: ProjectState) => {
 // drums, so this runs before anything reads `scenes`: saving, switching, exporting.
 export const commitScene = (state: ProjectState) => {
   const index = state.scenes.findIndex(scene => scene.id === state.currentSceneId);
-  if (index >= 0) state.scenes[index] = captureScene(state, state.currentSceneId, state.scenes[index].name, state.scenes[index].color, state.scenes[index].signature, state.scenes[index].tempo, state.scenes[index].fxAutomation);
+  if (index >= 0) state.scenes[index] = captureScene(state, state.currentSceneId, state.scenes[index].name, state.scenes[index].color, state.scenes[index].signature, state.scenes[index].tempo, state.scenes[index].fxAutomation, state.scenes[index].fxAutomationRamps);
 };
 
 // A lane takes a sound, the whole of it.
@@ -219,6 +222,8 @@ const applyScene = (state: ProjectState, scene: Scene) => {
     if (bars > 1) synth.pattern.bars = bars; else delete synth.pattern.bars;
     const automation = scene.laneAutomation?.[synth.synthId];
     if (automation) synth.pattern.automation = clone(automation); else delete synth.pattern.automation;
+    const ramps = scene.laneAutomationRamps?.[synth.synthId];
+    if (ramps) synth.pattern.automationRamps = [...ramps]; else delete synth.pattern.automationRamps;
     // Mutes and solos are the scene's. A scene from before they were kept holds none, and
     // the lanes carry on as they are.
     const flags = scene.mutes?.lanes?.[synth.synthId];
@@ -245,6 +250,8 @@ const applyScene = (state: ProjectState, scene: Scene) => {
     }
     if (pattern.stepAutomation) track.stepAutomation = clone(pattern.stepAutomation);
     else delete track.stepAutomation;
+    if (pattern.stepAutomationRamps) track.stepAutomationRamps = [...pattern.stepAutomationRamps];
+    else delete track.stepAutomationRamps;
   }
 };
 
@@ -385,6 +392,13 @@ export const reducers: Reducers = {
     if (typeof body.key !== 'string' || !DRUM_AUTOMATABLE.includes(body.key)) return refuse(400, 'That drum setting cannot be automated');
     if (body.steps.some((step: unknown) => !Number.isInteger(step) || (step as number) < 0 || (step as number) >= track.steps.length)) return refuse(400, 'Invalid drum step');
     setAutomation(track, withDrumAutomationValues(track.stepAutomation, body.key, body.steps, body.values, track.steps.length));
+  }),
+  // One setting's ramp switched on or off. Kept only while some setting is ramped.
+  'drum.automationRamp': (ctx, op) => drumLaneEdit(ctx, op.instrument, track => {
+    const body = sent({ key: op.key, on: op.on });
+    if (!body || typeof body.key !== 'string' || !DRUM_AUTOMATABLE.includes(body.key) || typeof body.on !== 'boolean') return refuse(400, 'That drum setting cannot be ramped');
+    const next = withDrumRamp(track.stepAutomationRamps, body.key, body.on);
+    if (next) track.stepAutomationRamps = next; else delete track.stepAutomationRamps;
   }),
   'drum.stepVelocity': (ctx, op) => drumLaneEdit(ctx, op.instrument, track => {
     const refused = badDrumStep(track, op.step);
@@ -637,11 +651,13 @@ export const reducers: Reducers = {
     const name = (typeof op.name === 'string' && op.name.trim() ? op.name.trim() : `Scene ${state.scenes.length + 1}`).slice(0, 40);
     // A new scene is in the time signature of the one it was made from.
     // A new scene plays as fast as the one it was made from.
-    const scene = captureScene(state, op.sceneId, name, nextSceneColor(state.scenes), openSignature(state), state.scenes.find(entry => entry.id === state.currentSceneId)?.tempo, state.scenes.find(entry => entry.id === state.currentSceneId)?.fxAutomation);
+    const scene = captureScene(state, op.sceneId, name, nextSceneColor(state.scenes), openSignature(state), state.scenes.find(entry => entry.id === state.currentSceneId)?.tempo, state.scenes.find(entry => entry.id === state.currentSceneId)?.fxAutomation, state.scenes.find(entry => entry.id === state.currentSceneId)?.fxAutomationRamps);
     if (op.empty === true) {
       for (const id of Object.keys(scene.lanes)) scene.lanes[Number(id)] = emptySteps(scene.lanes[Number(id)].length);
       delete scene.laneAutomation;
+      delete scene.laneAutomationRamps;
       delete scene.fxAutomation;
+      delete scene.fxAutomationRamps;
       // An empty scene keeps the lengths of the one it was made from.
       for (const instrument of drumRowsOf(scene.drums)) scene.drums[instrument] = { steps: Array(scene.drums[instrument]!.steps.length).fill(false) };
     }
@@ -689,6 +705,17 @@ export const reducers: Reducers = {
     if (next) scene.fxAutomation = next; else delete scene.fxAutomation;
     return sceneChanged(state);
   },
+  // One effects knob's ramp switched on or off in the open scene.
+  'scene.fxAutomationRamp': ({ state }, op) => {
+    const body = sent({ key: op.key, on: op.on });
+    if (!body || typeof body.key !== 'string' || !FX_AUTOMATABLE.includes(body.key) || typeof body.on !== 'boolean') return refuse(400, 'That effect setting cannot be ramped');
+    commitScene(state);
+    const scene = state.scenes.find(entry => entry.id === state.currentSceneId);
+    if (!scene) return refuse(404, 'Scene not found');
+    const next = withFxRamp(scene.fxAutomationRamps, body.key, body.on);
+    if (next) scene.fxAutomationRamps = next; else delete scene.fxAutomationRamps;
+    return sceneChanged(state);
+  },
   // A scene to another place in the strip, counted as the list will be once it has moved; a place
   // past either end is that end. The song and the open scene are as they were.
   'scene.move': ({ state }, op) => {
@@ -722,6 +749,10 @@ export const reducers: Reducers = {
       const automation = layAutomationAlong(from.laneAutomation?.[op.synthId], to.lanes[op.synthId].length);
       if (automation) to.laneAutomation = { ...to.laneAutomation, [op.synthId]: structuredClone(automation) };
       else if (to.laneAutomation) { delete to.laneAutomation[op.synthId]; if (Object.keys(to.laneAutomation).length === 0) delete to.laneAutomation; }
+      // and so do the parameters it ramps.
+      const ramps = from.laneAutomationRamps?.[op.synthId];
+      if (ramps) to.laneAutomationRamps = { ...to.laneAutomationRamps, [op.synthId]: [...ramps] };
+      else if (to.laneAutomationRamps) { delete to.laneAutomationRamps[op.synthId]; if (Object.keys(to.laneAutomationRamps).length === 0) delete to.laneAutomationRamps; }
     } else if (typeof op.drum === 'string' && from.drums[op.drum] && to.drums[op.drum]) {
       const row = from.drums[op.drum]!, length = to.drums[op.drum]!.steps.length;
       const along = <T,>(values: T[] | undefined) => (values?.length ? Array.from({ length }, (_, step) => values[step % values.length]) : undefined);
@@ -731,6 +762,7 @@ export const reducers: Reducers = {
         steps: along(row.steps) ?? Array(length).fill(false),
         ...(velocities ? { stepVelocities: velocities } : {}), ...(probabilities ? { stepProbabilities: probabilities } : {}), ...(ratchets ? { stepRatchets: ratchets } : {}),
         ...(automation ? { stepAutomation: structuredClone(automation) } : {}),
+        ...(row.stepAutomationRamps ? { stepAutomationRamps: [...row.stepAutomationRamps] } : {}),
       };
     } else return refuse(400, 'Choose a lane or a drum to copy.');
     return sceneChanged(state);
