@@ -28,14 +28,15 @@ const PASSWORD = 'correct horse battery';
 const UNIT_KEY = 'discobot_rack_unit_v1';
 const apiUrl = (info: TestInfo) => `http://127.0.0.1:${Number(new URL(String(info.project.use.baseURL)).port) + 1000}`;
 
-interface Walk { page: Page; info: TestInfo; phone: boolean; missed: string[] }
+interface Walk { page: Page; info: TestInfo; phone: boolean; missed: string[]; overlaps: string[] }
 
 const begin = (page: Page, info: TestInfo): Walk => {
   page.setDefaultTimeout(6_000);
-  return { page, info, phone: info.project.name === 'mobile-chromium', missed: [] };
+  return { page, info, phone: info.project.name === 'mobile-chromium', missed: [], overlaps: [] };
 };
 const finish = (walk: Walk) => {
   writeFileSync(walk.info.outputPath('skipped.txt'), walk.missed.length ? walk.missed.join('\n') : 'nothing was skipped');
+  writeFileSync(walk.info.outputPath('overlaps.txt'), walk.overlaps.length ? walk.overlaps.join('\n') : 'no controls overlap');
 };
 
 // One screen. Whatever goes wrong inside is written down and the walk goes on.
@@ -52,7 +53,69 @@ const attempt = async (walk: Walk, name: string, body: () => Promise<void>) => {
   });
 };
 
-const shot = (walk: Walk, name: string, page: Page = walk.page) => page.screenshot({ path: walk.info.outputPath(`${name}.png`) });
+// Overlaps (asked for 2026-12-17: "I've noticed some overlaid buttons"): every screen photographed
+// is also measured. Each visible control's box (clipped to the scrolling boxes around it, and to the
+// window unless the picture is of the whole page) is compared with every other's; a pair that
+// overlaps by 2px or more both ways is listed in overlaps.txt beside the pictures. A control inside
+// another is not a pair, and neither is one in a sticky or fixed bar over one that is not: a bar
+// over content scrolled under it is meant.
+const overlapsNow = (page: Page, whole: boolean) => page.evaluate((all) => {
+  const selector = 'button, [role="button"], [role="switch"], [role="tab"], [role="menuitem"], [role="radio"], [role="slider"], [role="separator"][tabindex], input:not([type="hidden"]), select, textarea, a[href], summary';
+  const pinned = (element: Element) => {
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const position = getComputedStyle(node).position;
+      if (position === 'fixed' || position === 'sticky') return node;
+    }
+    return null;
+  };
+  const box = (element: Element) => {
+    const rect = element.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return null;
+    let { left, top, right, bottom } = rect;
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      const clip = node.getBoundingClientRect();
+      if (style.overflowX !== 'visible') { left = Math.max(left, clip.left); right = Math.min(right, clip.right); }
+      if (style.overflowY !== 'visible') { top = Math.max(top, clip.top); bottom = Math.min(bottom, clip.bottom); }
+    }
+    if (!all) { left = Math.max(left, 0); top = Math.max(top, 0); right = Math.min(right, innerWidth); bottom = Math.min(bottom, innerHeight); }
+    return right - left >= 1 && bottom - top >= 1 ? { left, top, right, bottom } : null;
+  };
+  const shown = (element: Element) => {
+    if (element.closest('[inert], [aria-hidden="true"]')) return false;
+    const style = getComputedStyle(element);
+    if (style.visibility === 'hidden' || Number(style.opacity) <= 0.05) return false;
+    return (element as HTMLElement).checkVisibility?.({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions) !== false;
+  };
+  const nameOf = (element: Element) => (element.getAttribute('aria-label') || (element as HTMLElement).innerText || element.getAttribute('title') || element.tagName.toLowerCase())
+    .trim().replace(/\s+/g, ' ').slice(0, 60);
+  const items = [...document.querySelectorAll(selector)].filter(shown)
+    .map(element => ({ element, rect: box(element), pin: pinned(element) }))
+    .filter((item): item is { element: Element; rect: { left: number; top: number; right: number; bottom: number }; pin: Element | null } => item.rect !== null);
+  const found: string[] = [];
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      const a = items[i], b = items[j];
+      if (a.pin !== b.pin || a.element.contains(b.element) || b.element.contains(a.element)) continue;
+      const width = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
+      const height = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
+      if (width >= 2 && height >= 2) found.push(`"${nameOf(a.element)}" and "${nameOf(b.element)}" overlap ${Math.round(width)}x${Math.round(height)}px at ${Math.round(Math.max(a.rect.left, b.rect.left))},${Math.round(Math.max(a.rect.top, b.rect.top))}`);
+    }
+  }
+  return found;
+}, whole);
+const measure = async (walk: Walk, name: string, page: Page, whole = false) => {
+  try {
+    for (const line of await overlapsNow(page, whole)) walk.overlaps.push(`${name}: ${line}`);
+  } catch (error) {
+    walk.overlaps.push(`${name}: could not be measured: ${String(error).split('\n')[0].slice(0, 160)}`);
+  }
+};
+
+const shot = async (walk: Walk, name: string, page: Page = walk.page) => {
+  await page.screenshot({ path: walk.info.outputPath(`${name}.png`) });
+  await measure(walk, name, page);
+};
 
 // A picture of one control and what is round it, cut from the screen as it stands.
 const near = async (walk: Walk, target: Locator, name: string, pad = 110) => {
@@ -63,6 +126,7 @@ const near = async (walk: Walk, target: Locator, name: string, pad = 110) => {
   const x = Math.max(0, box.x - pad), y = Math.max(0, box.y - pad);
   const width = Math.min(view.width, box.x + box.width + pad) - x, height = Math.min(view.height, box.y + box.height + pad) - y;
   await walk.page.screenshot({ path: walk.info.outputPath(`${name}.png`), clip: { x, y, width, height } });
+  await measure(walk, name, walk.page);
 };
 
 // The page scrolls inside .rack-page, not in the window, so a picture of the whole of it needs a
@@ -79,6 +143,7 @@ const tall = async (walk: Walk, body: () => Promise<void>, scroller = '.rack-pag
 };
 const whole = (walk: Walk, name: string) => tall(walk, async () => {
   await walk.page.screenshot({ path: walk.info.outputPath(`${name}.png`), fullPage: true, scale: 'css' });
+  await measure(walk, name, walk.page, true);
 });
 
 // Brings a part to the top of the scrolling page, under the line of the transport that stays.
@@ -955,6 +1020,64 @@ test('design shots: screens not captured before', async ({ page }, info) => {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(300);
         await shot(walk, `rack-width-${width}`);
+      });
+    }
+  }
+  finish(walk);
+});
+
+// The desk layout (DESK_LAYOUT_PLAN.md), which no shot had taken: the frame with its dock or, on a
+// phone, its sheet; the dock's tabs; the Song view; the drums folded open.
+test('design shots: the desk layout', async ({ page }, info) => {
+  const walk = begin(page, info);
+  await page.addInitScript(() => localStorage.setItem('discobot_layout_v1', 'desk'));
+  await open(page);
+  await ready(page);
+  await drums(walk);
+  const tabs = () => page.getByRole('tablist', { name: walk.phone ? 'Sheet' : 'Dock', exact: true });
+  await attempt(walk, 'desk-frame', () => shot(walk, 'desk-frame'));
+  if (walk.phone) {
+    await attempt(walk, 'desk-sheet-half', async () => {
+      await page.getByRole('button', { name: 'Show Synth 1 in the dock', exact: true }).first().click();
+      await expect(tabs()).toBeVisible();
+      await shot(walk, 'desk-sheet-half');
+    });
+    await attempt(walk, 'desk-sheet-full', async () => {
+      await page.getByRole('separator', { name: 'Sheet height', exact: true }).press('End');
+      await page.waitForTimeout(300);
+      await shot(walk, 'desk-sheet-full');
+    });
+    await attempt(walk, 'desk-sheet-peek', async () => {
+      await page.getByRole('separator', { name: 'Sheet height', exact: true }).press('Home');
+      await page.waitForTimeout(300);
+      await shot(walk, 'desk-sheet-peek');
+      await page.getByRole('separator', { name: 'Sheet height', exact: true }).press('ArrowUp');
+    });
+  }
+  for (const tab of ['Mixer', 'Effects']) {
+    await attempt(walk, `desk-dock-${tab.toLowerCase()}`, async () => {
+      await tabs().getByRole('tab', { name: tab, exact: true }).click();
+      await page.waitForTimeout(200);
+      await shot(walk, `desk-dock-${tab.toLowerCase()}`);
+    });
+  }
+  await attempt(walk, 'desk-drum-rows', async () => {
+    await page.getByRole('button', { name: 'Show Drums in the dock', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Drum rows', exact: true }).first().click();
+    await page.waitForTimeout(200);
+    await shot(walk, 'desk-drum-rows');
+  });
+  await attempt(walk, 'desk-song-view', async () => {
+    await page.getByRole('radiogroup', { name: 'Desk view', exact: true }).first().getByRole('radio', { name: 'Song', exact: true }).click();
+    await page.waitForTimeout(200);
+    await shot(walk, 'desk-song-view');
+  });
+  if (!walk.phone) {
+    for (const [width, height] of [[1100, 800], [1440, 900], [1920, 1080]]) {
+      await attempt(walk, `desk-width-${width}`, async () => {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        await shot(walk, `desk-width-${width}`);
       });
     }
   }
