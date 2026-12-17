@@ -120,7 +120,7 @@ export default function MidiPanel({
   ];
   if (!supported) return (
     <div className="midi-panel" role="status">
-      MIDI input is not supported in this browser. Use Chrome or Edge over HTTPS, or import a MIDI file.
+      MIDI input is not supported in this browser. Use Chrome, Edge or Firefox on a computer, over HTTPS, or import a MIDI file.
     </div>
   );
 
