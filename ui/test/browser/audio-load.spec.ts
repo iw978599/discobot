@@ -17,9 +17,9 @@ const MEASURE_MS = 20_000;
 const WARM_UP_MS = 3_000;
 const ROUNDS = 3;
 // GitHub's machine has processor to spare and almost never runs late (two gaps in sixteen takes, the
-// first time). Workers that keep busy take that spare away, the same for every condition, so that
+// first time; with three busy workers Fracture Line fell behind on every block). Workers that keep busy take that spare away, the same for every condition, so that
 // a difference between conditions shows. It is a laptop with other work on, not the owner's.
-const BUSY_WORKERS = 3;
+const BUSY_WORKERS = 2;
 
 declare global {
   interface Window { __contexts: AudioContext[] }
@@ -97,13 +97,9 @@ const setEffects = async (page: Page, on: boolean) => {
   await expect(effects(page)).toHaveAttribute('aria-checked', String(on));
 };
 
-test('Fracture Line\'s Drop: a guest holding the drums, the drums in the mix, the effects off, no guest', async ({ page }, testInfo) => {
-  test.setTimeout(15 * 60_000);
-  const { measure, save } = measurer(page, testInfo);
-  await openSong(page, 'Fracture Line', 'Drop');
-
-  // The example guest stands in for Axis Stack (another site, which a test never loads): it takes
-  // the kit and plays it back unchanged, so the drums make the same trip out to a frame and back.
+// The example guest stands in for Axis Stack (another site, which a test never loads): it takes the
+// kit and plays it back unchanged, so the drums make the same trip out to a frame and back.
+const addGuest = async (page: Page, testInfo: TestInfo, voiceLabel: 'Drums' | 'None') => {
   await page.getByRole('button', { name: 'Project ▾', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Add Guest Instrument', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a guest instrument', exact: true });
@@ -113,44 +109,30 @@ test('Fracture Line\'s Drop: a guest holding the drums, the drums in the mix, th
   await expect(unit).toHaveCount(1, { timeout: 20_000 });
   const voice = unit.frameLocator('iframe').getByLabel('Voice', { exact: true });
   await expect(voice.locator('option', { hasText: 'Drums' })).not.toHaveCount(0);
-  const hand = (label: string) => voice.selectOption({ label });
+  await voice.selectOption({ label: voiceLabel });
+};
+const mute = (page: Page, lane: number) => page.getByRole('button', { name: `Mute Synth ${lane}`, exact: true }).click();
 
-  for (let round = 1; round <= ROUNDS; round++) {
-    await hand('Drums');
-    await measure('fracture: guest holds the drums', round);
-    await hand('None');
-    await measure('fracture: guest present, drums in the mix', round);
-    await hand('Drums');
-    await setEffects(page, false);
-    await measure('fracture: guest holds the drums, effects off', round);
-    await setEffects(page, true);
-  }
-  await hand('None');
-  await unit.getByRole('button', { name: 'Remove', exact: true }).click();
-  await unit.getByRole('button', { name: 'Remove It', exact: true }).click();
-  for (let round = 1; round <= ROUNDS; round++) {
-    await measure('fracture: no guest', round);
-    await setEffects(page, false);
-    await measure('fracture: no guest, effects off', round);
-    await setEffects(page, true);
-  }
-  await save('fracture-line');
-});
+// Each condition on a page of its own, so nothing one leaves behind is counted against the next, and
+// its rounds one after another on that page, so a page that gets slower as it plays shows as rounds
+// that climb.
+const CONDITIONS: Array<{ name: string; song: string; scene: string; set: (page: Page, testInfo: TestInfo) => Promise<void> }> = [
+  { name: 'fracture: guest holds the drums', song: 'Fracture Line', scene: 'Drop', set: (page, info) => addGuest(page, info, 'Drums') },
+  { name: 'fracture: guest present, drums in the mix', song: 'Fracture Line', scene: 'Drop', set: (page, info) => addGuest(page, info, 'None') },
+  { name: 'fracture: no guest', song: 'Fracture Line', scene: 'Drop', set: async () => {} },
+  { name: 'fracture: no guest, effects off', song: 'Fracture Line', scene: 'Drop', set: page => setEffects(page, false) },
+  { name: 'edge: as it is', song: 'Edge of the Room', scene: 'Stabs', set: async () => {} },
+  { name: 'edge: Surge lanes muted', song: 'Edge of the Room', scene: 'Stabs', set: async page => { await mute(page, 1); await mute(page, 2); } },
+  { name: 'edge: effects off', song: 'Edge of the Room', scene: 'Stabs', set: page => setEffects(page, false) },
+];
 
-test('Edge of the Room\'s Stabs: as it is, the Surge lanes muted, the effects off', async ({ page }, testInfo) => {
-  test.setTimeout(15 * 60_000);
-  const { measure, save } = measurer(page, testInfo);
-  await openSong(page, 'Edge of the Room', 'Stabs');
-  const mute = (lane: number) => page.getByRole('button', { name: `Mute Synth ${lane}`, exact: true }).click();
-
-  for (let round = 1; round <= ROUNDS; round++) {
-    await measure('edge: as it is', round);
-    await mute(1); await mute(2);
-    await measure('edge: Surge lanes muted', round);
-    await mute(1); await mute(2);
-    await setEffects(page, false);
-    await measure('edge: effects off', round);
-    await setEffects(page, true);
-  }
-  await save('edge-of-the-room');
-});
+for (const condition of CONDITIONS) {
+  test(condition.name, async ({ page }, testInfo) => {
+    test.setTimeout(5 * 60_000);
+    const { measure, save } = measurer(page, testInfo);
+    await openSong(page, condition.song, condition.scene);
+    await condition.set(page, testInfo);
+    for (let round = 1; round <= ROUNDS; round++) await measure(condition.name, round);
+    await save(condition.name.replace(/[^a-z]+/g, '-'));
+  });
+}
