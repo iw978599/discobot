@@ -54,3 +54,6 @@ export type GuestPlayerMessage =
 // the audio context's clock. It runs the other way from the rest, from the worklet to the page.
 export type GuestTapMessage = { type: 'block'; frame: number; left: Float32Array; right: Float32Array };
 export const GUEST_TAP_FRAMES = 1024;
+// What the page sends the tap back: the two buffers of a block it has finished with, transferred,
+// so the tap fills them again instead of making new ones on the audio thread for every block.
+export type GuestTapReturn = { type: 'return'; left: Float32Array; right: Float32Array };

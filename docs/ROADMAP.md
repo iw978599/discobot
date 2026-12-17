@@ -1187,6 +1187,22 @@ for new accounts.
   the audio (Chrome's `playbackStats`), with a Clear button: play a song with
   the mixer open and the count says whether it crackled, without needing ears.
   The owner is to read it on their computer while a song plays.
+  The owner read it the same day: Edge of the Room's Stabs scene 8 gaps;
+  Fracture Line played through 110 gaps (1.1 s), and 11 (110 ms) with its
+  guest, Axis Stack, taken out, so the guest was nine in ten of them. A
+  measurement on GitHub (`audio-load.spec.ts`, the example guest standing in
+  for Axis Stack) agreed in direction, and guest audio now leaves no garbage
+  on the audio thread (blocks transferred, the tap's buffers reused): with
+  the guest holding the drums, 16 gaps became 7, level with no guest (11),
+  within that machine's noise of about five. The owner is to read Dropouts
+  again with the real Axis Stack. Muting Edge of the Room's two Surge lanes
+  took its few gaps to none. Making the synth voices cheaper without
+  changing a sample was tried and gave 2%, within noise: what is left is
+  tanh, tan and sin themselves, so the next step there is approximations
+  (an ear decision) or WebAssembly. Open lead: switching the effects loop
+  off made Fracture Line far worse on GitHub, twice (107 and 173 gaps against
+  7 to 11), though off only sets the effects' levels to nothing. Not
+  understood; worth the owner trying on their computer.
 - **A cover of Opus** (sample songs, 2026-10-26). Opus's tune is Eric
   Prydz's, and a song bundled with the app must be ours to redistribute, so
   Long Ascent is built the way Opus is built on a figure and chords of its
