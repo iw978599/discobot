@@ -247,6 +247,17 @@ test('live, a step\'s values glide the effects there on both buses, a knob the n
   } finally { await engine.dispose(); }
 });
 
+test('a bus made after a step has begun is given what the step holds', async () => {
+  const engine = new AudioEngine(liveContext);
+  try {
+    engine.setEffectsLoop(loop);
+    engine.automateEffects({ 'delay.mix': .9 }, 1);
+    engine.createLane('synth');
+    const synth = ((engine as any).effects as Map<string, any>).get('synth');
+    assert.equal(synth.wet.delay.gain.value, .9, 'the first sound of a project that has not played yet');
+  } finally { await engine.dispose(); }
+});
+
 // Enough of an offline context to see what an export connects to what, and what moves.
 class Param { value = 0; defaultValue = 1; calls: Array<[number, number]> = []; setTargetAtTime(value: number, at: number) { this.calls.push([value, at]); } setValueAtTime() {} linearRampToValueAtTime() {} }
 class Node {

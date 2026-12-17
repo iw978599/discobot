@@ -640,6 +640,8 @@ export class AudioEngine {
     const bus: Effects = { inputs, wet, output, delay, feedback, color, wow, driveKind: undefined, reverbReturn, room, drive, driveFade, driveAmount: -1, tone, phaser, phaserFeedback, lfo, depth, chorus, aux: [null, null] };
     this.effects.set(group, bus);
     if (this.loop) this.update(bus, group, this.loop, ctx);
+    // A bus is made when the first sound reaches it: what a step is holding is held on it from the start.
+    this.holdEffects();
     return bus;
   }
 

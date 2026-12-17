@@ -64,6 +64,8 @@ test('a delay mix drawn on a step is stored on the scene, undone, kept over a re
 
   // Playing hands the step's value to the engine, and the steps without one the project's own; Stop puts the project's back.
   const near = (value: number) => (target: { value: number }) => Math.abs(target.value - value) < 1e-6;
+  // The effects' buses are made when the first sound reaches them, so there is a kick to hear.
+  await page.getByRole('button', { name: 'Kick step 1', exact: true }).click();
   await page.getByRole('button', { name: /Play All/ }).click();
   await expect.poll(() => page.evaluate(() => window.__targets.length)).toBeGreaterThan(0);
   await expect.poll(async () => (await page.evaluate(() => window.__targets)).some(near(drawn)), { timeout: 15_000 }).toBe(true);
