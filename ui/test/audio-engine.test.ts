@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AudioEngine, MASTER_LEVEL, audioEngine, createAudioLane, ensureAudioReady, getAudioContext, loadAudioWorklet,
+  AudioEngine, MASTER_LEVEL, NEAR_SILENT, audioEngine, createAudioLane, ensureAudioReady, getAudioContext, loadAudioWorklet,
   playSample, scheduleClick, setEffectsLoop, setEffectsTempo, setMasterMuted, setMasterVolume, stopAllSamples,
 } from '../src/hooks/browserAudio';
 import { setSteadyAudio } from '../src/services/audioLatency';
@@ -10,6 +10,8 @@ import { createGuestPlayer } from '../src/hooks/guestAudio';
 
 class Param {
   value = 0;
+  // As a real one says: a gain's is 1, and the engine floors only a level glided to 0.
+  defaultValue = 0;
   setTargetAtTime(value: number) { this.value = value; }
   setValueAtTime(value: number) { this.value = value; }
   linearRampToValueAtTime(value: number) { this.value = value; }
@@ -40,7 +42,7 @@ class Context {
   resume = async () => { this.state = 'running'; };
   close = async () => { this.state = 'closed'; };
   decodeAudioData = async () => ({ duration: 1 });
-  createGain = () => { const node = this.node('gain'); node.gain.value = 1; return node; };
+  createGain = () => { const node = this.node('gain'); node.gain.value = 1; node.gain.defaultValue = 1; return node; };
   createDynamicsCompressor = () => this.node('limiter');
   createWaveShaper = () => this.node('shaper');
   createDelay = () => this.node('delay');
@@ -232,7 +234,7 @@ test('the functions the app calls all reach the one engine', async () => {
     audioEngine.setMasterVolume(0.3);
     assert.equal(master.gain.value, MASTER_LEVEL * 0.3, 'the engine and the function set the same master');
     setMasterMuted(true);
-    assert.equal(master.gain.value, 0);
+    assert.equal(master.gain.value, NEAR_SILENT, 'a level glided to silence stops 140 dB down, never among the denormals');
     setMasterMuted(false);
     assert.equal(master.gain.value, MASTER_LEVEL * 0.3);
     assert.deepEqual(eqOf(master).map(node => node.gain.value), [3, -2, 6]);
@@ -279,7 +281,7 @@ test('choosing the Hall crossfades to it, its decay and damping are settings, an
   assert.equal(shelves.length, 12, 'one Hall for the bus');
   const merger = hall.find(node => node.kind === 'merger')!, hallFade = merger.connections[0];
   assert.equal(hallFade.gain.value, 1, 'the Hall fades up');
-  assert.equal(roomFade.gain.value, 0, 'as the Room fades down');
+  assert.equal(roomFade.gain.value, NEAR_SILENT, 'as the Room fades down');
   assert.equal(hallFade.connections[0], roomFade.connections[0], 'into the reverb\'s own return');
   const made = ctx.nodes.length;
   const backs = hall.filter(node => node.kind === 'gain' && node.gain.value < 1 && node.connections.length === 1 && node.connections[0].kind === 'delay');
@@ -295,7 +297,7 @@ test('choosing the Hall crossfades to it, its decay and damping are settings, an
   engine.setEffectsLoop(LOOP);
   const room = ctx.nodes.slice(made).find(node => node.kind === 'convolver')!;
   assert.ok(room.buffer, 'back to the Room');
-  assert.equal(hallFade.gain.value, 0);
+  assert.equal(hallFade.gain.value, NEAR_SILENT);
   await new Promise(resolve => setTimeout(resolve, 150));
   assert.ok(hall.every(node => node.cut > 0), 'and every node of the Hall is cut loose');
 

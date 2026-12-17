@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MASTER_LEVEL, createAudioLane, getAudioContext, loadAudioWorklet, setEffectsLoop, setMasterMuted, setMasterVolume } from '../src/hooks/browserAudio';
+import { MASTER_LEVEL, NEAR_SILENT, createAudioLane, getAudioContext, loadAudioWorklet, setEffectsLoop, setMasterMuted, setMasterVolume } from '../src/hooks/browserAudio';
 import type { EffectsLoopState } from '../src/types';
 
 class Param {
   value = 0;
+  // As a real one says: a gain's is 1, and the engine floors only a level glided to 0.
+  defaultValue = 0;
   setTargetAtTime(value: number) { this.value = value; }
   setValueAtTime(value: number) { this.value = value; }
   linearRampToValueAtTime(value: number) { this.value = value; }
@@ -26,7 +28,7 @@ class Context {
   audioWorklet = { addModule: async (url: string) => { this.modules.push(url); } };
   constructor() { Context.instances++; }
   resume = async () => { this.state = 'running'; };
-  createGain = () => { const node = this.node(); node.gain.value = 1; return node; };
+  createGain = () => { const node = this.node(); node.gain.value = 1; node.gain.defaultValue = 1; return node; };
   createDynamicsCompressor = () => this.node();
   createWaveShaper = () => this.node();
   createDelay = () => this.node();
@@ -80,8 +82,9 @@ test('synth and drums share one protected destination and independent parallel F
     drums.setSends({ reverb: 0.8, delay: 0.7, drive: 0.6, phaser: 0.5 }, 1);
     const synthSends = (synth.output as unknown as Node).connections.slice(1);
     const drumSends = (drums.output as unknown as Node).connections.slice(1);
-    assert.deepEqual(synthSends.map(node => node.gain.value), [0.05, 0.1, 0.15, 0.2, 0.3, 0, 0]);
-    assert.deepEqual(drumSends.map(node => node.gain.value), [0.8, 0.7, 0.6, 0.5, 0, 0, 0]);
+    // A send of nothing that was never anything is 0; one glided there is NEAR_SILENT.
+    assert.deepEqual(synthSends.map(node => node.gain.value), [0.05, 0.1, 0.15, 0.2, 0.3, NEAR_SILENT, NEAR_SILENT]);
+    assert.deepEqual(drumSends.map(node => node.gain.value), [0.8, 0.7, 0.6, 0.5, NEAR_SILENT, NEAR_SILENT, NEAR_SILENT]);
     const loop: EffectsLoopState = {
       enabled: true, returns: { synth: 0.7, drums: 0.6 },
       drive: { enabled: true, amount: 0.5, tone: 0.25 },
@@ -116,16 +119,16 @@ test('synth and drums share one protected destination and independent parallel F
     const oldReverbs = ctx.nodes.filter(node => node.buffer);
     const oldDrives = ctx.nodes.filter(node => node.curve && node !== destinationInputs[0]);
     setEffectsLoop({ ...loop, reverb: { ...loop.reverb, decay: 1.5 }, drive: { ...loop.drive, amount: 0.7 } });
-    assert.ok(oldReverbs.every(node => node.connections[0].gain.value === 0), 'old reverb fades out instead of replacing its impulse abruptly');
-    assert.ok(oldDrives.every(node => node.connections[0].gain.value === 0), 'old drive curve fades out');
+    assert.ok(oldReverbs.every(node => node.connections[0].gain.value === NEAR_SILENT), 'old reverb fades out instead of replacing its impulse abruptly');
+    assert.ok(oldDrives.every(node => node.connections[0].gain.value === NEAR_SILENT), 'old drive curve fades out');
     await new Promise(resolve => setTimeout(resolve, 150));
     assert.ok([...oldReverbs, ...oldDrives].every(node => node.connections.length === 0), 'crossfaded processors are released');
     setEffectsLoop({ ...loop, enabled: false });
-    assert.ok([...effectReturns, ...reverbReturns].every(node => node.gain.value === 0), 'global bypass silences only returns, not dry audio');
+    assert.ok([...effectReturns, ...reverbReturns].every(node => node.gain.value === NEAR_SILENT), 'global bypass silences only returns, not dry audio');
     assert.equal((synth.input as unknown as Node).gain.value, 1);
     synth.setVolume(0.4);
     assert.equal((synth.input as unknown as Node).gain.value, 0.4);
-    setMasterMuted(true); assert.equal(master.gain.value, 0);
+    setMasterMuted(true); assert.equal(master.gain.value, NEAR_SILENT);
     setMasterMuted(false); assert.equal(master.gain.value, MASTER_LEVEL * 0.8);
     await Promise.all([loadAudioWorklet(), loadAudioWorklet()]);
     assert.equal(ctx.modules.length, 1, 'concurrent lanes load one module');
