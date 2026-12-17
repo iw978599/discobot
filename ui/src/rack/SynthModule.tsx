@@ -14,7 +14,7 @@ import KeyboardPanel from '../components/KeyboardPanel';
 import StepRow from './StepRow';
 import AutomationRow from './AutomationRow';
 import { useHandedTo } from '../hooks/useHandedTo';
-import { AutomatedParams } from '../components/automatedParams';
+import { AutomatedParams, AutomationPlayback } from '../components/automatedParams';
 import { automatedKeys } from '../services/automation';
 import { usePlayhead } from '../hooks/usePlayhead';
 import { tracked } from '../studio/tracked';
@@ -96,6 +96,9 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
   // The lane's automated parameters, for its knobs to mark themselves by.
   const automation = synth?.pattern?.automation;
   const automated = useMemo(() => new Set(automatedKeys(automation)), [automation]);
+  // What its automated knobs follow while it plays: the step heard (the playhead) and the pattern's automation.
+  const ramps = synth?.pattern?.automationRamps, isPlaying = Boolean(synth?.isPlaying);
+  const automationView = useMemo(() => ({ lane: synthId, automation, ramps, perBar, playing: isPlaying }), [synthId, automation, ramps, perBar, isPlaying]);
   // A lane handed to a guest says so where its model's name is: it is heard through the guest.
   const handedTo = useHandedTo(`synth:${synthId}`);
 
@@ -141,6 +144,7 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
   return (
     <section ref={sectionRef} className={`rack-unit synth-module ${selected ? 'selected' : ''}`} aria-label={`Synth ${synthId} module`} data-unit={`synth-${synthId}`} data-folded={folded ? 'true' : undefined}>
       <AutomatedParams.Provider value={automated}>
+      <AutomationPlayback.Provider value={automationView}>
       <div className="rack-row">
         <div className="rack-plate-box">
           <button
@@ -511,6 +515,7 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
           )}
         />
       )}
+      </AutomationPlayback.Provider>
       </AutomatedParams.Provider>
     </section>
   );

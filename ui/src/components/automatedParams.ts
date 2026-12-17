@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { AutomationView } from '../services/automationView';
 
 // The parameters of the lane a knob is in that its pattern holds automation for, by their names
 // in `LANE_PARAMS`. A knob that says which parameter it is (`param`) marks itself when it is one
@@ -6,3 +7,7 @@ import { createContext } from 'react';
 // where the knob points.
 export const AutomatedParams = createContext<ReadonlySet<string>>(new Set());
 export const AUTOMATED_HINT = 'Automated: while the song plays, steps of this lane’s pattern set this. The knob is what plays on the steps that have no value. See Automation under the lane’s steps.';
+
+// Where the lane's playhead is and what its automation holds, for an automated knob to show the value that
+// plays (`useAutomatedValue`). Null outside a lane.
+export const AutomationPlayback = createContext<AutomationView | null>(null);

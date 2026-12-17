@@ -167,7 +167,10 @@ directly, with no builder.
     not verified by ear or in a browser on this machine. MIDI files (stage 3)
     are built (2026-12-17): a lane's automation is written as controller messages
     in Scene and Song MIDI; not verified in a DAW. Knobs that follow the
-    automation are next.
+    automation (stage 4) are built the same day: a lane's automated knobs show
+    the value that plays while it plays, not verified in a browser on this
+    machine. Effects and drum knobs, the tempo inside a scene and automation
+    along the song (asked about first) are not built.
 29. **Pattern lengths that are not whole bars, and a part shared between
     scenes** (features 4).
 
