@@ -20,6 +20,11 @@ test.beforeEach(async ({ page }) => {
 test('an automated knob shows the value its step plays while playing, and its own setting again when stopped', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
+  // The knob's own setting in the middle of its range: a new lane's cutoff starts at the top, which a step below draws.
+  const knob = lane(page).getByLabel('Synth 1 cutoff value', { exact: true });
+  await knob.fill('1000');
+  await knob.press('Enter');
+  await expect.poll(async () => (await stored(page)).synths[0].synthParams.filter.frequency).toBe(1000);
   await lane(page).getByLabel('Synth 1 automation parameter', { exact: true }).selectOption('cutoff');
   // The first half of the bar at the top of the range, the second half at the bottom.
   for (let step = 1; step <= 16; step += 1) {
@@ -29,7 +34,6 @@ test('an automated knob shows the value its step plays while playing, and its ow
   await expect.poll(async () => (await stored(page)).synths[0].pattern.automation?.cutoff?.filter((value: number | null) => value !== null).length).toBe(16);
   const before = (await stored(page)).synths[0].synthParams.filter.frequency;
 
-  const knob = lane(page).getByLabel('Synth 1 cutoff value', { exact: true });
   const own = await knob.inputValue();
   expect(['20', '20.0k']).not.toContain(own);
 
