@@ -63,3 +63,46 @@ test('a browser that does not count shows no dropouts at all', async ({ page }, 
   await expect(mixer(page).getByRole('img', { name: 'Mixer main: the wave as it sounds now', exact: true })).toBeVisible();
   await expect(mixer(page).getByRole('group', { name: 'Mixer dropouts', exact: true })).toHaveCount(0);
 });
+
+// Steadier audio (`services/audioLatency.ts`): a larger buffer, asked for when the audio starts.
+test('Steadier asks the browser for the larger buffer from the next start, and says when that waits for a reload', async ({ page }, testInfo) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    (window as unknown as { __hints: string[] }).__hints = [];
+    const Original = window.AudioContext;
+    window.AudioContext = class extends Original {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        (window as unknown as { __hints: string[] }).__hints.push(String(options?.latencyHint));
+      }
+    };
+  });
+  const phone = testInfo.project.name === 'mobile-chromium';
+  const hints = () => page.evaluate(() => (window as unknown as { __hints: string[] }).__hints);
+  const steady = () => mixer(page).getByRole('switch', { name: 'Mixer steadier audio', exact: true });
+  const waiting = () => mixer(page).getByRole('button', { name: 'Mixer reload to apply', exact: true });
+
+  await open(page, phone);
+  await expect(steady()).toHaveAttribute('aria-checked', 'false');
+  // The page has made its audio context by the time it shows, so a change waits for the page to be
+  // opened again, and says so.
+  await steady().click();
+  await expect(steady()).toHaveAttribute('aria-checked', 'true');
+  await expect(waiting()).toBeVisible();
+  await open(page, phone);
+  await expect(waiting()).toHaveCount(0);
+  await page.getByRole('button', { name: /Play All/ }).click();
+  await expect.poll(hints).toEqual(['playback']);
+
+  await steady().click();
+  await expect(steady()).toHaveAttribute('aria-checked', 'false');
+  await expect(waiting()).toBeVisible();
+  await page.getByRole('button', { name: /Stop All/ }).click();
+  await open(page, phone);
+  await expect(steady(), 'it is this browser\'s, and kept').toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: /Play All/ }).click();
+  await expect.poll(hints).toEqual(['interactive']);
+  await page.getByRole('button', { name: /Stop All/ }).click();
+  expect(errors).toEqual([]);
+});

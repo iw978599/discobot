@@ -268,6 +268,7 @@ function HelpContent({ at, onClose, onWalkthrough, onShortcuts }: { at: string |
             <li><strong>Hide:</strong> folds the strips away. This browser remembers it.</li>
             <li><strong>Picture:</strong> beside the main volume, the whole mix as it leaves, drawn as a <strong>Wave</strong> or a <strong>Spectrum</strong> (how loud each pitch is, low on the left). It is a picture, not a meter: it shows the shape of the sound, not a level to mix by.</li>
             <li><strong>Dropouts:</strong> under the picture, how many times this browser's audio fell behind and played a gap, heard as a click or crackle, and how long the gaps were in all. The browser counts them itself; <strong>Clear</strong> starts the count again. Play a song with the mixer open to see whether it keeps up on this computer. Shown only in browsers that count (Chrome and Edge).</li>
+            <li><strong>Steadier:</strong> under Dropouts, asks the browser for a larger audio buffer, so a busy computer has more room before a gap is heard; a key is heard a little later. It is this browser's, and is used from the next time the page is opened (<strong>Reload</strong> does that).</li>
           </ul>
         </section>
         <section id="help-effects" hidden={off('help-effects')}>
