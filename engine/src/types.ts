@@ -476,6 +476,9 @@ export interface Scene {
   laneBars?: Record<number, number>;
   // automation per synth lane id, for lanes that have any
   laneAutomation?: Record<number, Automation>;
+  // the shared effects' automation in this scene (docs/PROJECT_AUTOMATION_PLAN.md): for each automated
+  // knob, a value for every sixteenth of the scene or null. Absent means none, as every scene was before.
+  fxAutomation?: Automation;
   // each guest instrument's settings in this scene, by guest id. Opaque to Discobot.
   guests?: Record<string, unknown>;
   // each guest's level and mute in this scene, by guest id

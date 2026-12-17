@@ -100,7 +100,7 @@ interface Own { n?: number; edit?: Edit; keys?: string[]; project?: unknown }
 const SCENE_BOUND = new Set<OpType>([
   'drum.state', 'drum.reset', 'drum.bars', 'drum.copyBar', 'drum.step', 'drum.stepVelocity', 'drum.stepDetail', 'drum.automation', 'drum.mix',
   'synth.create', 'synth.mix', 'pattern.write', 'scene.signature', 'scene.copyPart', 'scene.create',
-  'synth.params', 'synth.model', 'synth.preset', 'scene.sound',
+  'synth.params', 'synth.model', 'synth.preset', 'scene.sound', 'scene.fxAutomation',
 ]);
 
 function patchKeys(prefix: string, patch: unknown): string[] {
@@ -145,6 +145,7 @@ export function editKeys(op: Operation, scene: string): string[] {
     case 'scene.color': return [`scenes/${op.sceneId}/color`];
     case 'scene.tempo': return [`scenes/${op.sceneId}/tempo`];
     case 'scene.move': return ['scenes'];
+    case 'scene.fxAutomation': return [`${here}/fxAutomation/${op.key}`];
     case 'scene.signature': return [here];
     case 'scene.copyPart': return [`scenes/${op.toSceneId}`];
     case 'scene.replace': return [''];

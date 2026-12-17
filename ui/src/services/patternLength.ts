@@ -197,6 +197,8 @@ export function sceneBar(scene: Scene, bar: number): Scene {
       })),
     } : {}),
     ...(scene.mutes ? { mutes: scene.mutes } : {}),
+    // The effects' automation is cut at the same place as the steps.
+    ...(scene.fxAutomation ? { fxAutomation: Object.fromEntries(Object.entries(scene.fxAutomation).map(([key, values]) => [key, barOf(values, barSteps(scene.signature), bar)])) } : {}),
     ...(scene.color ? { color: scene.color } : {}),
     ...(scene.signature ? { signature: scene.signature } : {}),
     ...(scene.tempo !== undefined ? { tempo: scene.tempo } : {}),

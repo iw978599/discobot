@@ -738,6 +738,11 @@
 .drum-auto > .auto-pick { grid-column: 1 / -1; }
 .drum-auto .auto-pick select { flex: 0 1 220px; }
 .drum-auto > .auto-strip, .drum-auto > .auto-empty, .drum-auto > .auto-tools { grid-column: 3; margin-left: 6px; }
+/* The effects' automation, under the effects: the bar to show, then the knob, the strip and its buttons, one under another. */
+.fx-auto { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; min-width: 0; }
+.fx-auto-row { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 4px; align-items: center; }
+.fx-auto-row .auto-pick select { flex: 0 1 220px; }
+.fx-auto-row > .auto-tools { justify-content: flex-start; }
 
 /* synth editor */
 .synth-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--edge-faint); }

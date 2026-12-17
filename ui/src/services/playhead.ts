@@ -2,7 +2,8 @@
 // a second, so it is kept out of React state, where every change would render the whole rack.
 // Components read it through the hooks in `hooks/usePlayhead.ts`.
 
-export type PlayheadLane = number | 'drums' | 'kids';
+// 'fx' is the step of the open scene the effects' automation is at, counted from the scene's start.
+export type PlayheadLane = number | 'drums' | 'fx' | 'kids';
 
 const steps = new Map<PlayheadLane, number>();
 const listeners = new Map<PlayheadLane, Set<() => void>>();

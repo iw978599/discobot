@@ -667,6 +667,8 @@ const colour = sceneChange('scene.color', (service, body) => service.setSceneCol
 const colourRefused = sceneRefused('scene.color', (service, body) => service.setSceneColor(body.sceneId, body.color));
 const sceneTempo = sceneChange('scene.tempo', (service, body) => service.setSceneTempo(body.sceneId, body.tempo));
 const sceneTempoRefused = sceneRefused('scene.tempo', (service, body) => service.setSceneTempo(body.sceneId, body.tempo));
+const fxAutomation = sceneChange('scene.fxAutomation', (service, body) => service.setFxAutomation(body.key, body.steps, body.values));
+const fxAutomationRefused = sceneRefused('scene.fxAutomation', (service, body) => service.setFxAutomation(body.key, body.steps, body.values));
 const sceneSound = sceneChange('scene.sound', (service, body) => service.setSceneSound(body.synthId, body.own));
 const sceneSoundRefused = sceneRefused('scene.sound', (service, body) => service.setSceneSound(body.synthId, body.own));
 const sceneMove = sceneChange('scene.move', (service, body) => service.moveScene(body.sceneId, body.to));
@@ -783,6 +785,16 @@ const sceneCases: Case[] = [
     assert.equal('shared' in project.synths[0], false);
   }),
   sceneSoundRefused('a lane that does not exist cannot have one', { synthId: 5, own: true }, 404, 'Synth not found'),
+  fxAutomation('effects automation is kept on the open scene, held to the knob, and null takes a value off', { key: 'eq.low', steps: [1, 2], values: [99, .5] }, undefined, project => {
+    const open = project.scenes.find((scene: any) => scene.id === project.currentSceneId);
+    assert.deepEqual(open.fxAutomation['eq.low'].slice(0, 4), [null, 12, .5, null]);
+  }),
+  fxAutomation('a value is taken off with null', { key: 'delay.mix', steps: [4], values: [null] }, service => { assert.ok(service.setFxAutomation('delay.mix', [4, 5], [.3, .4]).ok); }, project => {
+    const open = project.scenes.find((scene: any) => scene.id === project.currentSceneId);
+    assert.deepEqual(open.fxAutomation['delay.mix'].slice(3, 7), [null, null, .4, null]);
+  }),
+  fxAutomationRefused('a knob that is not automatable is refused', { key: 'reverb.decay', steps: [0], values: [1] }, 400, 'That effect setting cannot be automated'),
+  fxAutomationRefused('a step past the scene is refused', { key: 'delay.mix', steps: [16], values: [.5] }, 400, 'Invalid effects step'),
   sceneTempoRefused('a scene that does not exist cannot be given a tempo', { sceneId: 'nope', tempo: 90 }, 400, 'That scene is not in the project.'),
 
   sceneMove('a scene moves to another place, and the open scene and the song are as they were', (ids: Ids) => ({ sceneId: ids.second, to: 0 }), twoScenes, project => {
@@ -1611,7 +1623,7 @@ test('the store keeps nothing of a scene or song operation\'s own objects', () =
 // Undo puts back the whole project, so every edit to the scenes and the song is undone. Opening a
 // scene is moving about in the project, not an edit.
 test('scene operations are saved, undone and shared; opening a scene is neither undone nor shared', () => {
-  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.copyPart', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
+  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.fxAutomation', 'scene.copyPart', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
     assert.deepEqual(OP_META[type], { save: true, undoable: true, share: true }, type);
   }
   // Each person in a live session opens their own scenes; an edit says the scene it was made in.

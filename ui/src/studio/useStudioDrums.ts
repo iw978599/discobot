@@ -10,6 +10,8 @@ import { buildSampleSong } from '../services/sampleSong';
 import { SAMPLE_SONGS } from '../services/sampleSongs';
 import { sentAutomation, stepsThrough } from '../services/automation';
 import { drumPassKey, splitDrumAutomated } from '../services/drumAutomation';
+import { FX_PASS_KEY, splitFxAutomated } from '../services/fxAutomation';
+import { barSteps } from '../services/patternLength';
 import { playhead } from '../services/playhead';
 import { normalizeDrumFx, normalizeEffectsLoop } from './studioState';
 import type { StudioCore } from './useStudioCore';
@@ -21,7 +23,7 @@ export interface StudioDrumsNeeds {
 }
 
 export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
-  const { synthsRef, drumStateRef, signatureOfRef, currentSceneIdRef, setStorageError, setPlayMode, setShowStarters, projectOpens, scenesRef, drumFxRef, effectsLoopRef, autoRecordingRef, autoPassRef, transportRef, endDrumPassesRef } = core;
+  const { engine, sceneLengthRef, synthsRef, drumStateRef, signatureOfRef, currentSceneIdRef, setStorageError, setPlayMode, setShowStarters, projectOpens, scenesRef, drumFxRef, effectsLoopRef, autoRecordingRef, autoPassRef, transportRef, endDrumPassesRef } = core;
   const { handleImportProject } = needs;
   // The kit and the drums are applied by the drumKitChanged event. The answer is handed back
   // for the caller to audition: its own copy of the drums is from before the change.
@@ -51,11 +53,42 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
       localService.setDrumAutomation(instrument, key, [...passed, step], [...passed.map(() => before), value]);
     }
   };
+  // One effects knob written into a pass of Auto recording at `step` of the open scene, as a drum's setting is: the steps
+  // passed since it was last written take the value the knob was left at, and `step` takes the new one.
+  const writeFxPass = (step: number, moved: Record<string, number>) => {
+    const pass = autoPassRef.current.get(FX_PASS_KEY), sceneId = currentSceneIdRef.current;
+    if (!pass) return;
+    const length = Math.max(1, sceneLengthRef.current(sceneId)) * barSteps(signatureOfRef.current(sceneId)), now = transportRef.current?.scheduledTicks ?? 0;
+    for (const [key, value] of Object.entries(moved)) {
+      const last = pass.step[key], before = pass.held[key];
+      const passed = last === undefined ? [] : stepsThrough(last, step, length, now - pass.tick[key] >= length * 2).filter(entry => entry !== step);
+      Object.assign(pass, { held: { ...pass.held, [key]: value }, step: { ...pass.step, [key]: step }, tick: { ...pass.tick, [key]: now } });
+      localService.setFxAutomation(key, [...passed, step], [...passed.map(() => before), value]);
+    }
+  };
+  // With Auto on and the song playing, the automatable effects knobs a change moves are written into the open scene's
+  // automation at the step being heard, and the effects keep the setting they had. What is left of the change is answered,
+  // to be made as it always was; null when nothing is left.
+  const recordFxAutomation = (next: Partial<EffectsLoopState>): Partial<EffectsLoopState> | null => {
+    if (!autoRecordingRef.current || !transportRef.current?.running || playhead.get('fx') < 0) return next;
+    const { moved, rest } = splitFxAutomated(next, effectsLoopRef.current);
+    if (Object.keys(moved).length === 0) return rest;
+    // The pass is one undo step, held open until the passes end.
+    if (!autoPassRef.current.has(FX_PASS_KEY)) {
+      localService.holdUndo('auto', true);
+      autoPassRef.current.set(FX_PASS_KEY, { patternId: 'fx', held: {}, step: {}, tick: {} });
+    }
+    writeFxPass(playhead.get('fx'), moved);
+    // Heard at once, not when the next step begins.
+    engine.automateEffects(autoPassRef.current.get(FX_PASS_KEY)!.held, engine.getContext().currentTime);
+    return rest;
+  };
   // Ends every pass of the drums being recorded; with `write`, each knob turned is first written where it was
   // left, up to the step being heard. The lanes' passes end in the same call (useStudioLanes).
   endDrumPassesRef.current = (write) => {
     const at = playhead.get('drums');
     for (const [key, pass] of autoPassRef.current) {
+      if (key === FX_PASS_KEY) { if (write && playhead.get('fx') >= 0) writeFxPass(playhead.get('fx'), pass.held); continue; }
       if (key >= 0 || !write || at < 0) continue;
       const instrument = (Object.keys(drumStateRef.current) as DrumRow[]).find(row => drumPassKey(row) === key);
       if (instrument) writeDrumPass(instrument, at, pass.held);
@@ -150,13 +183,25 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
     });
     localService.setDrumFx(updated);
   }, []);
-  const handleEffectsLoopChange = useCallback((next: Partial<EffectsLoopState>) => {
+  const handleEffectsLoopChange = useCallback((change: Partial<EffectsLoopState>) => {
+    const next = recordFxAutomation(change);
+    if (!next) return;
     const previous = effectsLoopRef.current;
     const updated = normalizeEffectsLoop({
       ...previous,
       ...next,
     });
     localService.setEffectsLoop(updated);
+  }, []);
+  // One effects knob's automation drawn on some steps of the open scene, or rubbed out of them with null. Steps drawn one
+  // after another without a pause are one undo step, as a knob's turn is.
+  const handleFxAutomationDraw = useCallback((key: string, steps: number[], value: number | null) => {
+    localService.undoAs(`fx-automation:${key}`);
+    localService.setFxAutomation(key, steps, steps.map(() => value));
+  }, []);
+  const handleFxAutomationClear = useCallback((key: string) => {
+    const length = Math.max(1, sceneLengthRef.current(currentSceneIdRef.current)) * barSteps(signatureOfRef.current(currentSceneIdRef.current));
+    localService.setFxAutomation(key, Array.from({ length }, (_, step) => step), Array.from({ length }, () => null));
   }, []);
   const handleDrumMuteAll = useCallback((muted: boolean) => {
     const nextState = Object.fromEntries(
@@ -183,5 +228,5 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
     return row && localService.addDrumRow(row).ok ? row : null;
   }, []);
   const handleRemoveDrumRow = useCallback((row: ExtraDrum) => { localService.removeDrumRow(row); }, []);
-  return { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll };
+  return { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll };
 }

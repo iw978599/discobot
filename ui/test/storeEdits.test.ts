@@ -229,6 +229,30 @@ const cases: Case[] = [
       assert.equal('tempo' in service.snapshot().scenes[0], false);
     },
   }),
+  sceneChange('the open scene is given effects automation for some steps, held to the knob\'s range, and a null takes a value off', {
+    type: 'scene.fxAutomation', arrange: twoScenes,
+    body: { key: 'delay.feedback', steps: [0, 3, 4], values: [.5, 9, null] },
+    check: (result, service, ids) => {
+      const [first, second] = result.events[0].data.scenes;
+      assert.equal('fxAutomation' in first, false, 'the scene that is not open is left alone');
+      assert.equal(second.fxAutomation['delay.feedback'].length, 16);
+      assert.deepEqual([0, 1, 3, 4].map(step => second.fxAutomation['delay.feedback'][step]), [.5, null, .85, null]);
+      assert.equal(result.events[0].data.currentSceneId, ids.second);
+      ok(service.setFxAutomation('delay.feedback', [0, 3], [null, null]));
+      assert.equal('fxAutomation' in service.snapshot().scenes[1], false, 'the last value takes the whole knob away');
+    },
+  }),
+  sceneChange('a new scene made from the open one has its effects automation, and an empty one does not', {
+    type: 'scene.create', arrange: service => { ok(service.setFxAutomation('reverb.mix', [2], [.7])); },
+    body: () => ({ sceneId: fresh() }),
+    check: (result, service) => {
+      const [open, copy] = result.events[0].data.scenes.slice().sort((a: any, b: any) => (a.id === result.events[0].data.currentSceneId ? 1 : -1) - (b.id === result.events[0].data.currentSceneId ? 1 : -1));
+      assert.equal(copy.fxAutomation['reverb.mix'][2], .7);
+      assert.equal(open.fxAutomation['reverb.mix'][2], .7);
+      ok(service.createScene({ empty: true }));
+      assert.equal('fxAutomation' in service.snapshot().scenes.find((scene: any) => scene.id === service.snapshot().currentSceneId), false);
+    },
+  }),
   sceneChange('the open scene is given a sound of its own for a lane, which the other scenes do not hear, and gives it back', {
     type: 'scene.sound', arrange: twoScenes,
     body: { synthId: 1, own: true },
@@ -313,6 +337,9 @@ const cases: Case[] = [
     type: 'scene.sound', title: 'a scene has a sound of its own or not, and nothing else',
     body: { synthId: 1, own: 'yes' }, status: 400, error: 'Invalid local operation data',
   },
+  { type: 'scene.fxAutomation', title: 'a knob that cannot be automated is refused', body: { key: 'delay.time', steps: [0], values: [.5] }, status: 400, error: 'That effect setting cannot be automated' },
+  { type: 'scene.fxAutomation', title: 'a step that is not in the scene is refused', body: { key: 'delay.mix', steps: [16], values: [.5] }, status: 400, error: 'Invalid effects step' },
+  { type: 'scene.fxAutomation', title: 'steps and values that do not go together are refused', body: { key: 'delay.mix', steps: [1, 2], values: [.5] }, status: 400, error: 'Invalid local operation data' },
   {
     type: 'scene.tempo', title: 'a scene that does not exist cannot be given a tempo',
     body: { sceneId: 'nope', tempo: 90 }, status: 400, error: 'That scene is not in the project.',

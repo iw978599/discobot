@@ -15,6 +15,7 @@ import { CLICK_LEVEL, clickAt, clickLevel, countInBars } from '../services/metro
 import { BrowserTransport } from '../services/browserTransport';
 import { expandDrumStep, swingLate } from '../services/drumScheduling';
 import { drumPassKey, hitSettings } from '../services/drumAutomation';
+import { FX_PASS_KEY, fxStepValues } from '../services/fxAutomation';
 import { swingSteps } from '../services/grooves';
 import { trackPlayer } from '../hooks/trackAudio';
 import { recordingNow } from '../services/clipRecordings';
@@ -35,9 +36,9 @@ export interface StudioTransportNeeds {
 }
 
 export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds) {
-  const { engine, transportRef, scheduleTickRef, countInRef, metronomeRef, playModeRef, songRef, songStartTickRef, songEndingRef, stopPlaybackRef, setSongPosition, currentSceneIdRef, scenesRef, barAnchorRef, exportingRef, handedByBarRef, synthsRef, autoPassRef, synthAudio, soundSamplesRef, globalTempoRef, drumSwingRef, drumSwingGridRef, drumStateRef, audioTracksRef, externalTempoRef, midiFollowClockRef, drumAudio, synths, liveStartRef, songStartEntryRef, signatureOfRef, announceRef, sceneLengthRef, setStorageError, endAutoPassesRef, setSynths, handleGlobalPlayStopRef, setPlayMode, setSongStartEntry } = core;
+  const { engine, effectsLoopRef, transportRef, scheduleTickRef, countInRef, metronomeRef, playModeRef, songRef, songStartTickRef, songEndingRef, stopPlaybackRef, setSongPosition, currentSceneIdRef, scenesRef, barAnchorRef, exportingRef, handedByBarRef, synthsRef, autoPassRef, synthAudio, soundSamplesRef, globalTempoRef, drumSwingRef, drumSwingGridRef, drumStateRef, audioTracksRef, externalTempoRef, midiFollowClockRef, drumAudio, synths, liveStartRef, songStartEntryRef, signatureOfRef, announceRef, sceneLengthRef, setStorageError, endAutoPassesRef, setSynths, handleGlobalPlayStopRef, setPlayMode, setSongStartEntry } = core;
   const { sceneLength, signatureOf, triggerStep, endRecordedHolds } = needs;
-  const showStep = (lane: number | 'drums', step: number, time: number) => {
+  const showStep = (lane: number | 'drums' | 'fx', step: number, time: number) => {
     const ahead = time - engine.getContext().currentTime;
     if (ahead <= STEP_LIGHT_AHEAD) { playhead.set(lane, step); return; }
     setTimeout(() => { if (transportRef.current?.running) playhead.set(lane, step); }, (ahead - STEP_LIGHT_AHEAD) * 1000);
@@ -154,6 +155,12 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     if (step % 2 !== 0) return;
     const state = scene ? sceneDrumState(scene, drumStateRef.current) : drumStateRef.current;
     const stepInBar = Math.floor(step / 2);
+    // The effects' automation of the scene that is playing, the open one's or a stored copy's: this step's values (a knob
+    // being recorded plays where it is) are handed to the engine for when the step is heard.
+    const fxScene = scene ?? scenesRef.current.find(entry => entry.id === currentSceneIdRef.current);
+    const fxStep = (passBar % Math.max(1, sceneLength(fxScene?.id ?? currentSceneIdRef.current))) * barSteps(signature) + stepInBar;
+    showStep('fx', fxStep, time);
+    engine.automateEffects(fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, scene ? undefined : autoPassRef.current.get(FX_PASS_KEY)?.held) ?? {}, time);
     const drumStep = (passBar % drumBars(state, signature)) * barSteps(signature) + stepInBar;
     showStep('drums', drumStep, time);
     const drumSolo = (Object.keys(state) as DrumInstrument[]).some(i => state[i].solo);
@@ -267,6 +274,8 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       synthAudio.stopAllNotes();
       // Every lane is back at its own sound: automation only plays.
       synthAudio.endAutomation();
+      // And the effects: each knob an automated scene held is back where the project has it.
+      engine.endEffectsAutomation();
       autoPassRef.current.clear();
       localService.holdUndo('auto', false);
       // A key still held (or latched) when the transport stops keeps the length it was given.

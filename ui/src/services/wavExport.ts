@@ -13,9 +13,10 @@ import { auxBuses, auxSeconds } from './auxSettings';
 import { rateHz } from './rateSync';
 import { expandDrumStep, seededRandom, swingLate } from './drumScheduling';
 import { hitSettings } from './drumAutomation';
+import { type FxTimeline, fxTimeline } from './fxAutomation';
 import { swingSteps, type SwingGrid } from './grooves';
 import { createZip } from '../utils/zip';
-import { MASTER_LEVEL, SEND_GLIDE, chorusSweep, createWow, delayColorHz, configureLimiter, createAuxEffect, createChorus, createBuiltReverb, createMasterEq, driveCurve, eqGains, reverbImpulse, reverbLevel, safetyCurve, scheduleDuck } from '../hooks/browserAudio';
+import { FX_GLIDE, MASTER_LEVEL, SEND_GLIDE, chorusSweep, fxGraphValue, glide, createWow, delayColorHz, configureLimiter, createAuxEffect, createChorus, createBuiltReverb, createMasterEq, driveCurve, eqGains, reverbImpulse, reverbLevel, safetyCurve, scheduleDuck } from '../hooks/browserAudio';
 import type { DrumRow, DrumSettings } from '../types';
 
 export interface ExportArrangement {
@@ -33,6 +34,8 @@ export interface ExportArrangement {
   // lane's own pattern and the steps in `drumState` are ignored. Each bar is as long as its
   // own time signature makes it.
   bars?: Scene[];
+  // The effects' automation of the one bar that is rendered when there are no `bars` (the open scene's, when it is one bar long).
+  fxAutomation?: Automation;
   // The time signature of the one bar that is rendered when there are no `bars`. Absent means 4/4.
   signature?: TimeSignature;
   // Decoded samples for the drum lanes that use one. A lane without an entry is synthesized.
@@ -297,12 +300,19 @@ export function renderDrums(
 // level `sends` says. It is only asked for when that effect is on and sent to.
 // `timeline` is a lane's automated sends: the levels from each step's time on. An effect is built
 // for any send that reaches above nothing at some step, and each send moves as the live one does.
-function connectEffects(ctx: OfflineAudioContext, input: AudioNode, master: AudioNode, sends: FxSendLevels, fxReturn: number, state: EffectsLoopState, group: 'synth' | 'drums', tempo: number, own: Partial<Record<OwnMix, () => AudioNode>> = {}, timeline: SendTimeline = []) {
+function connectEffects(ctx: OfflineAudioContext, input: AudioNode, master: AudioNode, sends: FxSendLevels, fxReturn: number, state: EffectsLoopState, group: 'synth' | 'drums', tempo: number, own: Partial<Record<OwnMix, () => AudioNode>> = {}, timeline: SendTimeline = [], fx: FxTimeline = []) {
   input.connect(master);
   if (!state.enabled) return;
   const wet = ctx.createGain();
   wet.gain.value = fxReturn * state.returns[group];
   wet.connect(master);
+  // The effects' knobs an automated scene moves (`fx`): each glides to its step's value from that step's time,
+  // as the live engine moves it. With none, the graph is built exactly as it always was.
+  const automates = (key: string) => fx.length > 0 && key in fx[0].values;
+  const automate = (key: string, param: AudioParam, to: (value: number) => number = value => fxGraphValue(key, value, state)) => {
+    if (automates(key)) for (const step of fx) glide(param, to(step.values[key]), step.time, FX_GLIDE);
+  };
+  automate(`returns.${group}`, wet.gain, value => fxReturn * fxGraphValue('returns', value, state));
   const peak = { ...sends } as Record<keyof FxSendLevels, number>;
   for (const { sends: at } of timeline) for (const name of Object.keys(at) as Array<keyof FxSendLevels>) peak[name] = Math.max(peak[name] ?? 0, at[name] ?? 0);
   const send = (name: keyof FxSendLevels, from: AudioNode = input) => {
@@ -314,6 +324,7 @@ function connectEffects(ctx: OfflineAudioContext, input: AudioNode, master: Audi
     const delay = ctx.createDelay(2), feedback = ctx.createGain(), level = ctx.createGain();
     delay.delayTime.value = delaySeconds(state.delay, tempo); feedback.gain.value = Math.min(.85, state.delay.feedback);
     level.gain.value = state.delay.mix;
+    automate('delay.mix', level.gain); automate('delay.feedback', feedback.gain);
     // A coloured delay's repeats pass through its filter; a plain one's go straight round, as they always did.
     let repeats: AudioNode = delay;
     if (state.delay.color) {
@@ -328,15 +339,18 @@ function connectEffects(ctx: OfflineAudioContext, input: AudioNode, master: Audi
   if (state.reverb.enabled && peak.reverb > 0 && (state.reverb.kind === 'hall' || state.reverb.kind === 'spring')) {
     const built = createBuiltReverb(ctx, state.reverb.kind), level = ctx.createGain();
     built.set(state.reverb); level.gain.value = state.reverb.mix * reverbLevel(state.reverb.decay);
+    automate('reverb.mix', level.gain);
     send('reverb', own.reverb?.()).connect(built.input); built.output.connect(level).connect(wet);
   } else if (state.reverb.enabled && peak.reverb > 0) {
     const reverb = ctx.createConvolver(), level = ctx.createGain();
     reverb.buffer = reverbImpulse(ctx, state.reverb.decay, seededRandom(3), state.reverb.preDelay, state.reverb.damping); level.gain.value = state.reverb.mix * reverbLevel(state.reverb.decay);
+    automate('reverb.mix', level.gain);
     send('reverb', own.reverb?.()).connect(reverb).connect(level).connect(wet);
   }
   if (state.drive.enabled && peak.drive > 0) {
     const drive = ctx.createWaveShaper(), tone = ctx.createBiquadFilter(), level = ctx.createGain();
     drive.curve = driveCurve(state.drive.amount, state.drive.kind); drive.oversample = '4x'; tone.frequency.value = 400 * Math.pow(40, state.drive.tone);
+    automate('drive.tone', tone.frequency);
     level.gain.value = .5;
     send('drive').connect(drive).connect(tone).connect(level).connect(wet);
   }
@@ -351,18 +365,23 @@ function connectEffects(ctx: OfflineAudioContext, input: AudioNode, master: Audi
     feedback.gain.value = Math.min(.75, state.phaser.feedback);
     filters[3].connect(feedback).connect(filters[0]); filters[3].connect(level); source.connect(level);
     level.gain.value = state.phaser.mix * .5; level.connect(wet);
+    automate('phaser.mix', level.gain);
   }
   auxBuses(state.aux).forEach((bus, slot) => {
-    const amount = peak[AUX_SENDS[slot]] ?? 0;
-    if (bus.level <= 0 || amount <= 0) return;
+    const amount = peak[AUX_SENDS[slot]] ?? 0, key = `${AUX_SENDS[slot]}.level`;
+    // A bus automated up from nothing is built too.
+    const loudest = automates(key) ? Math.max(bus.level, ...fx.map(step => step.values[key])) : bus.level;
+    if (loudest <= 0 || amount <= 0) return;
     const effect = createAuxEffect(ctx, bus.kind), level = ctx.createGain();
     effect.set(bus, tempo); level.gain.value = bus.level;
+    automate(key, level.gain);
     send(AUX_SENDS[slot]).connect(effect.input); effect.output.connect(level).connect(wet);
   });
   if (state.chorus?.enabled && (peak.chorus ?? 0) > 0) {
     const chorus = createChorus(ctx), level = ctx.createGain();
     chorus.lfo.frequency.value = rateHz(state.chorus, tempo); chorus.depth.gain.value = chorusSweep(state.chorus.depth);
     level.gain.value = state.chorus.mix;
+    automate('chorus.mix', level.gain);
     send('chorus').connect(chorus.input); chorus.output.connect(level).connect(wet);
   }
 }
@@ -457,6 +476,9 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
   const bars = plan.bars, barDuration = plan.barDuration, start = plan.start, frames = plan.frames;
   // When each bar starts: bars of different time signatures are of different lengths.
   const times = barTimes(barSignatures(arrangement, bars), barDuration, barScales(arrangement));
+  // The effects' automation, step by step through the bars: empty when no scene automates a knob.
+  const fx = fxTimeline(song ? song.map(scene => scene.fxAutomation) : Array.from({ length: bars }, () => arrangement.fxAutomation),
+    barSignatures(arrangement, bars).map(signature => barSteps(signature)), times, arrangement.effectsLoop);
   const ctx = new OfflineAudioContext(2, frames, sampleRate);
   const master = ctx.createGain(), limiter = ctx.createDynamicsCompressor(), safety = ctx.createWaveShaper();
   safety.curve = safetyCurve();
@@ -465,9 +487,11 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
   configureLimiter(limiter);
   // An EQ left flat is left out, so a project without one renders exactly as it did before.
   const gains = eqGains(arrangement.effectsLoop.eq);
-  if (gains.some(gain => gain !== 0)) {
+  const eqAutomated = arrangement.effectsLoop.eq?.enabled && fx.length > 0 && ['eq.low', 'eq.mid', 'eq.high'].some(key => key in fx[0].values);
+  if (gains.some(gain => gain !== 0) || eqAutomated) {
     const eq = createMasterEq(ctx);
     gains.forEach((gain, band) => { eq[band].gain.value = gain; });
+    if (eqAutomated) ['eq.low', 'eq.mid', 'eq.high'].forEach((key, band) => { if (key in fx[0].values) for (const step of fx) glide(eq[band].gain, fxGraphValue(key, step.values[key], arrangement.effectsLoop), step.time, FX_GLIDE); });
     master.connect(eq[0]);
     eq[2].connect(limiter);
   } else master.connect(limiter);
@@ -494,7 +518,7 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
   };
   const play = (stereo: Stereo, sends: FxSendLevels, returnLevel: number, group: 'synth' | 'drums', duck: number | ((time: number) => number) = 0, mixes: Partial<Record<OwnMix, Stereo>> = {}, timeline: SendTimeline = []) => {
     const own = Object.fromEntries(Object.entries(mixes).map(([name, mix]) => [name, () => ducked(mix, duck)]));
-    connectEffects(ctx, ducked(stereo, duck), master, sends, returnLevel, arrangement.effectsLoop, group, arrangement.tempo, own, timeline);
+    connectEffects(ctx, ducked(stereo, duck), master, sends, returnLevel, arrangement.effectsLoop, group, arrangement.tempo, own, timeline, fx);
   };
   const { only, onProgress } = options;
   const synthSolo = arrangement.synths.some(s => s.solo);
@@ -552,7 +576,7 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
       level.gain.linearRampToValueAtTime(gainAt(bar), times[bar].start);
     }
     source.connect(level);
-    connectEffects(ctx, level, master, take.sends ?? { reverb: 0, delay: 0, drive: 0, phaser: 0 }, 1, arrangement.effectsLoop, 'synth', arrangement.tempo);
+    connectEffects(ctx, level, master, take.sends ?? { reverb: 0, delay: 0, drive: 0, phaser: 0 }, 1, arrangement.effectsLoop, 'synth', arrangement.tempo, {}, [], fx);
     source.start(0);
   });
   // The browser's render stops at each point to say so, on a whole render quantum, and goes on.
