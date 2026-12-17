@@ -36,7 +36,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
         drumMasterVolume,
         signature: liveSceneRef.current().signature,
         ...(sceneBars(liveSceneRef.current()) > 1 ? {
-          bars: sceneAsBars(liveSceneRef.current()).map(scene => ({ name: scene.name, signature: scene.signature, lanes: scene.lanes, drumState: sceneDrumState(scene, drumStateRef.current) })),
+          bars: sceneAsBars(liveSceneRef.current()).map(scene => ({ name: scene.name, signature: scene.signature, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, drumStateRef.current) })),
         } : {}),
       },
       `discobot-${Date.now()}.mid`
@@ -61,7 +61,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
       {
         tempo: globalTempoRef.current, drumSwing, drumSwingGrid, drumMasterVolume, drumState: kit,
         synthLanes: synthsRef.current.filter((entry) => entry.pattern).map((entry) => ({ id: entry.id, pattern: clonePattern(entry.pattern!), muted: false, solo: false, swing: entry.swing })),
-        bars: bars.map(scene => ({ name: scene.name, signature: scene.signature, tempo: scene.tempo, lanes: scene.lanes, drumState: sceneDrumState(scene, kit) })),
+        bars: bars.map(scene => ({ name: scene.name, signature: scene.signature, tempo: scene.tempo, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, kit) })),
       },
       `discobot-song-${Date.now()}.mid`
     );
