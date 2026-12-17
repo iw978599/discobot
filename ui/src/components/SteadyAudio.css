@@ -1,0 +1,8 @@
+/* Steadier: a switch, and while a change waits for the page to be opened again, a short line saying so. */
+.steady-audio {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  font-size: var(--type-caption); color: var(--text-label);
+}
+.steady-audio .rack-btn { font-size: var(--type-caption); padding: 2px 8px; }
+.steady-audio-note { font-family: var(--sentence-font); color: var(--text-faint); }
+.steady-audio-note .rack-btn { font-family: var(--panel-font); }

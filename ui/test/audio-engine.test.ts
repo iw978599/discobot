@@ -4,6 +4,7 @@ import {
   AudioEngine, MASTER_LEVEL, audioEngine, createAudioLane, ensureAudioReady, getAudioContext, loadAudioWorklet,
   playSample, scheduleClick, setEffectsLoop, setEffectsTempo, setMasterMuted, setMasterVolume, stopAllSamples,
 } from '../src/hooks/browserAudio';
+import { setSteadyAudio } from '../src/services/audioLatency';
 import type { EffectsLoopState } from '../src/types';
 import { createGuestPlayer } from '../src/hooks/guestAudio';
 
@@ -333,4 +334,24 @@ test('the dropout count reads the live context\'s playback stats and never makes
   (contexts[0] as unknown as { playbackStats: object }).playbackStats = { underrunEvents: 2, underrunDuration: 0.006, totalDuration: 12 };
   assert.deepEqual(engine.playback(), { underruns: 2, underrunSeconds: 0.006, seconds: 12 });
   await engine.dispose();
+});
+
+test('Steadier audio is asked for when the context is made, and the engine says which it is playing with', async () => {
+  const storage = new Map<string, string>();
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => { storage.set(key, value); }, removeItem: (key: string) => { storage.delete(key); } } });
+  try {
+    const asked: boolean[] = [];
+    const engine = new AudioEngine(steady => { asked.push(steady); return new Context() as unknown as AudioContext; });
+    assert.equal(engine.steadyInUse(), null, 'nothing before there is a context');
+    setSteadyAudio(true);
+    engine.createLane('synth');
+    assert.deepEqual(asked, [true], 'the choice as it stands when the audio starts');
+    assert.equal(engine.steadyInUse(), true);
+    setSteadyAudio(false);
+    assert.equal(engine.steadyInUse(), true, 'a change waits for the next context');
+    await engine.dispose();
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
 });

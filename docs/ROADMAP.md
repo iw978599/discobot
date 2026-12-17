@@ -1187,6 +1187,9 @@ for new accounts.
   the audio (Chrome's `playbackStats`), with a Clear button: play a song with
   the mixer open and the count says whether it crackled, without needing ears.
   The owner is to read it on their computer while a song plays.
+  Also 2026-12-17: Steadier on the mixer, under Dropouts, asks the browser for
+  a larger buffer (this browser's choice, off by default, so the quick response
+  the owner chose stays). Not tried on the owner's computer.
   The owner read it the same day: Edge of the Room's Stabs scene 8 gaps;
   Fracture Line played through 110 gaps (1.1 s), and 11 (110 ms) with its
   guest, Axis Stack, taken out, so the guest was nine in ten of them. A

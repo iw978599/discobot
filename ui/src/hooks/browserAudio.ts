@@ -2,6 +2,7 @@ import type { AuxBus, AuxKind, DriveKind, EffectsLoopState, FxSendLevels } from 
 import { auxBuses, auxRate, auxSeconds } from '../services/auxSettings';
 import { delaySeconds } from '../services/delayTime';
 import { readPlayback, type PlaybackReading } from '../services/audioHealth';
+import { latencyHint, steadyAudio } from '../services/audioLatency';
 import { rateHz } from '../services/rateSync';
 import { EQ_RANGE_DB, MAX_PRE_DELAY } from '../services/effectSettings';
 
@@ -467,11 +468,17 @@ export class AudioEngine {
   private readonly lanes = new Set<() => void>();
   private readonly retiring = new Map<ReturnType<typeof setTimeout>, () => void>();
 
-  constructor(private readonly makeContext: () => AudioContext = () => new AudioContext({ latencyHint: 'interactive' })) {}
+  // Whether the context playing now was made with Steadier audio on (`services/audioLatency.ts`),
+  // or null before there is one. The buffer is fixed when the context is made.
+  private madeSteady: boolean | null = null;
+
+  constructor(private readonly makeContext: (steady: boolean) => AudioContext = steady => new AudioContext({ latencyHint: latencyHint(steady) })) {}
 
   private open(): Live {
     if (this.live && this.live.context.state !== 'closed') return this.live;
-    const context = this.makeContext();
+    const steady = steadyAudio();
+    const context = this.makeContext(steady);
+    this.madeSteady = steady;
     this.effects.clear();
     this.room = undefined;
     this.workletLoading = undefined;
@@ -785,6 +792,10 @@ export class AudioEngine {
   // never makes a context to answer: before the audio has started there is nothing to count.
   playback(): PlaybackReading | null {
     return this.live ? readPlayback(this.live.context) : null;
+  }
+
+  steadyInUse(): boolean | null {
+    return this.live && this.live.context.state !== 'closed' ? this.madeSteady : null;
   }
 
   // The whole mix as it leaves, as a stream a MediaRecorder can take (roadmap V24, recording a
