@@ -222,7 +222,8 @@ turns. Imported samples are not synced. The accounts service is in `server/`
 
 - **MIDI in.** Play a lane from a controller: choose the device, channel,
   lane, and whether notes play live, record, or step in. This needs a browser
-  with Web MIDI (Chrome or Edge), HTTPS or localhost, and permission. Where it
+  with Web MIDI (Chrome, Edge, or Firefox on a computer; not Safari), HTTPS or
+  localhost, and permission. Where it
   is not available the panel says so, and everything else still works.
 - **Pads and knobs.** Pads on channel 10 play the drums. Each drum's pad can
   be changed: press Learn beside the drum and hit the pad. A controller's

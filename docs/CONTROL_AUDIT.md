@@ -75,9 +75,9 @@ complete suite is green.
   perceptual sound quality on every device.
 - MIDI input tests simulate hardware. Physical controllers, hot-plug behavior and
   browser/OS MIDI drivers still require manual checks.
-- Mobile tests use Chromium touch emulation, not a physical phone. Firefox/Safari
-  Web MIDI limitations are described in the UI, but those browsers are not run by
-  this suite.
+- Mobile tests use Chromium touch emulation, not a physical phone. Safari has no
+  Web MIDI and desktop Firefox has it (from version 108); the UI says what to use
+  where it is missing, but neither browser is run by this suite.
 - Component-family coverage does not mean every possible parameter combination,
   timing race, repeated random fill result or browser storage-quota limit has been
   exhaustively tested.
