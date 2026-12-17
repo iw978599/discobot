@@ -1,8 +1,10 @@
+import type { Automation } from '../types';
 import { CymbalType, DrumInstrument, DrumRow, DrumSettings, DrumState, ExtraDrum, Pattern, PercType, SequencerStep } from '../types';
 import { EXTRA_DRUMS } from '@discobot/engine';
 import { expandDrumStep, seededRandom, swingLate } from '../services/drumScheduling';
 import { hitSettings } from '../services/drumAutomation';
 import { swingSteps, type SwingGrid } from '../services/grooves';
+import { automationControlChanges } from '../services/automationMidi';
 import { barSteps, beatStarts, signatureFraction, timeSignature } from '../services/patternLength';
 
 interface MidiSynthLane {
@@ -26,7 +28,9 @@ interface MidiExportPayload {
   // A whole song, one entry per bar. When present, each lane's own pattern and
   // `drumState` above are ignored for notes and these are written end to end instead. Each bar
   // is as long as its own time signature makes it.
-  bars?: Array<{ name: string; lanes: Record<number, SequencerStep[]>; drumState: DrumState; signature?: unknown; tempo?: number }>;
+  bars?: Array<{ name: string; lanes: Record<number, SequencerStep[]>; drumState: DrumState; signature?: unknown; tempo?: number;
+    // each lane's automation in the bar, and which of its parameters glide (written as controller messages)
+    laneAutomation?: Record<number, Automation>; laneAutomationRamps?: Record<number, string[]> }>;
 }
 
 interface MidiEvent {
@@ -188,8 +192,9 @@ function buildTempoTrack(tempo: number, markers: MidiEvent[] = [], signatures: M
 }
 
 // `bars` is the lane's steps for each bar in turn.
-function buildSynthTrack(id: number, bars: SequencerStep[][], channel: number, times: BarTicks, swing = 0, grid: SwingGrid = 16): number[] {
-  const events: MidiEvent[] = [textMetaEvent(0, `Synth ${id}`)];
+function buildSynthTrack(id: number, bars: SequencerStep[][], channel: number, times: BarTicks, swing = 0, grid: SwingGrid = 16, automation: Array<{ automation?: Automation; ramps?: readonly string[] }> = []): number[] {
+  // Controller messages come before the notes, so at one tick a note starts on the step's value.
+  const events: MidiEvent[] = [textMetaEvent(0, `Synth ${id}`), ...automationControlChanges(channel, bars.map((steps, bar) => ({ steps: steps.length, ...times[bar], ...automation[bar] })))];
   const random = seededRandom(2);
   bars.forEach((steps, bar) => {
     const ticksPerStep = times[bar].length / Math.max(1, steps.length);
@@ -274,7 +279,8 @@ export function createMidiFile(payload: MidiExportPayload): Uint8Array {
   const nonDrumChannels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
   activeSynths.forEach((lane, index) => {
     const channel = nonDrumChannels[index % nonDrumChannels.length];
-    trackChunks.push(buildSynthTrack(lane.id, laneBars(lane), channel, times, lane.swing ? payload.drumSwing ?? 0 : 0, payload.drumSwingGrid));
+    const automation = payload.bars ? payload.bars.map(bar => ({ automation: bar.laneAutomation?.[lane.id], ramps: bar.laneAutomationRamps?.[lane.id] })) : [{ automation: lane.pattern.automation, ramps: lane.pattern.automationRamps }];
+    trackChunks.push(buildSynthTrack(lane.id, laneBars(lane), channel, times, lane.swing ? payload.drumSwing ?? 0 : 0, payload.drumSwingGrid, automation));
   });
 
   trackChunks.push(buildDrumTrack(payload.bars ? payload.bars.map(bar => bar.drumState) : [payload.drumState], payload.drumSwing, payload.drumMasterVolume, times, payload.drumSwingGrid));
