@@ -1212,7 +1212,10 @@ for new accounts.
   owner's word and not taken: an AssemblyScript build of a voice's hot path
   was at best 1.04 times as fast (`docs/PROJECT_AUTOMATION_PLAN.md`, the end);
   the maths functions are two thirds of a voice and approximations of them
-  would about halve it. Switching the effects loop off made
+  would about halve it. The owner allowed approximations the same day; built
+  (`fastTanh` and the rest in `dsp.ts`), they made the heaviest analogue lanes
+  6 to 8% cheaper and the rest no cheaper: in the whole voice the maths is far
+  less than in the trial's stripped one. Not verified by ear. Switching the effects loop off made
   Fracture Line far worse on GitHub: any one effect off, Room or Hall, cost
   the same (about 510 gaps a minute against 41), with no long tasks on the
   page, so the audio thread. Part of it was a level glided to 0 sinking into

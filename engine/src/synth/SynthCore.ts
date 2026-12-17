@@ -1,4 +1,4 @@
-import { Adsr, Ladder, Noise, Svf, approachCoefficient, wrap, finiteClamp as clamp, halve, ladderFeedback, lfoShape, noteFrequency, oscillator, svfCoefficient } from '../dsp';
+import { Adsr, Ladder, Noise, Svf, approachCoefficient, wrap, finiteClamp as clamp, fastExp2, fastSinTurns, fastTanh, halve, ladderFeedback, lfoShape, noteFrequency, oscillator, svfCoefficient } from '../dsp';
 import { InsertChain } from './inserts';
 import { VoiceParams, createDefaultSynthParameters, toVoiceParams } from './voiceParams';
 
@@ -603,11 +603,11 @@ export class SynthCore {
             else if (destination === 5) panMod += depth * swing;
             else fmMod += depth * swing;
           }
-          if (osc2Octaves !== 0) osc2Mod = 2 ** osc2Octaves;
+          if (osc2Octaves !== 0) osc2Mod = fastExp2(osc2Octaves);
         }
 
         const memo = v.memo, exponent = s.detune / 1200 + pitchMod + bendOctaves;
-        if (exponent !== memo[MEMO_PITCH]) { memo[MEMO_PITCH] = exponent; memo[MEMO_PITCH + 1] = 2 ** exponent; }
+        if (exponent !== memo[MEMO_PITCH]) { memo[MEMO_PITCH] = exponent; memo[MEMO_PITCH + 1] = fastExp2(exponent); }
         const step = clamp((second ? v.frequency * d.layerRatio : v.frequency) * memo[MEMO_PITCH + 1] / sr, 0.000001, 0.45);
         let source: number;
         if (fm) {
@@ -618,20 +618,20 @@ export class SynthCore {
           ph[1] = wrap(ph[1] + step * fmRatio);
           ph[2] = wrap(ph[2] + step * 1.003);
           ph[3] = wrap(ph[3] + step * fmRatio);
-          const opD = Math.sin(TWO_PI * ph[3] + v.fmFeedback * fmFeedback * 2.5);
+          const opD = fastSinTurns(ph[3] + v.fmFeedback * fmFeedback * (2.5 / TWO_PI));
           v.fmFeedback = opD;
           if (algorithm === 0) {
-            const opC = Math.sin(TWO_PI * (ph[2] + depth * 0.5 * opD));
-            const opB = Math.sin(TWO_PI * (ph[1] + depth * opC));
-            source = Math.sin(TWO_PI * (ph[0] + depth * opB));
+            const opC = fastSinTurns((ph[2] + depth * 0.5 * opD));
+            const opB = fastSinTurns((ph[1] + depth * opC));
+            source = fastSinTurns((ph[0] + depth * opB));
           } else if (algorithm === 1) {
-            source = 0.5 * (Math.sin(TWO_PI * (ph[0] + depth * Math.sin(TWO_PI * ph[1])))
-              + Math.sin(TWO_PI * (ph[2] + depth * opD)));
+            source = 0.5 * (fastSinTurns((ph[0] + depth * fastSinTurns(ph[1])))
+              + fastSinTurns((ph[2] + depth * opD)));
           } else if (algorithm === 2) {
-            source = Math.sin(TWO_PI * (ph[0] + depth * (Math.sin(TWO_PI * ph[1]) + Math.sin(TWO_PI * ph[2]) + opD) / 2));
+            source = fastSinTurns((ph[0] + depth * (fastSinTurns(ph[1]) + fastSinTurns(ph[2]) + opD) / 2));
           } else {
-            source = 0.4 * (Math.sin(TWO_PI * ph[0]) + Math.sin(TWO_PI * ph[2])
-              + depth * (Math.sin(TWO_PI * ph[1]) + opD));
+            source = 0.4 * (fastSinTurns(ph[0]) + fastSinTurns(ph[2])
+              + depth * (fastSinTurns(ph[1]) + opD));
           }
         } else if (sample) {
           if (tableFrames > 0) {
@@ -725,12 +725,12 @@ export class SynthCore {
           source *= d.mixScale;
         }
 
-        if (d.driveGain > 1) source = Math.tanh(source * d.driveGain) * d.driveMakeup;
+        if (d.driveGain > 1) source = fastTanh(source * d.driveGain) * d.driveMakeup;
         let octaves = clamp(filterMod, -1, 1) * 2 + envAmount * 5 * filterEnv
           + keyTracking * v.keyOctaves + velocityFilter * 3 * (v.velocity - 0.5) + routedFilter;
         if (second) octaves += layerBrightness;
         // Run the filter twice per sample: cheap 2x oversampling keeps resonance clean near Nyquist.
-        const cutoff = clamp(s.filterFreq * 2 ** octaves, 20, maxCutoff, 1000);
+        const cutoff = clamp(s.filterFreq * fastExp2(octaves), 20, maxCutoff, 1000);
         if (cutoff !== memo[MEMO_CUTOFF]) { memo[MEMO_CUTOFF] = cutoff; memo[MEMO_CUTOFF + 1] = svfCoefficient(cutoff, sr * 2); }
         const g = memo[MEMO_CUTOFF + 1];
         const damping = 1 / s.filterQ;
@@ -781,8 +781,8 @@ export class SynthCore {
         l += value * memo[MEMO_ANGLE + 1];
         r += value * memo[MEMO_ANGLE + 2];
       }
-      left[i] = Math.tanh(l);
-      right[i] = Math.tanh(r);
+      left[i] = fastTanh(l);
+      right[i] = fastTanh(r);
     }
     // The lane's own effects. With none switched on this is one comparison and the block is as it was.
     this.inserts.process(left, right, p);

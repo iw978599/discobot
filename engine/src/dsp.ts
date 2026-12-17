@@ -6,6 +6,47 @@ export const finiteClamp = (value: number, min: number, max: number, fallback = 
 // without the remainder, which is slow and is asked for by every voice on every sample.
 export const wrap = (phase: number): number => (phase >= 1 ? phase - Math.floor(phase) : phase);
 
+// Fast stand-ins for the maths a voice asks for on every sample (asked for by the owner on
+// 2026-12-17, "we can afford a slight tweak to sounds"): tanh, tan, 2 ** x and sin were about two
+// thirds of a voice's time (docs/PROJECT_AUTOMATION_PLAN.md, the end). Each is a rational function or
+// a polynomial, the same in live playback and export, since both run this core. Their errors, measured
+// across the ranges used: tanh 1e-4 at most (near full drive), tan 1e-8 relative, 2 ** x 7e-7 relative
+// (a thousandth of a cent), sin 6e-8. Values worked out once for a sound stay exact.
+
+// tanh: a [7/6] Pade approximant, held at +-1 past 4.97, where it meets 1 to within 1e-6.
+export function fastTanh(x: number): number {
+  if (x >= 4.97) return 1;
+  if (x <= -4.97) return -1;
+  const x2 = x * x;
+  return x * (135135 + x2 * (17325 + x2 * (378 + x2))) / (135135 + x2 * (62370 + x2 * (3150 + 28 * x2)));
+}
+
+// tan for 0 to 0.8 (a [5/4] Pade approximant); beyond that the exact one.
+export function fastTan(x: number): number {
+  if (x > 0.8 || x < -0.8) return Math.tan(x);
+  const x2 = x * x;
+  return x * (945 + x2 * (-105 + x2)) / (945 + x2 * (-420 + 15 * x2));
+}
+
+// 2 ** x: a polynomial for the fraction, times an exact power of two from a table.
+const POWERS_OF_TWO = Float64Array.from({ length: 129 }, (_, index) => 2 ** (index - 64));
+export function fastExp2(x: number): number {
+  const whole = Math.floor(x);
+  if (!(whole >= -64 && whole <= 63)) return 2 ** x;
+  const f = x - whole;
+  return (1 + f * (0.6931471805599453 + f * (0.2402265069591007 + f * (0.0555041086648216 + f * (0.009618129107628477
+    + f * (0.0013333558146428443 + f * (0.00015403530393381606 + f * 0.000015252733804059841))))))) * POWERS_OF_TWO[whole + 64];
+}
+
+// sin(2 pi t), with t in turns: folded into a quarter turn, then an odd polynomial.
+export function fastSinTurns(t: number): number {
+  let r = t - Math.round(t);
+  if (r > 0.25) r = 0.5 - r;
+  else if (r < -0.25) r = -0.5 - r;
+  const x = r * 6.283185307179586, x2 = x * x;
+  return x * (1 + x2 * (-1 / 6 + x2 * (1 / 120 + x2 * (-1 / 5040 + x2 * (1 / 362880 + x2 * (-1 / 39916800))))));
+}
+
 export function polyBlep(phase: number, step: number): number {
   if (phase < step) {
     const t = phase / step;
@@ -26,14 +67,14 @@ export function oscillator(type: string, phase: number, step: number, pulseWidth
     return (phase < pulseWidth ? 1 : -1) + polyBlep(phase, step) - polyBlep(falling < 0 ? falling + 1 : falling, step);
   }
   if (type === 'triangle') return 1 - 4 * Math.abs(phase - 0.5);
-  return Math.sin(2 * Math.PI * phase);
+  return fastSinTurns(phase);
 }
 
 export function lfoShape(type: string, phase: number): number {
   if (type === 'square') return phase < 0.5 ? 1 : -1;
   if (type === 'sawtooth') return 2 * phase - 1;
   if (type === 'triangle') return 1 - 4 * Math.abs(phase - 0.5);
-  return Math.sin(2 * Math.PI * phase);
+  return fastSinTurns(phase);
 }
 
 const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -72,7 +113,7 @@ export function approachCoefficient(seconds: number, sampleRate: number, timeCon
 }
 
 export function svfCoefficient(cutoff: number, sampleRate: number): number {
-  return Math.tan(Math.PI * finiteClamp(cutoff, 16, sampleRate * 0.45, 1000) / sampleRate);
+  return fastTan(Math.PI * finiteClamp(cutoff, 16, sampleRate * 0.45, 1000) / sampleRate);
 }
 
 // Zero-delay-feedback state-variable filter: stable under fast cutoff modulation and high resonance.
@@ -135,7 +176,7 @@ export class Ladder {
     // and a sound that quiet could not be brought back up.
     // The input stage bends only what is well over a full-level signal, so the peak can stand several times
     // over the sound it is in before it is held back. Bending at full level would flatten the resonance away.
-    const u = Math.tanh((input * (1 + LADDER_MAKEUP * feedback) - feedback * held) / (1 + feedback * G2 * G2) * LADDER_BEND) / LADDER_BEND;
+    const u = fastTanh((input * (1 + LADDER_MAKEUP * feedback) - feedback * held) / (1 + feedback * G2 * G2) * LADDER_BEND) / LADDER_BEND;
     let v = (u - this.s1) * G; const y1 = v + this.s1; this.s1 = y1 + v;
     v = (y1 - this.s2) * G; const y2 = v + this.s2; this.s2 = y2 + v;
     v = (y2 - this.s3) * G; const y3 = v + this.s3; this.s3 = y3 + v;
