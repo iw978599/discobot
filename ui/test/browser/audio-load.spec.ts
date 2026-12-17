@@ -15,7 +15,11 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 const MEASURE_MS = 20_000;
 const WARM_UP_MS = 3_000;
-const ROUNDS = 2;
+const ROUNDS = 3;
+// GitHub's machine has processor to spare and almost never runs late (two gaps in sixteen takes, the
+// first time). Workers that keep busy take that spare away, the same for every condition, so that
+// a difference between conditions shows. It is a laptop with other work on, not the owner's.
+const BUSY_WORKERS = 3;
 
 declare global {
   interface Window { __contexts: AudioContext[] }
@@ -41,6 +45,9 @@ test.beforeEach(async ({ page }, testInfo) => {
   });
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Discobot', exact: true })).toBeVisible();
+  await page.evaluate(count => {
+    for (let index = 0; index < count; index++) new Worker(URL.createObjectURL(new Blob(['let x = 0; for (;;) x = (x + 1) % 1e9;'], { type: 'text/javascript' })));
+  }, BUSY_WORKERS);
 });
 
 const read = (page: Page) => page.evaluate((): Reading => {
