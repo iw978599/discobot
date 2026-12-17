@@ -251,6 +251,7 @@ test('a bus made after a step has begun is given what the step holds', async () 
   const engine = new AudioEngine(liveContext);
   try {
     engine.setEffectsLoop(loop);
+    engine.getContext();
     engine.automateEffects({ 'delay.mix': .9 }, 1);
     engine.createLane('synth');
     const synth = ((engine as any).effects as Map<string, any>).get('synth');
