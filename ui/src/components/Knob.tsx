@@ -6,7 +6,9 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useKnobInteraction } from './useKnobInteraction';
 import KnobSheet from './KnobSheet';
-import { AUTOMATED_HINT, AutomatedParams } from './automatedParams';
+import { AUTOMATED_HINT, AutomatedParams, AutomationPlayback } from './automatedParams';
+import { useAutomatedValue } from '../hooks/useAutomatedValue';
+import { describeValue } from '../services/automation';
 import './Knob.css';
 
 interface KnobProps {
@@ -47,6 +49,8 @@ export default function Knob({
   param,
 }: KnobProps) {
   const automated = useContext(AutomatedParams).has(param ?? '');
+  // While the song plays, an automated knob shows the value its step plays; nothing is set.
+  const playing = useAutomatedValue(useContext(AutomationPlayback), automated ? param : undefined);
   const [localVal, setLocalVal] = useState(value);
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -55,14 +59,15 @@ export default function Knob({
   const [sheetHost, setSheetHost] = useState<HTMLElement | null>(null);
   const openSheet = () => setSheetHost(rootRef.current?.closest<HTMLElement>('.rack-page') ?? document.body);
 
-  const computedDisplay = displayValue ?? localVal.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2);
+  const computedDisplay = playing !== null && param ? describeValue(param, playing) : displayValue ?? localVal.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2);
 
   useEffect(() => {
     setLocalVal(value);
     if (!isEditing) setInputValue(displayValue ?? value.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2));
   }, [value, displayValue, step, isEditing]);
 
-  const pct = (localVal - min) / (max - min);
+  const shown = playing === null ? localVal : Math.max(min, Math.min(max, playing));
+  const pct = (shown - min) / (max - min);
 
   const { normalize, ...interaction } = useKnobInteraction(localVal, min, max, step, (next) => {
     setLocalVal(next);
@@ -110,7 +115,7 @@ export default function Knob({
         aria-label={ariaLabel}
         aria-valuemin={min}
         aria-valuemax={max}
-        aria-valuenow={localVal}
+        aria-valuenow={shown}
         aria-valuetext={automated ? `${computedDisplay}, automated in the pattern` : computedDisplay}
         aria-disabled={disabled}
         style={{ touchAction: 'none' }}

@@ -118,3 +118,18 @@ without ramps rendering bit for bit as before, the drums, the effects timeline, 
 ### How far it has got
 
 - 2026-12-17: stage 2 built. Not verified by ear, and not run in a browser on this machine.
+
+## Stage 4: knobs on screen follow the automation
+
+While a lane plays, each of its automated knobs shows the value its step plays (pointer, figure, `aria-valuenow`), and its own
+setting again at Stop or on a step with no value. Derived from the playhead and the automation through a `useSyncExternalStore`
+only an automated knob subscribes to (`services/automationView.ts`, `hooks/useAutomatedValue.ts`), so nothing is set from the
+scheduler and no other unit renders; the step is shown when it is heard. Lanes only: the effects' and drums' knobs do not follow
+yet. A ramped parameter shows its value at the step's start (one change a step, not a smooth sweep). Details in
+`docs/agents/interface.md`.
+
+### How far it has got
+
+- 2026-12-17: stage 4 built; `automationView.test.ts`, and `automation-knobs.spec.ts` written and parsed, left to GitHub's checks. Not
+  run in a browser on this machine. Stage 5 (tempo changes inside a scene, and automation laid along the song) is to be asked about
+  before it is built.
