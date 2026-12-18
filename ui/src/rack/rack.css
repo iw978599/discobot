@@ -952,6 +952,13 @@ button.song-timeline-entry:hover { border-top-color: var(--hover); border-right-
 .shared-songs a { color: var(--text); text-decoration: none; }
 .shared-songs a:hover { border-color: var(--hover); }
 .shared-songs strong { overflow-wrap: anywhere; }
+.shared-songs .song-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shared-songs .song-row a { flex: 1; min-width: 0; }
+.shared-songs .song-row .rack-btn { flex: none; }
+.shared-description { color: var(--text-plain); overflow-wrap: anywhere; white-space: pre-line; margin: 2px 0 0; }
+.song-settings { display: flex; flex-direction: column; gap: 6px; }
+.song-settings .rack-list-row { flex-wrap: wrap; }
+.song-settings textarea { width: 100%; box-sizing: border-box; }
 .rack-empty { color: var(--text-faint); }
 .import-notes { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 /* The transport stays in reach while the rest of the rack scrolls under it. */
@@ -999,6 +1006,7 @@ button.song-timeline-entry:hover { border-top-color: var(--hover); border-right-
 .account-form { display: flex; flex-direction: column; gap: 10px; }
 .account-field { display: flex; flex-direction: column; gap: 3px; }
 .account-field > label { font-family: var(--panel-font); font-size: var(--type-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-label); }
+.account-field textarea, .song-settings textarea { background: var(--surface-field); border: 1px solid var(--edge-control); border-radius: var(--corner-control); color: var(--text); padding: 7px 9px; font: inherit; font-family: var(--sentence-font); resize: vertical; }
 .account-field input { background: var(--surface-field); border: 1px solid var(--edge-control); border-radius: var(--corner-control); color: var(--text); padding: 7px 9px; font: inherit; }
 .account-field small { color: var(--text-faint); font-size: var(--type-label); }
 .account-code { font-family: var(--led-font); font-size: clamp(12px, calc((100vw - 80px) / 21), 20px); letter-spacing: 0.06em; white-space: nowrap; overflow-x: auto; color: var(--value); background: var(--surface-field); border: 1px solid var(--edge-strong); border-radius: var(--corner-control); padding: 12px 14px; user-select: all; }

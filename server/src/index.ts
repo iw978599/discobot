@@ -343,26 +343,64 @@ async function shared(request: Request, env: Env, now: number, rest: string): Pr
   throw new Refusal(404, 'Not found.');
 }
 
-interface SongRow { code: string; owner_id: string; project_id: string; title: string; updated_at: number; data: string }
+interface SongRow { code: string; owner_id: string; project_id: string; title: string; updated_at: number; data: string; description: string | null; listed: number }
 const SONG_CODE = /^[a-z0-9]{10}$/;
+export const MAX_DESCRIPTION = 280;
+// The publisher's own words about a song: plain text, trimmed, no control characters, at most MAX_DESCRIPTION.
+const describe = (value: unknown) => text(value).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, MAX_DESCRIPTION);
+// The order of a person's songs: those they have placed, in their order, then the rest, newest first.
+const SONG_ORDER = 'songs.position IS NULL, songs.position, songs.updated_at DESC, songs.code';
 
 // Published songs. Reading one needs no account: the code is the key. Everything else is the publisher's.
 async function songs(request: Request, env: Env, now: number, rest: string): Promise<Response> {
   const method = request.method;
-  const [, code, action] = /^\/([^/]+)(\/delete)?$/.exec(rest) || [];
+  const [, code, action] = /^\/([^/]+)(\/delete|\/settings)?$/.exec(rest) || [];
 
   if (method === 'GET' && code && !action) {
     if (!SONG_CODE.test(code)) throw new Refusal(404, 'That song was not found. It may have been unpublished.');
-    const song = await env.DB.prepare('SELECT songs.title, songs.updated_at, songs.data, users.username FROM songs JOIN users ON users.id = songs.owner_id WHERE songs.code = ?').bind(code).first<{ title: string; updated_at: number; data: string; username: string }>();
+    const song = await env.DB.prepare('SELECT songs.title, songs.updated_at, songs.data, songs.description, users.username FROM songs JOIN users ON users.id = songs.owner_id WHERE songs.code = ?').bind(code).first<{ title: string; updated_at: number; data: string; description: string | null; username: string }>();
     if (!song) throw new Refusal(404, 'That song was not found. It may have been unpublished.');
-    return json(200, { title: song.title, author: song.username, updatedAt: song.updated_at, project: JSON.parse(song.data) });
+    return json(200, { title: song.title, author: song.username, updatedAt: song.updated_at, ...(song.description ? { description: song.description } : {}), project: JSON.parse(song.data) });
   }
 
   const { user } = await sessionUser(env, request, now);
 
   if (method === 'GET' && rest === '') {
-    const { results } = await env.DB.prepare('SELECT code, project_id, title, updated_at FROM songs WHERE owner_id = ? ORDER BY updated_at DESC').bind(user.id).all<SongRow>();
-    return json(200, { songs: results.map(row => ({ code: row.code, projectId: row.project_id, title: row.title, updatedAt: row.updated_at })) });
+    const { results } = await env.DB.prepare(`SELECT code, project_id, title, updated_at, description, listed FROM songs WHERE owner_id = ? ORDER BY ${SONG_ORDER}`).bind(user.id).all<SongRow>();
+    return json(200, { songs: results.map(row => ({ code: row.code, projectId: row.project_id, title: row.title, updatedAt: row.updated_at, description: row.description ?? '', listed: row.listed !== 0 })) });
+  }
+
+  // The order of this person's page: every code named, once, and all of them theirs.
+  if (method === 'POST' && rest === '/order') {
+    const body = await readBody(request);
+    const codes = body.codes as unknown[];
+    if (!Array.isArray(codes) || codes.length > MAX_SONGS || codes.some(entry => typeof entry !== 'string' || !SONG_CODE.test(entry)) || new Set(codes).size !== codes.length) throw new Refusal(400, 'That is not a list of song codes.');
+    const mine = await env.DB.prepare('SELECT code FROM songs WHERE owner_id = ?').bind(user.id).all<{ code: string }>();
+    const own = new Set(mine.results.map(row => row.code));
+    if ((codes as string[]).some(entry => !own.has(entry))) throw new Refusal(404, 'That song was not found.');
+    await env.DB.batch([
+      env.DB.prepare('UPDATE songs SET position = NULL WHERE owner_id = ?').bind(user.id),
+      ...(codes as string[]).map((entry, place) => env.DB.prepare('UPDATE songs SET position = ? WHERE code = ? AND owner_id = ?').bind(place, entry, user.id)),
+    ]);
+    return json(200, { ok: true });
+  }
+
+  // The description and whether the song is on its publisher's page: the publisher's alone.
+  if (method === 'POST' && code && action === '/settings') {
+    const body = await readBody(request);
+    const sets: string[] = [], values: unknown[] = [];
+    if ('description' in body) {
+      if (typeof body.description !== 'string') throw new Refusal(400, 'A description is text.');
+      sets.push('description = ?'); values.push(describe(body.description) || null);
+    }
+    if ('listed' in body) {
+      if (typeof body.listed !== 'boolean') throw new Refusal(400, 'Listed is true or false.');
+      sets.push('listed = ?'); values.push(body.listed ? 1 : 0);
+    }
+    if (!sets.length) throw new Refusal(400, 'Nothing to change.');
+    const changed = await env.DB.prepare(`UPDATE songs SET ${sets.join(', ')} WHERE code = ? AND owner_id = ?`).bind(...values, code, user.id).run();
+    if (changed.meta.changes !== 1) throw new Refusal(404, 'That song was not found.');
+    return json(200, { ok: true });
   }
 
   if (method === 'POST' && rest === '') {
@@ -371,19 +409,24 @@ async function songs(request: Request, env: Env, now: number, rest: string): Pro
     if (!title || !PROJECT_ID.test(projectId) || !project || typeof project !== 'object' || Array.isArray(project) || (project as { format?: unknown }).format !== 'discobot-project') throw new Refusal(400, 'That is not a Discobot project.');
     const data = JSON.stringify(project);
     if (data.length > MAX_PROJECT_BYTES) throw new Refusal(413, 'This project is too large to publish.');
+    // Without a description in the request the song keeps the one it has.
+    const hasDescription = 'description' in body;
+    if (hasDescription && typeof body.description !== 'string') throw new Refusal(400, 'A description is text.');
+    const description = describe(body.description) || null;
     const existing = await env.DB.prepare('SELECT code FROM songs WHERE owner_id = ? AND project_id = ?').bind(user.id, projectId).first<{ code: string }>();
     if (existing) {
-      await env.DB.prepare('UPDATE songs SET title = ?, data = ?, updated_at = ? WHERE code = ?').bind(title, data, now, existing.code).run();
+      if (hasDescription) await env.DB.prepare('UPDATE songs SET title = ?, data = ?, updated_at = ?, description = ? WHERE code = ?').bind(title, data, now, description, existing.code).run();
+      else await env.DB.prepare('UPDATE songs SET title = ?, data = ?, updated_at = ? WHERE code = ?').bind(title, data, now, existing.code).run();
       return json(200, { code: existing.code });
     }
     const count = await env.DB.prepare('SELECT COUNT(*) AS published FROM songs WHERE owner_id = ?').bind(user.id).first<{ published: number }>();
     if ((count?.published ?? 0) >= MAX_SONGS) throw new Refusal(507, `An account can publish up to ${MAX_SONGS} songs. Unpublish one first.`);
     const fresh = newSongCode();
-    await env.DB.prepare('INSERT INTO songs (code, owner_id, project_id, title, created_at, updated_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(fresh, user.id, projectId, title, now, now, data).run();
+    await env.DB.prepare('INSERT INTO songs (code, owner_id, project_id, title, created_at, updated_at, data, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(fresh, user.id, projectId, title, now, now, data, description).run();
     return json(201, { code: fresh });
   }
 
-  if (method === 'POST' && code && action) {
+  if (method === 'POST' && code && action === '/delete') {
     // The site owner can take down any song; everyone else only their own.
     const removed = user.is_owner === 1
       ? await env.DB.prepare('DELETE FROM songs WHERE code = ?').bind(code).run()
@@ -403,11 +446,11 @@ const USERNAME = /^[A-Za-z0-9][A-Za-z0-9_-]{2,19}$/;
 async function userSongs(env: Env, name: string): Promise<Response> {
   if (!USERNAME.test(name)) return json(200, { songs: [] });
   const { results } = await env.DB.prepare(
-    'SELECT songs.code, songs.title, songs.updated_at, users.username FROM users JOIN songs ON songs.owner_id = users.id WHERE users.username_key = ? ORDER BY songs.updated_at DESC, songs.code LIMIT ?',
-  ).bind(name.toLowerCase(), MAX_SONGS).all<{ code: string; title: string; updated_at: number; username: string }>();
+    `SELECT songs.code, songs.title, songs.updated_at, songs.description, users.username FROM users JOIN songs ON songs.owner_id = users.id WHERE users.username_key = ? AND songs.listed = 1 ORDER BY ${SONG_ORDER} LIMIT ?`,
+  ).bind(name.toLowerCase(), MAX_SONGS).all<{ code: string; title: string; updated_at: number; description: string | null; username: string }>();
   return json(200, {
     ...(results.length ? { author: results[0].username } : {}),
-    songs: results.map(row => ({ code: row.code, title: row.title, updatedAt: row.updated_at })),
+    songs: results.map(row => ({ code: row.code, title: row.title, updatedAt: row.updated_at, ...(row.description ? { description: row.description } : {}) })),
   });
 }
 

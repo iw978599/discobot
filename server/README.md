@@ -23,8 +23,11 @@ synced project and the songs people have published
   a title and the song. Anyone with the code can read the title, the
   publisher's username and the song. Up to 50 per account. Anyone with a
   username can read the list of songs published under it
-  (`GET /users/<name>/songs`): each song's code, title and last-changed time,
-  and nothing else about the account. A username nobody has and one with
+  (`GET /users/<name>/songs`): each listed song's code, title, last-changed
+  time and description, in its publisher's order, and nothing else about the
+  account. A song has an optional description (280 characters), a switch for
+  being on that page, and a place in its order, which only its publisher
+  sets (`POST /songs/<code>/settings`, `POST /songs/order`; migration 0005). A username nobody has and one with
   nothing published get the same empty answer. There is no list of everyone's
   songs and no list of people.
 - **Failed sign-ins:** a username and a time, deleted after fifteen minutes.

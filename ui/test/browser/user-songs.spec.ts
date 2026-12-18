@@ -154,3 +154,74 @@ test('a person\'s page says so when the server is down or does not have such pag
   await less(page);
   expect(new URL(page.url()).hash).toBe('');
 });
+
+test('a song has a description, can be left off a person\'s page and put in an order, and plays from the list', async ({ page, browser }, testInfo) => {
+  const baseURL = String(testInfo.project.use.baseURL);
+
+  await more(page);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const account = page.getByRole('dialog', { name: 'Account', exact: true });
+  await account.getByRole('tab', { name: 'Create Account', exact: true }).click();
+  await account.getByLabel('Username', { exact: true }).fill('Ian');
+  await account.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await account.getByLabel('Invite code', { exact: true }).fill('browser-test-owner');
+  await account.getByLabel('Invite code', { exact: true }).press('Enter');
+  await account.getByRole('checkbox').check();
+  await account.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.keyboard.press('Escape');
+
+  await nameOpenProject(page, 'Friday Night');
+  await menu(page, 'Share Link');
+  const share = page.getByRole('dialog', { name: 'Share this song', exact: true });
+  await share.getByLabel('Description', { exact: true }).fill('A slow one <b>for the weekend</b>');
+  await share.getByRole('button', { name: 'Publish and Get a Short Link', exact: true }).click();
+  await expect(share.getByLabel('Short link', { exact: true })).toHaveValue(/#s=[a-z0-9]{10}$/);
+  const own = await share.getByLabel('Your songs page', { exact: true }).inputValue();
+  await page.keyboard.press('Escape');
+
+  await menu(page, 'New Project');
+  await nameOpenProject(page, 'Sunday Morning');
+  await menu(page, 'Share Link');
+  await share.getByRole('button', { name: 'Publish and Get a Short Link', exact: true }).click();
+  await expect(share.getByLabel('Short link', { exact: true })).toHaveValue(/#s=[a-z0-9]{10}$/);
+
+  // The publisher's own list: newest first until they choose an order.
+  const mine = share.getByRole('region', { name: 'Your published songs', exact: true });
+  await expect(mine.getByRole('button', { name: /^Move .* up$/ })).toHaveCount(2);
+  await mine.getByRole('button', { name: 'Move Friday Night up', exact: true }).click();
+  await expect(mine.getByRole('status')).toContainText('The order of your page is saved');
+  await mine.getByLabel('Description of Sunday Morning', { exact: true }).fill('Quiet');
+  await mine.getByRole('button', { name: 'Save description of Sunday Morning', exact: true }).click();
+  await expect(mine.getByRole('status')).toContainText('description of Sunday Morning is saved');
+  await page.keyboard.press('Escape');
+
+  const visitorContext = await browser.newContext({ baseURL });
+  const visitor = await visitorContext.newPage();
+  await visitor.goto(own);
+  const list = visitor.getByRole('main', { name: 'Published songs', exact: true });
+  await expect(list.getByRole('link')).toHaveText([/^Friday Night/, /^Sunday Morning/]);
+  await expect(list.locator('.shared-description')).toHaveText(['A slow one <b>for the weekend</b>', 'Quiet']);
+  await expect(list.locator('b')).toHaveCount(0);
+
+  // Play from the list, one song at a time, and stop on the same button.
+  await list.getByRole('button', { name: 'Play Friday Night', exact: true }).click();
+  await expect(list.getByRole('button', { name: 'Stop Friday Night', exact: true })).toBeVisible({ timeout: 60_000 });
+  await list.getByRole('button', { name: 'Play Sunday Morning', exact: true }).click();
+  await expect(list.getByRole('button', { name: 'Stop Sunday Morning', exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(list.getByRole('button', { name: 'Play Friday Night', exact: true })).toBeVisible();
+  await list.getByRole('button', { name: 'Stop Sunday Morning', exact: true }).click();
+  await expect(list.getByRole('button', { name: 'Play Sunday Morning', exact: true })).toBeVisible();
+
+  // A song's own page shows the description under its title.
+  await list.getByRole('link', { name: /Friday Night/ }).click();
+  const song = visitor.getByRole('main', { name: 'Shared song', exact: true });
+  await expect(song.locator('.shared-description')).toHaveText('A slow one <b>for the weekend</b>');
+
+  // Left off the page, a song still opens from its link.
+  await menu(page, 'Share Link');
+  await share.getByRole('switch', { name: 'Sunday Morning on my page', exact: true }).click();
+  await expect(mine.getByRole('status')).toContainText('Its link still works');
+  await visitor.goto(own);
+  await expect(list.getByRole('link')).toHaveText([/^Friday Night/]);
+  await visitorContext.close();
+});

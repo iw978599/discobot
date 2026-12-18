@@ -94,10 +94,15 @@ export const sharingApi = {
 };
 export type SharingApi = typeof sharingApi;
 
-export interface PublishedSong { code: string; projectId: string; title: string; updatedAt: number }
-export interface SongPage { title: string; author: string; updatedAt: number; project: unknown }
+// A published song as its publisher sees it. A server from before descriptions and ordering sends neither, and every song is listed.
+export interface PublishedSong { code: string; projectId: string; title: string; updatedAt: number; description: string; listed: boolean }
+export interface SongPage { title: string; author: string; updatedAt: number; description?: string; project: unknown }
 
-export interface ListedSong { code: string; title: string; updatedAt: number }
+// The publisher's words about a song: plain text, at most this long, and always shown as text.
+export const MAX_DESCRIPTION = 280;
+export const cleanDescription = (value: unknown) => (typeof value === 'string' ? value.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, MAX_DESCRIPTION) : '');
+
+export interface ListedSong { code: string; title: string; updatedAt: number; description?: string }
 export interface UserSongs { author: string; songs: ListedSong[] }
 
 // A list of someone's songs is text from other people, by way of the server: keep only what a
@@ -106,9 +111,10 @@ export interface UserSongs { author: string; songs: ListedSong[] }
 export function readUserSongs(answer: unknown, asked: string): UserSongs {
   const data = (answer && typeof answer === 'object' ? answer : {}) as { author?: unknown; songs?: unknown };
   const songs = (Array.isArray(data.songs) ? data.songs as unknown[] : []).slice(0, 50).flatMap((entry): ListedSong[] => {
-    const song = (entry && typeof entry === 'object' ? entry : {}) as { code?: unknown; title?: unknown; updatedAt?: unknown };
+    const song = (entry && typeof entry === 'object' ? entry : {}) as { code?: unknown; title?: unknown; updatedAt?: unknown; description?: unknown };
     if (typeof song.code !== 'string' || !/^[a-z0-9]{10}$/.test(song.code) || typeof song.title !== 'string') return [];
-    return [{ code: song.code, title: song.title.slice(0, 60), updatedAt: typeof song.updatedAt === 'number' && Number.isFinite(song.updatedAt) ? song.updatedAt : 0 }];
+    const description = cleanDescription(song.description);
+    return [{ code: song.code, title: song.title.slice(0, 60), updatedAt: typeof song.updatedAt === 'number' && Number.isFinite(song.updatedAt) ? song.updatedAt : 0, ...(description ? { description } : {}) }];
   });
   return { author: typeof data.author === 'string' && data.author.toLowerCase() === asked.toLowerCase() ? data.author : asked, songs };
 }
@@ -117,9 +123,19 @@ export const songsApi = {
   // Needs no account either: this is what opening the link to someone's page does.
   by: async (username: string) => readUserSongs(await call<unknown>('GET', `/users/${encodeURIComponent(username)}/songs`, undefined, false), username),
   // Needs no account: this is what opening a short link does.
-  get: (code: string) => call<SongPage>('GET', `/songs/${encodeURIComponent(code)}`, undefined, false),
-  mine: async () => (await call<{ songs: PublishedSong[] }>('GET', '/songs')).songs,
-  publish: async (projectId: string, title: string, project: unknown) => (await call<{ code: string }>('POST', '/songs', { projectId, title, project })).code,
+  get: async (code: string): Promise<SongPage> => {
+    const page = await call<SongPage>('GET', `/songs/${encodeURIComponent(code)}`, undefined, false);
+    const description = cleanDescription(page.description);
+    return { ...page, description: description || undefined };
+  },
+  mine: async () => (await call<{ songs: Array<Partial<PublishedSong> & { code: string; projectId: string; title: string; updatedAt: number }> }>('GET', '/songs')).songs
+    .map((song): PublishedSong => ({ ...song, description: cleanDescription(song.description), listed: song.listed !== false })),
+  // `description` is left out to keep the one the song has.
+  publish: async (projectId: string, title: string, project: unknown, description?: string) =>
+    (await call<{ code: string }>('POST', '/songs', { projectId, title, project, ...(description === undefined ? {} : { description }) })).code,
+  // A server from before these settings answers 404: the caller says they are not available yet.
+  settings: async (code: string, change: { description?: string; listed?: boolean }) => { await call('POST', `/songs/${encodeURIComponent(code)}/settings`, change); },
+  order: async (codes: string[]) => { await call('POST', '/songs/order', { codes }); },
   unpublish: async (code: string) => { await call('POST', `/songs/${encodeURIComponent(code)}/delete`, {}); },
 };
 
