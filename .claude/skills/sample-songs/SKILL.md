@@ -30,6 +30,15 @@ new project. The strip on an empty project lists them all (`StarterUnit.tsx`).
   last hit). A value replaces the drum's own setting for a hit on that step, so write absolute values
   (a send's default is 1). On the Recorded kit automate volume, pan and sends: a recording may not answer tone
   or the second knob. `sampleSong.test.ts` fails if the store would repair it.
+- **The newer features** (2026-12-18): `loops` (a lane starting again after so many steps, a
+  12-step loop over bars of 16), `shares` (a lane's part shared between scenes: written in the first
+  scene that names it, taken whole by every later one, so leave the lane's notes out there), `ramps`
+  and `drumRamps` (automated parameters that glide between steps), `fx` and `fxRamps` (the shared
+  effects' automation, a value or null for every sixteenth of the scene, keys from `FX_PARAMS`). On the
+  song: `rows` (drum rows added after the eight, `extra1` to `extra8`, each with a `percType` or
+  `cymbalType`; hit them in `Hits` by that id) and `envelopes` (automation along the song, Song mode
+  only: `lane:<n>:<key>` or `fx:<key>`, through points `[entry, bar, value]` placed by the order's
+  entries; a lane's level is scaled by `level` as automation is).
 - **A scene's own instrument** (`sounds`, by lane): a built-in preset and a `sound` laid over it,
   for a lane that plays another instrument in that scene (`docs/SCENE_SOUNDS_PLAN.md`). It keeps
   the lane's `pan`, `fxSends` and `duck` from the song's lane and takes the preset's own level:
