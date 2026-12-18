@@ -1,4 +1,6 @@
 import { memo, type CSSProperties } from 'react';
+import { AutomatedParams, AutomationPlayback } from './automatedParams';
+import type { AutomationView } from '../services/automationView';
 import { AuxBus, AuxKind, DelaySync, EffectsLoopState, RateSync } from '../types';
 import { AUX_KIND_DEFAULT, AUX_KIND_LABELS, AUX_LIMITS, AUX_NAMES, auxBuses } from '../services/auxSettings';
 import { RATE_SYNCS, RATE_SYNC_LABELS } from '../services/rateSync';
@@ -16,6 +18,9 @@ import UnitFold, { useFolded } from '../rack/UnitFold';
 import './EffectsPanel.css';
 
 interface EffectsPanelProps {
+  // The effects knobs that are automated, and what they follow while the song plays (stage 4 and 6).
+  automated?: ReadonlySet<string>;
+  automationView?: AutomationView | null;
   effectsLoop: EffectsLoopState;
   onChange: (next: Partial<EffectsLoopState>) => void;
   // Opens Help at a section. The same function on every render, or the panel would render for it.
@@ -38,7 +43,9 @@ const parseMs = (input: string): number | null => {
   return n === null ? null : n / 1000;
 };
 
-function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
+const NONE: ReadonlySet<string> = new Set();
+
+function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView }: EffectsPanelProps) {
   const folded = useFolded('effects');
   const synced = Boolean(effectsLoop.delay.sync && effectsLoop.delay.sync !== 'off');
   const chorusSynced = Boolean(effectsLoop.chorus?.sync && effectsLoop.chorus.sync !== 'off');
@@ -48,6 +55,8 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
   const setAux = (slot: number, next: AuxBus) => onChange({ aux: buses.map((bus, index) => (index === slot ? next : bus)) });
   const decibels = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}dB`;
   return (
+    <AutomatedParams.Provider value={automated ?? NONE}>
+    <AutomationPlayback.Provider value={automationView ?? null}>
     <section className="effects-panel">
       <div className="effects-panel-header">
         <h3>Effects</h3>
@@ -59,6 +68,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
           <Knob
             label="Synth Return"
             ariaLabel="Synth return"
+            param="returns.synth"
             size="small"
             value={effectsLoop.returns.synth}
             defaultValue={EFFECTS_DEFAULT.returns.synth}
@@ -70,6 +80,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
           <Knob
             label="Drum Return"
             ariaLabel="Drum return"
+            param="returns.drums"
             size="small"
             value={effectsLoop.returns.drums}
             defaultValue={EFFECTS_DEFAULT.returns.drums}
@@ -116,6 +127,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
             />
             <Knob
               label="Tone"
+              param="drive.tone"
               value={effectsLoop.drive.tone}
               defaultValue={EFFECTS_DEFAULT.drive.tone}
               min={0}
@@ -185,6 +197,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
             />
             <Knob
               label="Mix"
+              param="phaser.mix"
               value={effectsLoop.phaser.mix}
               defaultValue={EFFECTS_DEFAULT.phaser.mix}
               min={0}
@@ -232,6 +245,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
             />
             <Knob
               label="Feedback"
+              param="delay.feedback"
               value={effectsLoop.delay.feedback}
               defaultValue={EFFECTS_DEFAULT.delay.feedback}
               min={0}
@@ -243,6 +257,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
             />
             <Knob
               label="Mix"
+              param="delay.mix"
               value={effectsLoop.delay.mix}
               defaultValue={EFFECTS_DEFAULT.delay.mix}
               min={0}
@@ -330,6 +345,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
             <Knob
               label="Mix"
               ariaLabel="Chorus mix"
+              param="chorus.mix"
               value={chorus.mix}
               defaultValue={CHORUS_DEFAULT.mix}
               min={0}
@@ -402,6 +418,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
             />
             <Knob
               label="Mix"
+              param="reverb.mix"
               value={effectsLoop.reverb.mix}
               defaultValue={EFFECTS_DEFAULT.reverb.mix}
               min={0}
@@ -425,6 +442,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
                 key={band}
                 label={label}
                 ariaLabel={`EQ ${band}`}
+                param={`eq.${band}`}
                 value={eq[band]}
                 defaultValue={EQ_DEFAULT[band]}
                 min={-EQ_RANGE_DB}
@@ -502,6 +520,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
                 <Knob
                   label="Level"
                   ariaLabel={`Aux ${name} level`}
+                  param={`aux${name}.level`}
                   value={bus.level}
                   defaultValue={start.level}
                   min={0}
@@ -519,6 +538,8 @@ function EffectsPanel({ effectsLoop, onChange, onHelp }: EffectsPanelProps) {
 
       </div>}
     </section>
+    </AutomationPlayback.Provider>
+    </AutomatedParams.Provider>
   );
 }
 

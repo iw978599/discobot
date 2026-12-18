@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { laneEnvelopeKeys, laneEnvelopeValues } from '../services/songAutomation';
 import { BAR_CHOICES, barSteps, laneBars } from '../services/patternLength';
 import CopyToScene from './CopyToScene';
 import CopyBar from './CopyBar';
@@ -95,10 +96,16 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
   const toolStep = Math.min(selectedStep ?? 0, Math.max(0, stepCount - 1));
   // The lane's automated parameters, for its knobs to mark themselves by.
   const automation = synth?.pattern?.automation;
-  const automated = useMemo(() => new Set(automatedKeys(automation)), [automation]);
+  // In Song mode the song's envelopes for this lane (stage 6) count too, and win over the pattern's.
+  const songAutomation = studio.playMode === 'song' ? studio.songAutomation : undefined;
+  const envelopeKeys = useMemo(() => laneEnvelopeKeys(songAutomation, synthId), [songAutomation, synthId]);
+  const automated = useMemo(() => new Set([...automatedKeys(automation), ...envelopeKeys]), [automation, envelopeKeys]);
   // What its automated knobs follow while it plays: the step heard (the playhead) and the pattern's automation.
   const ramps = synth?.pattern?.automationRamps, isPlaying = Boolean(synth?.isPlaying);
-  const automationView = useMemo(() => ({ lane: synthId, automation, ramps, perBar, playing: isPlaying }), [synthId, automation, ramps, perBar, isPlaying]);
+  const automationView = useMemo(() => ({
+    lane: synthId, automation, ramps, perBar, playing: isPlaying,
+    ...(envelopeKeys.length ? { envelopes: { keys: new Set(envelopeKeys), at: (tick: number) => laneEnvelopeValues(songAutomation, synthId, tick) } } : {}),
+  }), [synthId, automation, ramps, perBar, isPlaying, envelopeKeys, songAutomation]);
   // A lane handed to a guest says so where its model's name is: it is heard through the guest.
   const handedTo = useHandedTo(`synth:${synthId}`);
 

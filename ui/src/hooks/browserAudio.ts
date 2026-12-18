@@ -58,7 +58,18 @@ type Effects = {
   chorus: Chorus;
   // What each aux bus is pointed at, built the first time something is sent to it.
   aux: Array<{ kind: AuxKind; effect: AuxEffect } | null>;
+  // The effects that are off and cut from what is heard (`park`).
+  parked: Partial<Record<Parkable, boolean>>;
 };
+// An effect that is switched off (or every one, with the loop off) is cut from what is heard once its
+// level has faded, so the browser stops working it out: a muted effect still ran, and turning effects
+// off cost more than leaving them on (docs/agents/effects-and-mix.md). It is joined again before it
+// fades back in. Live only; an export builds its graph from the settings.
+type Parkable = 'delay' | 'drive' | 'phaser' | 'chorus';
+const PARKABLE: Parkable[] = ['delay', 'drive', 'phaser', 'chorus'];
+export const PARK_AFTER_MS = 400;
+const effectOn = (state: EffectsLoopState, name: Parkable | 'reverb') =>
+  state.enabled && (name === 'chorus' ? Boolean(state.chorus?.enabled) : state[name].enabled);
 
 export const MASTER_LEVEL = 0.7;
 // How long a voice handed to a guest, or given back, takes to cross from one place to the other.
@@ -456,6 +467,9 @@ type SharedReverb = {
   wet: GainNode;
   decay: number;
   shape: string;
+  // where its wet level goes, and whether it is cut from there while the reverb is off (`park`)
+  master: AudioNode;
+  parked?: boolean;
 };
 function releaseReverb(room: SharedReverb) {
   [room.input, ...(room.reverb ? [room.reverb] : []), ...(room.hall?.nodes ?? []), room.fade, room.wet].forEach(node => node.disconnect());
@@ -637,7 +651,7 @@ export class AudioEngine {
     const chorus = createChorus(ctx);
     inputs.chorus.connect(chorus.input);
     chorus.output.connect(wet.chorus);
-    const bus: Effects = { inputs, wet, output, delay, feedback, color, wow, driveKind: undefined, reverbReturn, room, drive, driveFade, driveAmount: -1, tone, phaser, phaserFeedback, lfo, depth, chorus, aux: [null, null] };
+    const bus: Effects = { inputs, wet, output, delay, feedback, color, wow, driveKind: undefined, reverbReturn, room, drive, driveFade, driveAmount: -1, tone, phaser, phaserFeedback, lfo, depth, chorus, aux: [null, null], parked: {} };
     this.effects.set(group, bus);
     if (this.loop) this.update(bus, group, this.loop, ctx);
     // A bus is made when the first sound reaches it: what a step is holding is held on it from the start.
@@ -669,6 +683,20 @@ export class AudioEngine {
   }
 
   // A replaced reverb or drive is let go once its fade is over, or at once if the engine goes first.
+  // Cuts something that is off from what is heard once it has faded, or joins it again at once when it
+  // is on. A cut waiting when it comes back on is called off.
+  private readonly parking = new Map<string, ReturnType<typeof setTimeout>>();
+  private park(key: string, on: boolean, joined: () => boolean, join: () => void, cut: () => void) {
+    const waiting = this.parking.get(key);
+    if (on) {
+      if (waiting !== undefined) { clearTimeout(waiting); this.parking.delete(key); }
+      if (!joined()) join();
+      return;
+    }
+    if (!joined() || waiting !== undefined) return;
+    this.parking.set(key, setTimeout(() => { this.parking.delete(key); if (joined()) cut(); }, PARK_AFTER_MS));
+  }
+
   private retire(release: () => void) {
     const timer = setTimeout(() => { this.retiring.delete(timer); release(); }, 120);
     this.retiring.set(timer, release);
@@ -680,7 +708,7 @@ export class AudioEngine {
     const input = ctx.createGain(), reverb = ctx.createConvolver(), fade = ctx.createGain(), wet = ctx.createGain();
     wet.gain.value = 0;
     input.connect(reverb).connect(fade).connect(wet).connect(master);
-    this.room = { input, reverb, hall: null, fade, wet, decay: 0, shape: '' };
+    this.room = { input, reverb, hall: null, fade, wet, decay: 0, shape: '', master };
     return this.room;
   }
 
@@ -731,6 +759,15 @@ export class AudioEngine {
 
   private update(bus: Effects, group: Group, state: EffectsLoopState, ctx: AudioContext) {
     const enabled = state.enabled, tempo = this.effectsTempo;
+    for (const name of PARKABLE) {
+      this.park(`${group}:${name}`, effectOn(state, name), () => !bus.parked[name],
+        () => { bus.wet[name].connect(bus.output); bus.parked[name] = false; },
+        () => { bus.wet[name].disconnect(bus.output); bus.parked[name] = true; });
+    }
+    const room = bus.room;
+    this.park('reverb', effectOn(state, 'reverb'), () => !room.parked,
+      () => { room.wet.connect(room.master); room.parked = false; },
+      () => { room.wet.disconnect(room.master); room.parked = true; });
     smooth(bus.output.gain, enabled ? limit(state.returns[group], 0, 1) : 0, ctx);
     smooth(bus.delay.delayTime, delaySeconds(state.delay, tempo), ctx);
     smooth(bus.feedback.gain, state.delay.enabled && enabled ? limit(state.delay.feedback, 0, 0.85) : 0, ctx);
@@ -988,6 +1025,8 @@ export class AudioEngine {
     this.workletLoading = undefined;
     for (const [timer, release] of this.retiring) { clearTimeout(timer); release(); }
     this.retiring.clear();
+    for (const timer of this.parking.values()) clearTimeout(timer);
+    this.parking.clear();
     [...this.lanes].forEach(release => release());
     for (const sounding of [this.samples, this.clicks]) {
       for (const [source, level] of sounding) { halt(source); source.disconnect(); level.disconnect(); }

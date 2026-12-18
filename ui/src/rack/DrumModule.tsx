@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { AutomatedParams, AutomationPlayback } from '../components/automatedParams';
+import { drumAutomatedKeys } from '../services/drumAutomation';
 import { drumSelection } from '../services/drumSelection';
 import { isAudioFile, listSamples, saveSample } from '../services/sampleStore';
 import { MAX_KIT_FILES } from '../services/kitImport';
@@ -175,6 +177,10 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
   // An added row is always a recording, as every drum of a recorded kit is.
   const extra = isAdded(selected) || (RECORDED_KITS[selectedDrumKitId] && !track.sampleId) ? RECORDING_EXTRA : EXTRA[selected];
   const rowDefaults = isAdded(selected) ? EXTRA_ROW_SETTINGS : DRUM_SETTINGS_DEFAULT[selected];
+  // The selected drum's automated settings, and what its knobs follow while the song plays (stage 4).
+  const drumAutomation = track.stepAutomation, drumRamps = track.stepAutomationRamps, drumPerBar = barSteps(signature), drumsPlaying = studio.isAnyPlaying;
+  const drumAutomated = useMemo(() => new Set(drumAutomatedKeys(drumAutomation)), [drumAutomation]);
+  const drumView = useMemo(() => ({ lane: 'drums' as const, automation: drumAutomation, ramps: drumRamps, perBar: drumPerBar, playing: drumsPlaying }), [drumAutomation, drumRamps, drumPerBar, drumsPlaying]);
   const stepLabel = `${LABELS[selected]} step ${selectedStep + 1}`;
 
   const handleStepClick = (instrument: DrumRow, step: number, shiftKey: boolean) => {
@@ -219,6 +225,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
   };
 
   return (
+    <AutomatedParams.Provider value={drumAutomated}>
+    <AutomationPlayback.Provider value={drumView}>
     <section className="rack-unit drum-machine" aria-label="Drums module" data-unit="drums" data-folded={folded ? 'true' : undefined}>
       <div className="rack-row drum-top">
         <div className={onHelp ? 'rack-plate static helped' : 'rack-plate static'}>
@@ -640,6 +648,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
         <div className="rack-knobs">
           <DrumKnob
             key={`${selected}-volume`}
+            param="volume"
+            format={percentText}
             label="Volume"
             ariaLabel={`${LABELS[selected]} volume`}
             value={track.settings.volume}
@@ -650,6 +660,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
           />
           <DrumKnob
             key={`${selected}-tone`}
+            param="tone"
+            format={value => value.toFixed(2)}
             label="Tone"
             ariaLabel={`${LABELS[selected]} tone`}
             value={track.settings.tone}
@@ -660,6 +672,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
           />
           <DrumKnob
             key={`${selected}-tune`}
+            param="tune"
+            format={value => `${(value * 12).toFixed(1)} st`}
             label="Tune"
             ariaLabel={`${LABELS[selected]} tune`}
             value={track.settings.tune ?? 0}
@@ -672,6 +686,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
           />
           <DrumKnob
             key={`${selected}-extraknob`}
+            param="extra"
+            format={extra.display}
             label={extra.knob}
             ariaLabel={`${LABELS[selected]} ${extra.knob}`}
             value={track.settings.extra}
@@ -695,17 +711,15 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
               />
               <DrumKnob
                 key={`${selected}-pan`}
+                param="pan"
+                format={panText}
                 label="Pan"
                 ariaLabel={`${LABELS[selected]} pan`}
                 min={-1}
                 max={1}
                 value={track.settings.pan ?? 0}
                 defaultValue={0}
-                displayValue={(() => {
-                  const pan = track.settings.pan ?? 0;
-                  if (Math.abs(pan) < 0.05) return 'C';
-                  return pan < 0 ? `L${Math.round(Math.abs(pan) * 50)}` : `R${Math.round(pan * 50)}`;
-                })()}
+                displayValue={panText(track.settings.pan ?? 0)}
                 parseInputValue={parsePan}
                 onChange={(value) => onSettings(selected, { pan: value })}
               />
@@ -751,6 +765,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
             {OWN_SENDS.map(({ key, label, effect, kitKnob }) => (
               <DrumKnob
                 key={`${selected}-${key}`}
+                param={key}
+                format={percentText}
                 label={label}
                 ariaLabel={`${LABELS[selected]} to ${effect}`}
                 value={track.settings[key] ?? 1}
@@ -805,7 +821,15 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
       )}
       </>)}
     </section>
+    </AutomationPlayback.Provider>
+    </AutomatedParams.Provider>
   );
 }
 
 export default tracked(DrumModule, 'drums');
+
+// A drum's pan as it is written on its knob.
+function panText(pan: number): string {
+  if (Math.abs(pan) < 0.05) return 'C';
+  return pan < 0 ? `L${Math.round(Math.abs(pan) * 50)}` : `R${Math.round(pan * 50)}`;
+}

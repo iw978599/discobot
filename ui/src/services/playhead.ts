@@ -3,7 +3,8 @@
 // Components read it through the hooks in `hooks/usePlayhead.ts`.
 
 // 'fx' is the step of the open scene the effects' automation is at, counted from the scene's start.
-export type PlayheadLane = number | 'drums' | 'fx' | 'kids';
+// 'song' is the song's tick while Song mode plays (the song's envelopes are read at it), and -1 otherwise.
+export type PlayheadLane = number | 'drums' | 'fx' | 'kids' | 'song';
 
 const steps = new Map<PlayheadLane, number>();
 const listeners = new Map<PlayheadLane, Set<() => void>>();

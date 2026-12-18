@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { AutomatedParams, AutomationPlayback } from './automatedParams';
+import { useAutomatedValue } from '../hooks/useAutomatedValue';
 import { useKnobInteraction } from './useKnobInteraction';
 import KnobSheet from './KnobSheet';
 import './DrumKnob.css';
@@ -16,6 +18,10 @@ interface DrumKnobProps {
   parseInputValue?: (input: string) => number | null;
   title?: string;
   ariaLabel?: string;
+  // The drum setting this knob is (`DRUM_AUTOMATABLE`): automated, it shows the value that plays while the
+  // song plays (stage 4 of docs/PROJECT_AUTOMATION_PLAN.md), written by `format`.
+  param?: string;
+  format?: (value: number) => string;
 }
 
 export default function DrumKnob({
@@ -30,7 +36,11 @@ export default function DrumKnob({
   parseInputValue,
   title,
   ariaLabel = label,
+  param,
+  format,
 }: DrumKnobProps) {
+  const automated = useContext(AutomatedParams).has(param ?? '');
+  const playing = useAutomatedValue(useContext(AutomationPlayback), automated ? param : undefined);
   const [localVal, setLocalVal] = useState(value);
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -39,14 +49,14 @@ export default function DrumKnob({
   const [sheetHost, setSheetHost] = useState<HTMLElement | null>(null);
   const openSheet = () => setSheetHost(rootRef.current?.closest<HTMLElement>('.rack-page') ?? document.body);
 
-  const computedDisplay = displayValue ?? localVal.toFixed(2);
+  const computedDisplay = playing !== null ? (format ? format(playing) : playing.toFixed(2)) : displayValue ?? localVal.toFixed(2);
 
   useEffect(() => {
     setLocalVal(value);
     if (!isEditing) setInputValue(displayValue ?? value.toFixed(2));
   }, [value, displayValue, isEditing]);
 
-  const pct = (localVal - min) / (max - min);
+  const pct = ((playing === null ? localVal : Math.max(min, Math.min(max, playing))) - min) / (max - min);
 
   const { normalize, ...interaction } = useKnobInteraction(localVal, min, max, step, (next) => {
     setLocalVal(next);

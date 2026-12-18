@@ -6,7 +6,7 @@ import type { AutomationView } from '../services/automationView';
 // of them: while the song plays, steps of the pattern set it, so it can sound different from
 // where the knob points.
 export const AutomatedParams = createContext<ReadonlySet<string>>(new Set());
-export const AUTOMATED_HINT = 'Automated: while the song plays, steps of this lane’s pattern set this. The knob is what plays on the steps that have no value. See Automation under the lane’s steps.';
+export const AUTOMATED_HINT = 'Automated: while the song plays, its automation sets this, and the knob shows the value that plays. The knob itself is what plays where the automation has no value. See Automation under the steps, or the song’s Timeline.';
 
 // Where the lane's playhead is and what its automation holds, for an automated knob to show the value that
 // plays (`useAutomatedValue`). Null outside a lane.
