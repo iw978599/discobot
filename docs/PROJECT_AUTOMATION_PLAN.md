@@ -196,3 +196,23 @@ yet. A ramped parameter shows its value at the step's start (one change a step, 
 - 2026-12-17: stage 4 built; `automationView.test.ts`, and `automation-knobs.spec.ts` written and parsed, left to GitHub's checks. Not
   run in a browser on this machine. Stage 5 (tempo changes inside a scene, and automation laid along the song) is to be asked about
   before it is built.
+
+## Stage 5: tempo inside a scene
+
+Asked for by the owner on 2026-12-17 ("build both"). Decisions (the coordinator's; the owner may change them):
+
+- **One end tempo per scene**, not a tempo per step: `scene.tempoTo` (20 to 400, to a tenth, like `scene.tempo`; absent keeps one
+  tempo, never stored). The scene starts at its own tempo, or the project's, and reaches `tempoTo` on its last sixteenth, in even steps
+  of one a sixteenth. Faster is an accelerando, slower a ritardando; a longer one is two scenes in a row, the second starting where the
+  first ends. Edited with the To field beside the scene's Tempo in the song unit, through the operation `scene.tempoTo` (undone, shared).
+- **Live and export agree tick for tick**: both ask `services/tempoRamp.ts`. Live, the transport already asks the tempo of every tick
+  (`tempoAt`); an export lays a moving bar's ticks out one by one (`BarTime.ticks`) and places everything with `timeInBar`.
+- **Still at the project's tempo**, as for a scene's own tempo: swing, the arpeggiator, synced LFOs and effects.
+- Scenes without `tempoTo` play and export exactly as before.
+
+### How far it has got
+
+- 2026-12-17: built: `scene.tempoTo` and its operation, `services/tempoRamp.ts`, the transport, the song's length and timeline, WAV
+  (`BarTime.ticks`, `timeInBar`) and MIDI (a tempo event each sixteenth the whole-number tempo changes), and the To field. Unit tests in
+  `sceneTempo.test.ts` (the steps, live and export agreeing tick for tick, the song's length and its inverse, MIDI) and the store's
+  tables; a case in `scene-tempo.spec.ts`, left to the checks on GitHub. Not verified by ear.

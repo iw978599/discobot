@@ -692,6 +692,8 @@ const colour = sceneChange('scene.color', (service, body) => service.setSceneCol
 const colourRefused = sceneRefused('scene.color', (service, body) => service.setSceneColor(body.sceneId, body.color));
 const sceneTempo = sceneChange('scene.tempo', (service, body) => service.setSceneTempo(body.sceneId, body.tempo));
 const sceneTempoRefused = sceneRefused('scene.tempo', (service, body) => service.setSceneTempo(body.sceneId, body.tempo));
+const sceneTempoTo = sceneChange('scene.tempoTo', (service, body) => service.setSceneTempoTo(body.sceneId, body.tempoTo));
+const sceneTempoToRefused = sceneRefused('scene.tempoTo', (service, body) => service.setSceneTempoTo(body.sceneId, body.tempoTo));
 const fxAutomation = sceneChange('scene.fxAutomation', (service, body) => service.setFxAutomation(body.key, body.steps, body.values));
 const fxAutomationRefused = sceneRefused('scene.fxAutomation', (service, body) => service.setFxAutomation(body.key, body.steps, body.values));
 const fxRamp = sceneChange('scene.fxAutomationRamp', (service, body) => service.setFxAutomationRamp(body.key, body.on));
@@ -803,6 +805,12 @@ const sceneCases: Case[] = [
   sceneTempo('no tempo takes it back to the project tempo', (ids: Ids) => ({ sceneId: ids.second }), twoScenes, project => {
     assert.equal('tempo' in project.scenes[1], false);
   }),
+  sceneTempoTo('a scene is given a tempo to move to, to a tenth, and the open one keeps it as its steps change', (ids: Ids) => ({ sceneId: ids.second, tempoTo: 140.04 }), twoScenes, project => {
+    assert.deepEqual(project.scenes.map((scene: any) => scene.tempoTo), [undefined, 140]);
+  }),
+  sceneTempoTo('no tempo to move to keeps one tempo', (ids: Ids) => ({ sceneId: ids.second }), twoScenes, project => {
+    assert.equal('tempoTo' in project.scenes[1], false);
+  }),
   sceneSound('the open scene keeps a sound of its own for a lane, and the lane keeps its shared sound aside', { synthId: 1, own: true }, twoScenes, project => {
     assert.deepEqual(project.synths[0].shared.synthParams, project.synths[0].synthParams);
     assert.deepEqual(Object.keys(project.scenes[1].sounds), ['1']);
@@ -832,6 +840,7 @@ const sceneCases: Case[] = [
   fxAutomationRefused('a knob that is not automatable is refused', { key: 'reverb.decay', steps: [0], values: [1] }, 400, 'That effect setting cannot be automated'),
   fxAutomationRefused('a step past the scene is refused', { key: 'delay.mix', steps: [16], values: [.5] }, 400, 'Invalid effects step'),
   sceneTempoRefused('a scene that does not exist cannot be given a tempo', { sceneId: 'nope', tempo: 90 }, 400, 'That scene is not in the project.'),
+  sceneTempoToRefused('a scene that does not exist cannot be given a tempo to move to', { sceneId: 'nope', tempoTo: 90 }, 400, 'That scene is not in the project.'),
 
   sceneMove('a scene moves to another place, and the open scene and the song are as they were', (ids: Ids) => ({ sceneId: ids.second, to: 0 }), twoScenes, project => {
     assert.deepEqual(project.scenes.map((scene: any) => scene.name), ['Scene 2', 'Scene 1']);
@@ -1661,7 +1670,7 @@ test('the store keeps nothing of a scene or song operation\'s own objects', () =
 // Undo puts back the whole project, so every edit to the scenes and the song is undone. Opening a
 // scene is moving about in the project, not an edit.
 test('scene operations are saved, undone and shared; opening a scene is neither undone nor shared', () => {
-  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.fxAutomation', 'scene.fxAutomationRamp', 'scene.copyPart', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
+  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.tempoTo', 'scene.fxAutomation', 'scene.fxAutomationRamp', 'scene.copyPart', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
     assert.deepEqual(OP_META[type], { save: true, undoable: true, share: true }, type);
   }
   // Each person in a live session opens their own scenes; an edit says the scene it was made in.

@@ -63,6 +63,8 @@ export type Operation =
   | { type: 'scene.color'; sceneId: string; color?: string }
   // A scene's own tempo; none plays it at the project's.
   | { type: 'scene.tempo'; sceneId: string; tempo?: number }
+  // The tempo a scene moves to by its end; none keeps one tempo (docs/PROJECT_AUTOMATION_PLAN.md, stage 5).
+  | { type: 'scene.tempoTo'; sceneId: string; tempoTo?: number }
   | { type: 'scene.move'; sceneId: string; to: number }
   // Some steps of one effects knob's automation in the open scene given values, or null to take one off (docs/PROJECT_AUTOMATION_PLAN.md).
   | { type: 'scene.fxAutomation'; key: string; steps: number[]; values: Array<number | null> }
@@ -143,6 +145,7 @@ type OpResults = Total<{
   'scene.rename': SceneAnswer;
   'scene.color': SceneAnswer;
   'scene.tempo': SceneAnswer;
+  'scene.tempoTo': SceneAnswer;
   'scene.move': SceneAnswer;
   'scene.fxAutomation': SceneAnswer;
   'scene.fxAutomationRamp': SceneAnswer;
@@ -224,6 +227,7 @@ export const OP_META: Record<OpType, { save: boolean; undoable: boolean; share: 
   'scene.rename': { save: true, undoable: true, share: true },
   'scene.color': { save: true, undoable: true, share: true },
   'scene.tempo': { save: true, undoable: true, share: true },
+  'scene.tempoTo': { save: true, undoable: true, share: true },
   'scene.fxAutomation': { save: true, undoable: true, share: true },
   'scene.fxAutomationRamp': { save: true, undoable: true, share: true },
   'scene.move': { save: true, undoable: true, share: true },

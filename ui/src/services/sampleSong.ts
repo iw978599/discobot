@@ -32,6 +32,8 @@ export interface SongScene {
   bars: number;
   // the scene's own tempo; absent is the song's
   tempo?: number;
+  // the tempo it moves to by its end; absent keeps one
+  tempoTo?: number;
   // each lane's notes, a list of them for each bar; a lane left out is silent in the scene
   lanes: Partial<Record<Lanes, Placed[][]>>;
   // a lane shorter than the scene (1, 2 or 4 bars), which loops against the rest; absent is the
@@ -187,6 +189,7 @@ export function buildSampleSong(file: unknown, sounds: Sound[], song: SampleSong
     id: scene.id, name: scene.name, color: scene.color,
     ...(scene.signature && scene.signature !== '4/4' ? { signature: scene.signature } : {}),
     ...(scene.tempo !== undefined ? { tempo: scene.tempo } : {}),
+    ...(scene.tempoTo !== undefined ? { tempoTo: scene.tempoTo } : {}),
     lanes: Object.fromEntries(ids.map(id => [id, lane(blank, scene, id)])),
     laneBars: Object.fromEntries(ids.map(id => [id, barsOf(scene, id)])),
     ...(scene.automation ? { laneAutomation: scaled(scene.automation as Record<number, Automation>, song.level ?? 1) } : {}),

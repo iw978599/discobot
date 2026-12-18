@@ -2,7 +2,7 @@ import type { Automation, EffectsLoopState } from '../types';
 import type { ParamRange } from './paramTargets';
 import { EQ_DEFAULT, EQ_RANGE_DB, CHORUS_DEFAULT } from './effectSettings';
 import { auxBuses } from './auxSettings';
-import { type BarTime, copyBar, resizeBars, resizeEachBar } from './patternLength';
+import { type BarTime, copyBar, resizeBars, timeInBar, resizeEachBar } from './patternLength';
 import { RAMP_POINTS, hasRamps, rampedValue, sanitizeRamps, withRamp } from './automationRamps';
 
 // The shared effects' automation (docs/PROJECT_AUTOMATION_PLAN.md, stage 1) is kept on the scene,
@@ -152,7 +152,7 @@ export function fxTimeline(automation: Array<Automation | undefined>, perBar: nu
     return Array.from({ length: steps * points }, (_, count) => {
       const step = Math.floor(count / points), sub = count % points;
       return {
-        time: start + step * each + sub * each / RAMP_POINTS,
+        time: times[index].ticks ? timeInBar(times[index], (step + sub / RAMP_POINTS) / steps) : start + step * each + sub * each / RAMP_POINTS,
         values: { ...Object.fromEntries(keys.map(key => [key, (ramps[index]?.includes(key) && bar?.[key] ? rampedValue(bar[key], step + sub / RAMP_POINTS, steps) : bar?.[key]?.[step]) ?? fxOwnValue(loop, key)])), ...song?.at(index, step) },
       };
     });

@@ -145,6 +145,7 @@ export function editKeys(op: Operation, scene: string): string[] {
     case 'scene.rename': return [`scenes/${op.sceneId}/name`];
     case 'scene.color': return [`scenes/${op.sceneId}/color`];
     case 'scene.tempo': return [`scenes/${op.sceneId}/tempo`];
+    case 'scene.tempoTo': return [`scenes/${op.sceneId}/tempoTo`];
     case 'scene.move': return ['scenes'];
     case 'scene.fxAutomation': return [`${here}/fxAutomation/${op.key}`];
     case 'scene.fxAutomationRamp': return [`${here}/fxAutomationRamps`];

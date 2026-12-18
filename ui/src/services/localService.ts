@@ -926,6 +926,7 @@ export class LocalProjectService {
   renameScene(sceneId: string, name: string) { return this.apply({ type: 'scene.rename', sceneId, name }); }
   setSceneColor(sceneId: string, color?: string) { return this.apply({ type: 'scene.color', sceneId, color }); }
   setSceneTempo(sceneId: string, tempo?: number) { return this.apply({ type: 'scene.tempo', sceneId, tempo }); }
+  setSceneTempoTo(sceneId: string, tempoTo?: number) { return this.apply({ type: 'scene.tempoTo', sceneId, tempoTo }); }
   setFxAutomation(key: string, steps: number[], values: Array<number | null>) { return this.apply({ type: 'scene.fxAutomation', key, steps, values }); }
   setFxAutomationRamp(key: string, on: boolean) { return this.apply({ type: 'scene.fxAutomationRamp', key, on }); }
   moveScene(sceneId: string, to: number) { return this.apply({ type: 'scene.move', sceneId, to }); }

@@ -35,8 +35,8 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
         drumSwing, drumSwingGrid,
         drumMasterVolume,
         signature: liveSceneRef.current().signature,
-        ...(sceneBars(liveSceneRef.current()) > 1 ? {
-          bars: sceneAsBars(liveSceneRef.current()).map(scene => ({ name: scene.name, signature: scene.signature, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, drumStateRef.current) })),
+        ...(sceneBars(liveSceneRef.current()) > 1 || liveSceneRef.current().tempoTo !== undefined ? {
+          bars: sceneAsBars(liveSceneRef.current()).map(scene => ({ name: scene.name, signature: scene.signature, tempoTo: scene.tempoTo, rampBar: scene.rampBar, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, drumStateRef.current) })),
         } : {}),
       },
       `discobot-${Date.now()}.mid`
@@ -49,8 +49,9 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
     drumFx: drumFxRef.current, effectsLoop: effectsLoopRef.current, drumSamples: { ...drumSamplesRef.current },
     synthSamples: { ...synthSamplesRef.current }, drumCymbals: cymbalsRef.current,
     ...(liveSceneRef.current().signature ? { signature: liveSceneRef.current().signature } : {}),
-    // A scene longer than one bar is rendered a bar at a time, each lane looping at its own length.
-    ...(sceneBars(liveSceneRef.current()) > 1 ? { bars: sceneAsBars(liveSceneRef.current()) }
+    // A scene longer than one bar is rendered a bar at a time, each lane looping at its own length;
+    // so is one whose tempo moves, whose bar says so.
+    ...(sceneBars(liveSceneRef.current()) > 1 || liveSceneRef.current().tempoTo !== undefined ? { bars: sceneAsBars(liveSceneRef.current()) }
       : liveSceneRef.current().fxAutomation ? { fxAutomation: liveSceneRef.current().fxAutomation, ...(liveSceneRef.current().fxAutomationRamps ? { fxAutomationRamps: liveSceneRef.current().fxAutomationRamps } : {}) } : {}),
   }), [drumMasterVolume, drumSwing, drumSwingGrid]);
   currentArrangementRef.current = currentArrangement;
@@ -61,7 +62,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
       {
         tempo: globalTempoRef.current, drumSwing, drumSwingGrid, drumMasterVolume, drumState: kit,
         synthLanes: synthsRef.current.filter((entry) => entry.pattern).map((entry) => ({ id: entry.id, pattern: clonePattern(entry.pattern!), muted: false, solo: false, swing: entry.swing })),
-        bars: bars.map(scene => ({ name: scene.name, signature: scene.signature, tempo: scene.tempo, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, kit) })),
+        bars: bars.map(scene => ({ name: scene.name, signature: scene.signature, tempo: scene.tempo, tempoTo: scene.tempoTo, rampBar: scene.rampBar, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, kit) })),
         ...(songAutomationRef.current.length > 0 ? { songAutomation: songAutomationRef.current } : {}),
       },
       `discobot-song-${Date.now()}.mid`
@@ -129,7 +130,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
     if (wholeSong && audioTracksRef.current.length > 0) {
       const tracks = audioTracksRef.current;
       const recordings = await loadRecordings(tracks.flatMap(track => track.clips.map(clip => clip.sampleId)));
-      const tempoOf = (sceneId: string) => scenesRef.current.find(scene => scene.id === sceneId)?.tempo;
+      const tempoOf = (sceneId: string) => scenesRef.current.find(scene => scene.id === sceneId);
       const secondsOf = (tick: number) => songSecondsAt(songRef.current, tick, sceneLengthRef.current, signatureOfRef.current, globalTempoRef.current, tempoOf);
       const end = tracks.reduce((last, track) => track.clips.reduce((latest, clip) => Math.max(latest, secondsOf(clip.at) + clip.length), last), 0);
       const trackTakes = renderTrackTakes(tracks, recordings, secondsOf, Math.ceil(end * EXPORT_RATE), EXPORT_RATE);

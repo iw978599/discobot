@@ -363,6 +363,7 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
       ...(sceneColor(input.color) ? { color: sceneColor(input.color) } : {}),
       ...(signature ? { signature } : {}),
       ...(sceneTempoOf(input.tempo) !== undefined ? { tempo: sceneTempoOf(input.tempo) } : {}),
+      ...(sceneTempoOf(input.tempoTo) !== undefined ? { tempoTo: sceneTempoOf(input.tempoTo) } : {}),
       lanes,
       ...(Object.keys(lengths).length ? { laneBars: lengths } : {}),
       ...(Object.keys(automated).length ? { laneAutomation: automated } : {}),

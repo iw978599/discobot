@@ -1,4 +1,6 @@
 import type { Automation } from '../types';
+import { barTicks as transportBarTicks } from '../services/patternLength';
+import { tempoAtTick } from '../services/tempoRamp';
 import { CymbalType, DrumInstrument, DrumRow, DrumSettings, DrumState, ExtraDrum, Pattern, PercType, SequencerStep } from '../types';
 import { EXTRA_DRUMS } from '@discobot/engine';
 import { expandDrumStep, seededRandom, swingLate } from '../services/drumScheduling';
@@ -30,6 +32,8 @@ interface MidiExportPayload {
   // `drumState` above are ignored for notes and these are written end to end instead. Each bar
   // is as long as its own time signature makes it.
   bars?: Array<{ name: string; lanes: Record<number, SequencerStep[]>; drumState: DrumState; signature?: unknown; tempo?: number;
+    // a tempo that moves through the bar's scene, and which bar of the pass this is (sceneBar)
+    tempoTo?: number; rampBar?: [number, number];
     // each lane's automation in the bar, and which of its parameters glide (written as controller messages)
     laneAutomation?: Record<number, Automation>; laneAutomationRamps?: Record<number, string[]> }>;
   // The song's envelopes, written as controller messages on each lane's channel; only a song's own `bars` use them.
@@ -275,9 +279,14 @@ export function createMidiFile(payload: MidiExportPayload): Uint8Array {
   // The time signature at the start, and again wherever the song changes it.
   const changes = signatures.flatMap((signature, index) => (index === 0 || signatures[index - 1] !== signature ? [signatureEvent(times[index]?.start ?? 0, signature)] : []));
   // The tempo at the start, and again wherever a scene plays at another.
-  const tempos = payload.bars ? payload.bars.map(bar => bar.tempo ?? payload.tempo) : [payload.tempo];
-  const tempoChanges = tempos.flatMap((tempo, index) => (index > 0 && tempo !== tempos[index - 1] ? [tempoEvent(times[index].start, tempo)] : []));
-  const trackChunks: number[][] = [buildTempoTrack(tempos[0], markers, changes.length ? changes : undefined, tempoChanges)];
+  // A scene whose tempo moves as it plays has one wherever it moves, each sixteenth (tempoRamp.ts).
+  const tempos = payload.bars ? payload.bars.flatMap((bar, index) => {
+    if (!bar.rampBar || bar.tempoTo === undefined) return [{ tick: times[index].start, tempo: bar.tempo ?? payload.tempo }];
+    const perBar = transportBarTicks(bar.signature), sixteenths = perBar / 2, each = times[index].length / sixteenths, [at, of] = bar.rampBar;
+    return Array.from({ length: sixteenths }, (_, step) => ({ tick: times[index].start + Math.round(step * each), tempo: tempoAtTick(bar, payload.tempo, at * perBar + step * 2, of * perBar) }));
+  }) : [{ tick: 0, tempo: payload.tempo }];
+  const tempoChanges = tempos.flatMap((mark, index) => (index > 0 && tempoEvent(0, mark.tempo).data.join() !== tempoEvent(0, tempos[index - 1].tempo).data.join() ? [tempoEvent(mark.tick, mark.tempo)] : []));
+  const trackChunks: number[][] = [buildTempoTrack(tempos[0].tempo, markers, changes.length ? changes : undefined, tempoChanges)];
 
   const nonDrumChannels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
   activeSynths.forEach((lane, index) => {

@@ -8,6 +8,7 @@ import { audibleLanes, entryStartTick, sceneAtTick, sceneDrumState, songLengthTi
 import { localService } from '../services/localService';
 import { LIVE_LEAD_SECONDS, liveTransport } from '../services/liveSession';
 import { barSteps, barTicks, drumBars, laneBars } from '../services/patternLength';
+import { ramps, startTempo, tempoAtTick } from '../services/tempoRamp';
 import { contextTimeAtWall, guestLink, wallAtContextTime } from '../services/guests';
 import { playhead } from '../services/playhead';
 import { rampAt, rampSubs, stepSends, stepVoiceParams } from '../services/automation';
@@ -212,13 +213,26 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
   // How fast a tick of the transport plays (roadmap 17): the tempo of the scene it falls in, which is
   // the open scene's in scene mode and the song's scene there in song mode, or the project's for a
   // scene with none of its own. The count-in is at the tempo of the scene the music starts with.
+  // A scene whose tempo moves (tempoTo, stage 5 of docs/PROJECT_AUTOMATION_PLAN.md) is asked where in
+  // a pass through it the tick falls, as an export does (tempoRamp.ts).
   const tempoAt = (counted: number) => {
     // Following another device's clock, its tempo is the only one.
     if (externalTempoRef.current !== null) return externalTempoRef.current;
-    const own = (sceneId: string | undefined) => (sceneId ? scenesRef.current.find(scene => scene.id === sceneId)?.tempo : undefined) ?? globalTempoRef.current;
-    if (playModeRef.current !== 'song') return own(currentSceneIdRef.current);
-    const tick = Math.max(0, counted - countInRef.current.ticks);
-    return own(sceneAtTick(songRef.current, songStartTickRef.current + tick, sceneLengthRef.current, signatureOfRef.current)?.sceneId);
+    const paceOf = (sceneId: string | undefined) => (sceneId ? scenesRef.current.find(scene => scene.id === sceneId) : undefined);
+    const tick = counted - countInRef.current.ticks;
+    if (playModeRef.current !== 'song') {
+      const sceneId = currentSceneIdRef.current, pace = paceOf(sceneId);
+      if (!ramps(pace) || tick < 0) return startTempo(pace, globalTempoRef.current);
+      const perBar = barTicks(signatureOfRef.current(sceneId)), anchor = barAnchorRef.current, bars = Math.max(1, sceneLengthRef.current(sceneId));
+      const from = anchor.perBar === perBar ? anchor : { tick: 0, bar: 0, perBar };
+      const bar = from.bar + Math.floor((tick - from.tick) / perBar), inBar = (((tick - from.tick) % perBar) + perBar) % perBar;
+      return tempoAtTick(pace, globalTempoRef.current, (((bar % bars) + bars) % bars) * perBar + inBar, bars * perBar);
+    }
+    const position = sceneAtTick(songRef.current, songStartTickRef.current + Math.max(0, tick), sceneLengthRef.current, signatureOfRef.current);
+    const pace = paceOf(position?.sceneId);
+    if (!position || !ramps(pace) || tick < 0) return startTempo(pace, globalTempoRef.current);
+    const perBar = barTicks(signatureOfRef.current(position.sceneId));
+    return tempoAtTick(pace, globalTempoRef.current, position.bar * perBar + position.tick, Math.max(1, sceneLengthRef.current(position.sceneId)) * perBar);
   };
   // The audio tracks' clips (docs/TIMELINE_PLAN.md), in song mode only. The first tick played starts
   // whatever is under way part through; after it, each clip starts on its own tick. Its recording
@@ -230,7 +244,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     const length = songLengthTicks(songRef.current, sceneLengthRef.current, signatureOfRef.current);
     if (length <= 0) return;
     const songTick = counted % length;
-    const tempoOf = (sceneId: string) => scenesRef.current.find(scene => scene.id === sceneId)?.tempo;
+    const tempoOf = (sceneId: string) => scenesRef.current.find(scene => scene.id === sceneId);
     const secondsAt = (at: number) => songSecondsAt(songRef.current, at, sceneLengthRef.current, signatureOfRef.current, globalTempoRef.current, tempoOf);
     const cues = clipsPrimedRef.current ? clipsStarting(tracks, songTick) : clipsSounding(tracks, secondsAt(songTick), secondsAt);
     clipsPrimedRef.current = true;

@@ -229,6 +229,16 @@ const cases: Case[] = [
       assert.equal('tempo' in service.snapshot().scenes[0], false);
     },
   }),
+  sceneChange('a scene is given a tempo to move to, and anything that is not a tempo takes it away', {
+    type: 'scene.tempoTo', arrange: twoScenes,
+    body: (ids: any) => ({ sceneId: ids.first, tempoTo: 140 }),
+    check: (result, service, ids) => {
+      assert.deepEqual(result.events[0].data.scenes.map((scene: any) => scene.tempoTo), [140, undefined]);
+      assert.equal(result.events[0].data.currentSceneId, ids.second, 'it does not open the scene');
+      ok(service.setSceneTempoTo(ids.first, Number.NaN));
+      assert.equal('tempoTo' in service.snapshot().scenes[0], false);
+    },
+  }),
   sceneChange('the open scene is given effects automation for some steps, held to the knob\'s range, and a null takes a value off', {
     type: 'scene.fxAutomation', arrange: twoScenes,
     body: { key: 'delay.feedback', steps: [0, 3, 4], values: [.5, 9, null] },
@@ -343,6 +353,10 @@ const cases: Case[] = [
   {
     type: 'scene.tempo', title: 'a scene that does not exist cannot be given a tempo',
     body: { sceneId: 'nope', tempo: 90 }, status: 400, error: 'That scene is not in the project.',
+  },
+  {
+    type: 'scene.tempoTo', title: 'a scene that does not exist cannot be given a tempo to move to',
+    body: { sceneId: 'nope', tempoTo: 90 }, status: 400, error: 'That scene is not in the project.',
   },
   sceneChange('one drum row of the open scene is put into another scene, and the rest of that scene is left', {
     type: 'scene.copyPart',

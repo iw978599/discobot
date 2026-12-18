@@ -58,16 +58,34 @@ export function onBeat(signature: unknown, stepInBar: number, perBar: number = b
 // When each bar of a run of bars starts and how long it lasts, in seconds. `whole` is how long a
 // whole note lasts, which is a bar of 4/4: a run of 4/4 bars is that length over and over, as it
 // was before a bar could be any other length.
-export interface BarTime { start: number; duration: number }
+// `ticks`, only for a bar whose tempo moves as it plays (a scene's tempoTo, tempoRamp.ts), is when each
+// of its ticks starts, in seconds from the bar's start, with the bar's end last.
+export interface BarTime { start: number; duration: number; ticks?: number[] }
 // `scales` stretches a bar played at another tempo than the project's (a scene's own, roadmap 17):
 // the project's tempo over the bar's. Bars at the project's tempo come out exactly as they did.
-export function barTimes(signatures: unknown[], whole: number, scales: number[] = []): BarTime[] {
+// `tickScales` does the same tick by tick for a bar whose tempo moves.
+export function barTimes(signatures: unknown[], whole: number, scales: number[] = [], tickScales: Array<number[] | undefined> = []): BarTime[] {
   let sixteenths = 0;
   return signatures.map((signature, bar) => {
+    const moving = tickScales[bar];
+    if (moving) {
+      const ticks = [0];
+      for (const scale of moving) ticks.push(ticks[ticks.length - 1] + whole / 32 * scale);
+      const duration = ticks[ticks.length - 1], time = { start: sixteenths / 16 * whole, duration, ticks };
+      sixteenths += duration / whole * 16;
+      return time;
+    }
     const steps = barSteps(signature) * (scales[bar] ?? 1), time = { start: sixteenths / 16 * whole, duration: steps / 16 * whole };
     sixteenths += steps;
     return time;
   });
+}
+// Seconds to a point `fraction` of the way through a bar, from the start of the bars. In a bar whose
+// tempo moves, a step lasts as long as its ticks; past the bar's end it goes on at its last tick's pace.
+export function timeInBar(time: BarTime, fraction: number): number {
+  if (!time.ticks) return time.start + fraction * time.duration;
+  const count = time.ticks.length - 1, at = fraction * count, tick = Math.min(count - 1, Math.max(0, Math.floor(at)));
+  return time.start + time.ticks[tick] + (time.ticks[tick + 1] - time.ticks[tick]) * (at - tick);
 }
 // How long a run of bars is, counted in whole notes: its length in bars when they are all 4/4.
 export const wholeNotes = (signatures: unknown[]): number => signatures.reduce<number>((sum, signature) => sum + barSteps(signature), 0) / 16;
@@ -204,6 +222,8 @@ export function sceneBar(scene: Scene, bar: number): Scene {
     ...(scene.color ? { color: scene.color } : {}),
     ...(scene.signature ? { signature: scene.signature } : {}),
     ...(scene.tempo !== undefined ? { tempo: scene.tempo } : {}),
+    // A tempo that moves through the scene is cut at the same place, by saying which bar this is.
+    ...(scene.tempoTo !== undefined ? { tempoTo: scene.tempoTo, rampBar: [bar % sceneBars(scene), sceneBars(scene)] as [number, number] } : {}),
     ...(scene.guestMix ? { guestMix: scene.guestMix } : {}),
     // A lane's own sound in the scene is the scene's, in every bar of it.
     ...(scene.sounds ? { sounds: scene.sounds } : {}),

@@ -474,6 +474,11 @@ export interface Scene {
   // how fast this scene plays, in beats a minute, so a song can slow for its break. Absent means the
   // project's tempo, as every scene had before there was a choice.
   tempo?: number;
+  // the tempo the scene reaches on its last sixteenth, moving to it in even steps from `tempo` (or the
+  // project's) on its first (docs/PROJECT_AUTOMATION_PLAN.md, stage 5). Absent means one tempo throughout.
+  tempoTo?: number;
+  // only on a bar cut by sceneBar from a scene whose tempo moves: which bar of the pass it is, and of how many
+  rampBar?: [number, number];
   // steps per synth lane id; a missing lane is silent in this scene
   lanes: Record<number, SequencerStep[]>;
   // an added row is absent in a scene saved before it was added, and silent there
