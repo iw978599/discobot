@@ -38,7 +38,7 @@ test('the visualizer opens in a window of its own, changes picture from the keyb
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('discobot_browser_project_v1') || '{}').name)).toBe('Edge of the Room');
   }
   await page.getByRole('button', { name: /Play All/ }).click();
-  for (const name of ['Kaleidoscope', 'Plasma', 'Tunnel', 'Rainbow Bars', 'Liquid Scope']) {
+  for (const name of ['Kaleidoscope', 'Plasma', 'Tunnel', 'Warp Speed', 'Vortex', 'Rainbow Bars', 'Liquid Scope']) {
     await popup.keyboard.press('ArrowRight');
     await expect(picture).toHaveAttribute('aria-label', `Visualizer: ${name}`);
     await page.waitForTimeout(1500);
