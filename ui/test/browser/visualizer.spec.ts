@@ -36,7 +36,9 @@ test('the visualizer opens in a window of its own, changes picture from the keyb
   for (const name of ['Kaleidoscope', 'Plasma', 'Tunnel', 'Rainbow Bars', 'Liquid Scope']) {
     await popup.keyboard.press('ArrowRight');
     await expect(picture).toHaveAttribute('aria-label', `Visualizer: ${name}`);
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(1500);
+    // A picture of each, kept with the run's results, to be looked at: the test does not judge them.
+    await popup.screenshot({ path: testInfo.outputPath(`visualizer-${name.toLowerCase().replace(' ', '-')}.png`) });
   }
   const drawn = await popup.evaluate(() => { const canvas = document.querySelector('canvas')!; return canvas.width > 0 && canvas.height > 0; });
   expect(drawn).toBe(true);
