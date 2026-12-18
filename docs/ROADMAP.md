@@ -1346,6 +1346,10 @@ Replaced on 2026-10-19 by "The plan from here" at the top of this file.
   or LinnDrum recordings were found with a clear licence from whoever made
   them.
 
+## Asked for on 2026-12-18
+
+- **A pop-out visualizer, "psychedelic as hell"**: the Visualizer button under the mixer's scope opens five moving pictures of the mix (Kaleidoscope, Plasma, Tunnel, Rainbow Bars, Liquid Scope) in a window of its own, always on top in Chrome and Edge. Built; the pictures are not seen on this machine and nothing strobes on purpose.
+
 ## Asked for on 2026-11-05
 
 - **Select a drum hit without removing it**: Shift+click on a drum step now

@@ -1,0 +1,4 @@
+/* The mixer's Visualizer button, under the scope, and what is said when the window could not open. */
+.visualizer-open { display: flex; flex-direction: column; gap: 4px; }
+.visualizer-open .rack-btn { width: 100%; }
+.visualizer-trouble { font-family: var(--sentence-font); font-size: var(--type-caption); color: var(--danger-word); }
