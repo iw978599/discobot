@@ -72,7 +72,8 @@ export class VisualizerScenes {
     pen.fillRect(0, 0, width, height);
     pen.globalCompositeOperation = 'source-over';
     pen.globalAlpha = keep;
-    if (hueShift) pen.filter = `hue-rotate(${hueShift}deg) saturate(1.3)`;
+    // Only the hue: saturating as well, frame after frame, pressed every colour into flat red and green.
+    if (hueShift) pen.filter = `hue-rotate(${hueShift}deg)`;
     pen.translate(width / 2, height / 2);
     pen.rotate(turn);
     pen.scale(zoom, zoom);
@@ -82,7 +83,7 @@ export class VisualizerScenes {
 
   // The wave as a ring of petals, mirrored into eight slices that turn, over a trail that zooms in on the beat.
   private kaleidoscope({ width, height, bass, sound, pace }: Frame) {
-    this.feedback(width, height, 1.018 + 0.05 * sound.beat.pulse * pace, 0.012 * pace + 0.03 * bass * pace, 0.955, 9 * pace);
+    this.feedback(width, height, 1.018 + 0.05 * sound.beat.pulse * pace, 0.012 * pace + 0.03 * bass * pace, 0.93, 9 * pace);
     const { pen } = this, wave = sound.wave, span = Math.min(wave.length, 256), size = Math.min(width, height);
     pen.save();
     pen.translate(width / 2, height / 2);
@@ -97,9 +98,9 @@ export class VisualizerScenes {
         if (slice % 2) pen.scale(1, -1);
         const hue = (this.hue + slice * 45 + ring * 150) % 360;
         pen.strokeStyle = `hsla(${hue}, 100%, 62%, 0.95)`;
-        pen.fillStyle = `hsla(${(hue + 60) % 360}, 100%, 55%, 0.12)`;
+        pen.fillStyle = `hsla(${(hue + 60) % 360}, 100%, 45%, 0.08)`;
         pen.shadowColor = `hsl(${hue}, 100%, 60%)`;
-        pen.shadowBlur = size / 30;
+        pen.shadowBlur = size / 50;
         pen.beginPath();
         pen.moveTo(0, 0);
         for (let i = 0; i < span; i++) {
@@ -107,7 +108,10 @@ export class VisualizerScenes {
           pen.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
         }
         pen.closePath();
+        // The fill is laid over, not added: added up through the trail it burned the middle white.
+        pen.globalCompositeOperation = 'source-over';
         pen.fill();
+        pen.globalCompositeOperation = 'lighter';
         pen.stroke();
         pen.restore();
       }
@@ -192,7 +196,7 @@ export class VisualizerScenes {
 
   // The wave as a thick glowing line, smeared outward into a trail of turning colour.
   private liquidScope({ width, height, sound, pace }: Frame) {
-    this.feedback(width, height, 1.02 + 0.03 * sound.beat.pulse * pace, 0.004 * pace, 0.92, 12 * pace);
+    this.feedback(width, height, 1.02 + 0.03 * sound.beat.pulse * pace, 0.004 * pace, 0.88, 12 * pace);
     const { pen } = this, wave = sound.wave;
     let start = 0;
     const span = Math.min(wave.length >> 1, 512);
