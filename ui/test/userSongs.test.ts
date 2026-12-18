@@ -116,3 +116,15 @@ test('a description from the server is text, trimmed and capped, and a server wi
     globalThis.fetch = realFetch;
   }
 });
+
+// A person's page reads a song to play it without opening the projects (2026-12-17: Play said every song was damaged).
+test('a song is read on a page that never opened the projects, once it is given the defaults', async () => {
+  const { setup } = await import('./helpers/store.ts');
+  const { LocalProjectService } = await import('../src/services/localService.ts');
+  const { DEFAULT_DRUM_FX, DEFAULT_EFFECTS_LOOP, DEFAULT_PARAMS, createDefaultDrumState } = await import('../src/studio/studioState.ts');
+  const file = setup().exportProject();
+  const fresh = new LocalProjectService();
+  fresh.setDefaults({ synthParams: DEFAULT_PARAMS, drumState: createDefaultDrumState(), effectsLoop: DEFAULT_EFFECTS_LOOP, drumFx: DEFAULT_DRUM_FX });
+  const read = fresh.readProjectFile(file);
+  assert.ok(read.ok, read.ok ? '' : read.error);
+});

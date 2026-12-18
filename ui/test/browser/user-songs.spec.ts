@@ -156,6 +156,8 @@ test('a person\'s page says so when the server is down or does not have such pag
 });
 
 test('a song has a description, can be left off a person\'s page and put in an order, and plays from the list', async ({ page, browser }, testInfo) => {
+  // Two accounts' worth of steps, and two songs rendered to play them.
+  test.setTimeout(120_000);
   const baseURL = String(testInfo.project.use.baseURL);
 
   await more(page);

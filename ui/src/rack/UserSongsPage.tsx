@@ -3,6 +3,7 @@ import { AccountError, accountsEnabled, songsApi, type UserSongs } from '../serv
 import { SHORT_PREFIX } from '../services/shareLink';
 import { localService } from '../services/localService';
 import { renderProjectWav } from '../services/renderSong';
+import { DEFAULT_DRUM_FX, DEFAULT_EFFECTS_LOOP, DEFAULT_PARAMS, createDefaultDrumState } from '../studio/studioState';
 import './rack.css';
 
 const day = (time: number) => new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' });
@@ -42,6 +43,8 @@ export default function UserSongsPage({ username }: { username: string }) {
       // The same request opening the song's own link makes: it needs no account and sends none.
       const page = await songsApi.get(code);
       if (press.current !== mine) return;
+      // This page never opens the projects, so the store has not been given the defaults a song is read against.
+      localService.setDefaults({ synthParams: DEFAULT_PARAMS, drumState: createDefaultDrumState(), effectsLoop: DEFAULT_EFFECTS_LOOP, drumFx: DEFAULT_DRUM_FX });
       const read = localService.readProjectFile(page.project);
       if (!read.ok) throw new Error(read.error);
       setPlaying({ code, stage: 'rendering' });
@@ -110,7 +113,7 @@ export default function UserSongsPage({ username }: { username: string }) {
                   </a>
                   <button
                     className={playing?.code === song.code ? 'rack-btn go on' : 'rack-btn go'}
-                    aria-label={`${playing?.code === song.code ? 'Stop' : 'Play'} ${song.title}`}
+                    aria-label={`${playing?.code === song.code ? 'Stop' : 'Play'} ${song.title}`}
                     onClick={() => { void play(song.code); }}
                   >
                     {playing?.code !== song.code ? '▶ Play' : playing.stage === 'playing' ? '■ Stop' : playing.stage === 'fetching' ? 'Fetching…' : 'Preparing…'}

@@ -101,6 +101,10 @@ export class LocalProjectService {
   // How long edits go on before another version is kept. Public so tests need not wait.
   versionIntervalMs = VERSION_INTERVAL_MS;
 
+  // The defaults a song is read against (readProjectFile) on a page that never opens the projects, such as a
+  // person's page of published songs: nothing is loaded and nothing will be saved.
+  setDefaults(defaults: Defaults) { this.defaults ??= clone(defaults); }
+
   initialize(defaults: Defaults) {
     if (this.state) return;
     this.defaults = clone(defaults);
