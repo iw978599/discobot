@@ -4,7 +4,8 @@ import { EXTRA_DRUMS } from '@discobot/engine';
 import { expandDrumStep, seededRandom, swingLate } from '../services/drumScheduling';
 import { hitSettings } from '../services/drumAutomation';
 import { swingSteps, type SwingGrid } from '../services/grooves';
-import { automationControlChanges } from '../services/automationMidi';
+import { automationControlChanges, songControlChanges, withoutKeys } from '../services/automationMidi';
+import { laneEnvelopeKeys, type SongAutomation } from '../services/songAutomation';
 import { barSteps, beatStarts, signatureFraction, timeSignature } from '../services/patternLength';
 
 interface MidiSynthLane {
@@ -31,6 +32,8 @@ interface MidiExportPayload {
   bars?: Array<{ name: string; lanes: Record<number, SequencerStep[]>; drumState: DrumState; signature?: unknown; tempo?: number;
     // each lane's automation in the bar, and which of its parameters glide (written as controller messages)
     laneAutomation?: Record<number, Automation>; laneAutomationRamps?: Record<number, string[]> }>;
+  // The song's envelopes, written as controller messages on each lane's channel; only a song's own `bars` use them.
+  songAutomation?: SongAutomation;
 }
 
 interface MidiEvent {
@@ -192,9 +195,9 @@ function buildTempoTrack(tempo: number, markers: MidiEvent[] = [], signatures: M
 }
 
 // `bars` is the lane's steps for each bar in turn.
-function buildSynthTrack(id: number, bars: SequencerStep[][], channel: number, times: BarTicks, swing = 0, grid: SwingGrid = 16, automation: Array<{ automation?: Automation; ramps?: readonly string[] }> = []): number[] {
+function buildSynthTrack(id: number, bars: SequencerStep[][], channel: number, times: BarTicks, swing = 0, grid: SwingGrid = 16, automation: Array<{ automation?: Automation; ramps?: readonly string[] }> = [], extra: Array<{ tick: number; data: number[] }> = []): number[] {
   // Controller messages come before the notes, so at one tick a note starts on the step's value.
-  const events: MidiEvent[] = [textMetaEvent(0, `Synth ${id}`), ...automationControlChanges(channel, bars.map((steps, bar) => ({ steps: steps.length, ...times[bar], ...automation[bar] })))];
+  const events: MidiEvent[] = [textMetaEvent(0, `Synth ${id}`), ...automationControlChanges(channel, bars.map((steps, bar) => ({ steps: steps.length, ...times[bar], ...automation[bar] }))), ...extra];
   const random = seededRandom(2);
   bars.forEach((steps, bar) => {
     const ticksPerStep = times[bar].length / Math.max(1, steps.length);
@@ -280,7 +283,11 @@ export function createMidiFile(payload: MidiExportPayload): Uint8Array {
   activeSynths.forEach((lane, index) => {
     const channel = nonDrumChannels[index % nonDrumChannels.length];
     const automation = payload.bars ? payload.bars.map(bar => ({ automation: bar.laneAutomation?.[lane.id], ramps: bar.laneAutomationRamps?.[lane.id] })) : [{ automation: lane.pattern.automation, ramps: lane.pattern.automationRamps }];
-    trackChunks.push(buildSynthTrack(lane.id, laneBars(lane), channel, times, lane.swing ? payload.drumSwing ?? 0 : 0, payload.drumSwingGrid, automation));
+    // A song's envelope replaces the scenes' automation of its parameter, so that one is left out of the file.
+    const envelopes = payload.bars ? payload.songAutomation : undefined, enveloped = laneEnvelopeKeys(envelopes, lane.id);
+    const own = enveloped.length ? automation.map(bar => ({ ...bar, automation: withoutKeys(bar.automation, enveloped) })) : automation;
+    const song = payload.bars && envelopes ? songControlChanges(channel, lane.id, envelopes, payload.bars.map(bar => bar.signature), times) : [];
+    trackChunks.push(buildSynthTrack(lane.id, laneBars(lane), channel, times, lane.swing ? payload.drumSwing ?? 0 : 0, payload.drumSwingGrid, own, song));
   });
 
   trackChunks.push(buildDrumTrack(payload.bars ? payload.bars.map(bar => bar.drumState) : [payload.drumState], payload.drumSwing, payload.drumMasterVolume, times, payload.drumSwingGrid));

@@ -8,6 +8,7 @@ import { saveSample } from '../services/sampleStore';
 import { loadRecording } from '../services/clipRecordings';
 import { sessionRecorder } from '../services/sessionRecorder';
 import { MAX_CLIP_SECONDS, type ClipPatch, type TrackPatch } from '../services/audioTracks';
+import type { SongPoint } from '../services/songAutomation';
 import type { StudioCore } from './useStudioCore';
 
 export function useStudioTracks(core: StudioCore) {
@@ -82,5 +83,19 @@ export function useStudioTracks(core: StudioCore) {
   const handleClipRemove = useCallback((clipId: string) => {
     localService.removeClip(clipId);
   }, []);
-  return { handleTrackChange, handleAddTrack, handleRemoveTrack, handleAddRecording, handleRecordSession, handleClipChange, handleClipRemove };
+  // Automation laid along the song. An edit of the same envelope within a moment of the last (arrow keys on a point)
+  // is one undo step; a drag is one edit when it is let go.
+  const handleAddSongAutomation = useCallback((target: string) => {
+    const result = localService.addSongAutomation(target);
+    if (!result.ok) { setStorageError(result.error); return null; }
+    return result.value.songAutomation.at(-1)?.id ?? null;
+  }, []);
+  const handleSongAutomationChange = useCallback((id: string, patch: { points?: SongPoint[]; target?: string }, run = false) => {
+    if (run) localService.undoAs(`song-automation:${id}`);
+    localService.changeSongAutomation(id, patch);
+  }, []);
+  const handleRemoveSongAutomation = useCallback((id: string) => {
+    localService.removeSongAutomation(id);
+  }, []);
+  return { handleTrackChange, handleAddTrack, handleRemoveTrack, handleAddRecording, handleRecordSession, handleClipChange, handleClipRemove, handleAddSongAutomation, handleSongAutomationChange, handleRemoveSongAutomation };
 }

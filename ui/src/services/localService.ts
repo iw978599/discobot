@@ -11,6 +11,7 @@ import { record, number, clone, matchesShape, sanitizePattern, sanitizeSynthPara
 import type { Applied, DeepPartial, DrumFxState, GuestPatch, OpNotice, OpResult, Operation, Origin, Outcome } from './projectOps';
 import { UndoHistory } from './undoHistory';
 import { swingGridOf, type SwingGrid } from './grooves';
+import { sanitizeSongAutomation, type SongAutomation, type SongPoint } from './songAutomation';
 import { sanitizeAudioTracks, type AudioClip, type AudioTrack, type ClipPatch, type TrackPatch } from './audioTracks';
 import { commitScene, ensureScenes, newLane, openSignature, reducers, sceneMessage, settleSounds, type ReducerContext } from './projectReducers';
 
@@ -40,6 +41,8 @@ type State = Defaults & {
   drumSwingGrid?: 8;
   // Audio tracks on the timeline (`services/audioTracks.ts`). Absent: none.
   audioTracks?: AudioTrack[];
+  // Automation laid along the song (`services/songAutomation.ts`). Absent: none.
+  songAutomation?: SongAutomation;
   // The order the lanes are shown in (`laneOrderOf`). Absent: 1 to 5.
   laneOrder?: number[];
   // The lanes' patterns and the drum grid above are the scene being edited. Its entry in
@@ -207,6 +210,8 @@ export class LocalProjectService {
     if (swingGridOf(parsed.drumSwingGrid) === 8) state.drumSwingGrid = 8;
     const audioTracks = sanitizeAudioTracks(parsed.audioTracks);
     if (audioTracks) state.audioTracks = audioTracks;
+    const songAutomation = sanitizeSongAutomation(parsed.songAutomation, synths.map(lane => lane.synthId));
+    if (songAutomation) state.songAutomation = songAutomation;
     if (scenes) {
       state.scenes = scenes;
       state.currentSceneId = currentSceneId;
@@ -820,6 +825,7 @@ export class LocalProjectService {
     if (!('laneOrder' in content)) delete state.laneOrder;
     if (!('drumSwingGrid' in content)) delete state.drumSwingGrid;
     if (!('audioTracks' in content)) delete state.audioTracks;
+    if (!('songAutomation' in content)) delete state.songAutomation;
     this.persist();
     this.emit('restored', this.snapshot());
   }
@@ -908,6 +914,10 @@ export class LocalProjectService {
   addClip(trackId: string, clip: Omit<AudioClip, 'id'> & { id?: string }) { return this.apply({ type: 'clip.add', trackId, clip: { ...clip, id: clip.id ?? crypto.randomUUID() } }); }
   changeClip(clipId: string, patch: ClipPatch & { trackId?: string }) { return this.apply({ type: 'clip.patch', clipId, patch }); }
   removeClip(clipId: string) { return this.apply({ type: 'clip.remove', clipId }); }
+  // Automation laid along the song. A new envelope's id is made here, so every browser in a live session makes the same one.
+  addSongAutomation(target: string, id: string = crypto.randomUUID()) { return this.apply({ type: 'songAutomation.add', id, target }); }
+  changeSongAutomation(id: string, patch: { points?: SongPoint[]; target?: string }) { return this.apply({ type: 'songAutomation.patch', id, ...patch }); }
+  removeSongAutomation(id: string) { return this.apply({ type: 'songAutomation.remove', id }); }
   // Synchronous end to end: the sceneChanged event has been delivered, and the listeners have
   // written what they keep, before this returns. Song playback opens the playing scene with it
   // and reads the lanes on the next line.

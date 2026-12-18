@@ -27,6 +27,7 @@ import { DEFAULT_DRUM_FX, DEFAULT_EFFECTS_LOOP, DEFAULT_DRUM_KIT_ID, createDefau
 import type { SynthPreset, PlayMode, SynthState, ExportStatus } from './studioState';
 import type { SwingGrid } from '../services/grooves';
 import type { AudioTrack } from '../services/audioTracks';
+import type { SongAutomation } from '../services/songAutomation';
 import type { MidiOutChannels } from '../services/midiOutput';
 export type { PlayMode } from './studioState';
 
@@ -69,6 +70,8 @@ export function useStudioCore(engine: AudioEngine = audioEngine) {
   const [guests, setGuests] = useState<Guest[]>([]);
   // Audio tracks on the timeline (services/audioTracks.ts), as the store holds them.
   const [audioTracks, setAudioTracks] = useState<AudioTrack[]>([]);
+  // Automation laid along the song (services/songAutomation.ts), as the store holds it.
+  const [songAutomation, setSongAutomation] = useState<SongAutomation>([]);
   // Set while an export is playing the arrangement through to record its guests: how long it will take.
   const [guestRecording, setGuestRecording] = useState<number | null>(null);
   // An audio export in progress, or just finished. handleExportWav refuses a second while one is working.
@@ -167,6 +170,7 @@ export function useStudioCore(engine: AudioEngine = audioEngine) {
   const drumSwingRef = useRef(drumSwing);
   const drumSwingGridRef = useRef(drumSwingGrid);
   const audioTracksRef = useRef(audioTracks);
+  const songAutomationRef = useRef(songAutomation);
   const projectIdRef = useRef(projectId);
   const scenesRef = useRef(scenes);
   const currentSceneIdRef = useRef(currentSceneId);
@@ -262,6 +266,8 @@ export function useStudioCore(engine: AudioEngine = audioEngine) {
     guests,
     audioTracks,
     setAudioTracks,
+    songAutomation,
+    setSongAutomation,
     setGuests,
     guestRecording,
     setGuestRecording,
@@ -356,6 +362,7 @@ export function useStudioCore(engine: AudioEngine = audioEngine) {
     drumSwingRef,
     drumSwingGridRef,
     audioTracksRef,
+    songAutomationRef,
     projectIdRef,
     scenesRef,
     currentSceneIdRef,

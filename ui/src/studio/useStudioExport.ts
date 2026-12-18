@@ -21,7 +21,7 @@ export interface StudioExportNeeds {
 }
 
 export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
-  const { synthsRef, globalTempo, drumStateRef, audioTracksRef, scenesRef, songRef, sceneLengthRef, signatureOfRef, drumSwing, drumSwingGrid, drumMasterVolume, liveSceneRef, globalTempoRef, selectedDrumKitIdRef, drumFxRef, effectsLoopRef, drumSamplesRef, synthSamplesRef, cymbalsRef, currentArrangementRef, guestsRef, handedByBarRef, playModeRef, songStartEntryRef, handleGlobalPlayStopRef, setGuestRecording, setPlayMode, setSongStartEntry, exportingRef, doneTimerRef, setExportStatus, setStorageError } = core;
+  const { synthsRef, globalTempo, drumStateRef, audioTracksRef, songAutomationRef, scenesRef, songRef, sceneLengthRef, signatureOfRef, drumSwing, drumSwingGrid, drumMasterVolume, liveSceneRef, globalTempoRef, selectedDrumKitIdRef, drumFxRef, effectsLoopRef, drumSamplesRef, synthSamplesRef, cymbalsRef, currentArrangementRef, guestsRef, handedByBarRef, playModeRef, songStartEntryRef, handleGlobalPlayStopRef, setGuestRecording, setPlayMode, setSongStartEntry, exportingRef, doneTimerRef, setExportStatus, setStorageError } = core;
   const { songArrangement } = needs;
   const handleExportMidi = useCallback(() => {
     const synthLanes = synthsRef.current
@@ -62,6 +62,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
         tempo: globalTempoRef.current, drumSwing, drumSwingGrid, drumMasterVolume, drumState: kit,
         synthLanes: synthsRef.current.filter((entry) => entry.pattern).map((entry) => ({ id: entry.id, pattern: clonePattern(entry.pattern!), muted: false, solo: false, swing: entry.swing })),
         bars: bars.map(scene => ({ name: scene.name, signature: scene.signature, tempo: scene.tempo, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, kit) })),
+        ...(songAutomationRef.current.length > 0 ? { songAutomation: songAutomationRef.current } : {}),
       },
       `discobot-song-${Date.now()}.mid`
     );
@@ -134,6 +135,8 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
       const trackTakes = renderTrackTakes(tracks, recordings, secondsOf, Math.ceil(end * EXPORT_RATE), EXPORT_RATE);
       if (trackTakes.length > 0) arrangement = { ...arrangement, trackTakes };
     }
+    // The song's envelopes play in a song's own bars only: a scene, a loop and stems have none.
+    if (wholeSong && songAutomationRef.current.length > 0) arrangement = { ...arrangement, songAutomation: songAutomationRef.current };
     arrangement = leaveOutHanded(arrangement, handedByBarRef.current);
     if (kind === 'stems') await downloadStemsZip(arrangement, (done, total, fraction) => onProgress(fraction, `file ${done + 1} of ${total}`));
     else await downloadArrangementWav(arrangement, { ...(loop ? { loop: true } : {}), onProgress: fraction => onProgress(fraction) });

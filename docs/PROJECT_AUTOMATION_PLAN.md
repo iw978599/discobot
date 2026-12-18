@@ -63,6 +63,55 @@ it is built. How far it has got is at the end.
 - A browser spec: draw a value, play, read the engine's parameter (wrap `AudioContext` as
   `audio-load.spec.ts` does), and undo.
 
+## Stage 6: automation laid along the song
+
+Automation that belongs to the song rather than to a scene's pattern: a line through points, drawn on the song's Timeline, for
+one lane parameter or one shared-effects knob. Built after tempo changes inside a scene (stage 5, on another branch).
+
+### Decisions (the coordinator's; the owner may change them)
+
+- **Stored** as `songAutomation` on the project, beside `audioTracks`: `Array<{ id, target, points: Array<{ tick, value }> }>`
+  (`services/songAutomation.ts`). Absent means none and is never stored; `restoreContent` takes the key away as it does
+  `audioTracks`, so an older project loads, hashes and syncs as before (no `SCHEMA` bump: nothing in a lane's or the effects'
+  defaults changed). At most 8 envelopes, one to a target. A `target` is `lane:<laneId>:<key>` (a key in `AUTOMATABLE`, on a lane
+  that exists) or `fx:<key>` (a key in `FX_AUTOMATABLE`). Points are whole song ticks (32nd notes from the song's first beat,
+  as audio clips are placed), in order, one to a tick, at most 256, each value held to the parameter's range (rounded where it is
+  whole). A lane taken away takes its envelopes with it (`synth.remove`).
+- **A value at a tick** (`songAutomationAt`): a straight line between points, the first point's value before the first and the
+  last's after the last. An envelope with no points says nothing.
+- **Edited** by three typed operations, all undone and shared (live-session key `'songAutomation'`): `songAutomation.add`
+  (`{ id, target }`, the id made by the caller; refuses a malformed or taken id, a target that cannot be automated or is already
+  there, a ninth), `songAutomation.patch` (`{ id, points?, target? }`) and `songAutomation.remove`. A drag is one edit, made
+  when it is let go; a run of keyboard moves of one envelope is one undo step (`localService.undoAs('song-automation:<id>')`).
+- **Precedence**: in Song play mode only, an envelope replaces that parameter's scene automation and the lane's or effect's own
+  setting for the whole song. In Scene mode, and in a scene, loop or stems export, envelopes are ignored. The project's settings
+  never change.
+- **Read once a sixteenth**: a tick is held to the sixteenth it is in (`sixteenthOf`), whatever the lane's step size, so live
+  playback and export read the same values. The live scheduler (`useStudioTransport`, song mode) hands a lane's envelope values to
+  `stepVoiceParams` and `stepSends` as the `held` values (the way a knob being recorded plays) and the effects' to
+  `AudioEngine.automateEffects` at each sixteenth, which glides them; a lane with no envelope is sent exactly what it was. A Song
+  WAV hands `renderSynthBars`, `sendTimeline` and `fxTimeline` the same values (`songLaneOf`, `songFxOf`), so the sweep that was
+  heard is the one rendered. A Song MIDI writes a lane's envelope as controller messages (`AUTOMATION_CC`) at each sixteenth where
+  the controller's value changes, and leaves the scenes' automation of that parameter out; a parameter with no controller is
+  not written. The shared song page plays them too.
+- **Editing**: under the audio tracks on the Timeline, an Add Automation menu (a lane's parameters, then the effects' knobs,
+  each target once) and a row for each envelope as wide as the song (`EnvelopeRow`): click the row to add a point (snapped to a
+  sixteenth, two ticks, the value from the height), drag a point to move it, double-click it or press Delete to take it out; with
+  the keyboard Left and Right move it a sixteenth and Up and Down change its value by a fiftieth of the range. A point is a focusable
+  button named like "Synth 2 Cutoff point at bar 3, 1.2k".
+
+### Tests
+
+`songAutomation.test.ts` (the checks, the value at a tick, what is stored and carried, undo, live and export agreeing for a lane, its
+sends and the effects, a project without envelopes rendering as before, the Song MIDI), the cases in `storeEdits.test.ts` and
+`storeOps.test.ts`, and `song-automation.spec.ts` (written and parsed, left to GitHub's checks).
+
+### How far it has got
+
+- 2026-12-17: stage 6 built. Not verified by ear, and not run in a browser on this machine. Not done: a lane's knob on screen does
+  not follow an envelope while the song plays (stage 4 follows the pattern's automation only), the desk layout's Song view has no
+  envelope rows, and an envelope's line is straight in value (a cutoff does not glide by ratio between points).
+
 ## Not verified by these stages
 
 Sound is not verified by tests: say "not verified by ear".

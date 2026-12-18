@@ -110,6 +110,26 @@ const trackCases: Case[] = [
   { op: 'clip.remove', title: 'a clip is removed', arrange: withClip, run: (service, ctx) => service.removeClip(ctx.clip), ...tracked([{ id: 'id-1', name: 'Audio 1', volume: .8, clips: [] }]) },
   { op: 'clip.remove', title: 'a clip that does not exist cannot be removed', run: service => service.removeClip(NO_GUEST), status: 404, error: 'Clip not found' },
 ];
+// Automation laid along the song, through the typed helpers, which make each new id.
+const enveloped = (answer: unknown) => ({ answer: { songAutomation: answer }, event: 'songAutomationChanged' });
+const oneEnvelope = (service: LocalProjectService, target = 'lane:1:cutoff') => { const result = service.addSongAutomation(target); assert.ok(result.ok); return result.value.songAutomation[0].id; };
+const songAutomationCases: Case[] = [
+  { op: 'songAutomation.add', title: 'an envelope is added, with an id made for it', run: service => service.addSongAutomation('lane:1:cutoff'), ...enveloped([{ id: 'id-1', target: 'lane:1:cutoff', points: [] }]) },
+  { op: 'songAutomation.add', title: 'an effects knob can be automated too', run: service => service.addSongAutomation('fx:delay.mix'), ...enveloped([{ id: 'id-1', target: 'fx:delay.mix', points: [] }]) },
+  { op: 'songAutomation.add', title: 'something that cannot be automated is refused', run: service => service.addSongAutomation('lane:1:arpGate'), status: 400, error: 'That is not something an envelope can automate.' },
+  { op: 'songAutomation.add', title: 'a lane that is not there is refused', run: service => service.addSongAutomation('lane:5:cutoff'), status: 400, error: 'That is not something an envelope can automate.' },
+  { op: 'songAutomation.add', title: 'an id that is not one is refused', run: service => service.addSongAutomation('lane:1:cutoff', 'abc'), status: 400, error: 'That is not an id an envelope can have.' },
+  { op: 'songAutomation.add', title: 'a target that is already automated is refused', arrange: oneEnvelope, run: service => service.addSongAutomation('lane:1:cutoff'), status: 409, error: 'That is already automated along the song.' },
+  { op: 'songAutomation.add', title: 'an id that is taken is refused', arrange: oneEnvelope, run: (service, id) => service.addSongAutomation('lane:1:resonance', id), status: 409, error: 'That envelope is already in the project.' },
+  { op: 'songAutomation.add', title: 'a ninth envelope is refused', arrange: service => { for (const key of ['cutoff', 'resonance', 'attack', 'decay', 'release', 'sub', 'noise', 'level']) assert.ok(service.addSongAutomation(`lane:1:${key}`).ok); }, run: service => service.addSongAutomation('lane:1:pan'), status: 409, error: 'A song can hold 8 envelopes.' },
+  { op: 'songAutomation.patch', title: 'points are put in order, one to a tick, and held to the range', arrange: oneEnvelope, run: (service, id) => service.changeSongAutomation(id, wrong({ points: [{ tick: 64.4, value: 99999 }, { tick: 0, value: 1 }, { tick: 0, value: 500 }, { tick: -5, value: 'x' }, 'nope'] })), ...enveloped([{ id: 'id-1', target: 'lane:1:cutoff', points: [{ tick: 0, value: 500 }, { tick: 64, value: 20000 }] }]) },
+  { op: 'songAutomation.patch', title: 'an envelope is pointed at another parameter, and its points held to that range', arrange: service => { const id = oneEnvelope(service); assert.ok(service.changeSongAutomation(id, { points: [{ tick: 0, value: 5000 }] }).ok); return id; }, run: (service, id) => service.changeSongAutomation(id, { target: 'lane:1:resonance' }), ...enveloped([{ id: 'id-1', target: 'lane:1:resonance', points: [{ tick: 0, value: 20 }] }]) },
+  { op: 'songAutomation.patch', title: 'a target another envelope has is refused', arrange: service => { oneEnvelope(service); const second = service.addSongAutomation('lane:1:resonance'); assert.ok(second.ok); return second.value.songAutomation[1].id; }, run: (service, id) => service.changeSongAutomation(id, { target: 'lane:1:cutoff' }), status: 409, error: 'That is already automated along the song.' },
+  { op: 'songAutomation.patch', title: 'an envelope that does not exist cannot be changed', run: service => service.changeSongAutomation(NO_GUEST, { points: [] }), status: 404, error: 'Envelope not found' },
+  { op: 'songAutomation.remove', title: 'the last envelope removed leaves the project holding none', arrange: oneEnvelope, run: (service, id) => service.removeSongAutomation(id), ...enveloped([]), check: project => assert.equal('songAutomation' in project, false) },
+  { op: 'songAutomation.remove', title: 'an envelope that does not exist cannot be removed', run: service => service.removeSongAutomation(NO_GUEST), status: 404, error: 'Envelope not found' },
+  { op: 'synth.remove', title: 'a lane taken away takes its envelopes with it', arrange: service => { assert.ok(service.createLane(2).ok); assert.ok(service.addSongAutomation('lane:2:cutoff').ok); assert.ok(service.addSongAutomation('fx:delay.mix').ok); }, run: service => service.removeLane(2), answer: { synthId: 2 }, event: 'synthRemoved', check: project => assert.deepEqual(project.songAutomation.map((envelope: any) => envelope.target), ['fx:delay.mix']) },
+];
 const NO_STEP = 'Invalid drum step', NO_LANE = 'Unknown local operation', NO_BARS = 'A drum pattern is 1, 2, 4 or 8 bars long';
 const LANE_SETTINGS = { volume: .5, tone: .5, extra: .5, tune: 0, humanize: .35, pan: 0 };
 type LaneChange = { on?: number[]; settings?: object; [key: string]: unknown };
@@ -1020,6 +1040,7 @@ const cases: Case[] = [
   guestRemove('a guest that does not exist cannot be removed', { status: 404, error: 'Guest not found' }, service => { addGuest(service); return NO_GUEST; }),
 
   ...trackCases,
+  ...songAutomationCases,
   ...drumCases,
   ...effectCases,
   ...laneCases,

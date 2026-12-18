@@ -140,8 +140,11 @@ export const sanitizeFxRamps = (value: unknown) => sanitizeRamps(value, FX_AUTOM
 // which leaves the export graph exactly as it was. `perBar` is each bar's steps.
 export type FxTimeline = Array<{ time: number; values: FxValues }>;
 // A bar whose ramped knobs have values has RAMP_POINTS entries to a step, the glide's points; any other has one.
-export function fxTimeline(automation: Array<Automation | undefined>, perBar: number[], times: BarTime[], loop: EffectsLoopState, ramps: Array<readonly string[] | undefined> = []): FxTimeline {
-  const keys = FX_AUTOMATABLE.filter(key => automation.some(bar => bar?.[key]?.some(value => value !== null)));
+// `song` is the song's envelopes (songAutomation.ts, stage 6): the knobs they name and, for a step, their values, which
+// replace the scene's own and the project's for that knob. Without it the timeline is what it was.
+export interface FxSongValues { keys: readonly string[]; at: (bar: number, step: number) => FxValues }
+export function fxTimeline(automation: Array<Automation | undefined>, perBar: number[], times: BarTime[], loop: EffectsLoopState, ramps: Array<readonly string[] | undefined> = [], song?: FxSongValues): FxTimeline {
+  const keys = FX_AUTOMATABLE.filter(key => automation.some(bar => bar?.[key]?.some(value => value !== null)) || song?.keys.includes(key));
   if (keys.length === 0) return [];
   return automation.flatMap((bar, index) => {
     const { start, duration } = times[index], steps = perBar[index], each = duration / Math.max(1, steps);
@@ -150,7 +153,7 @@ export function fxTimeline(automation: Array<Automation | undefined>, perBar: nu
       const step = Math.floor(count / points), sub = count % points;
       return {
         time: start + step * each + sub * each / RAMP_POINTS,
-        values: Object.fromEntries(keys.map(key => [key, (ramps[index]?.includes(key) && bar?.[key] ? rampedValue(bar[key], step + sub / RAMP_POINTS, steps) : bar?.[key]?.[step]) ?? fxOwnValue(loop, key)])),
+        values: { ...Object.fromEntries(keys.map(key => [key, (ramps[index]?.includes(key) && bar?.[key] ? rampedValue(bar[key], step + sub / RAMP_POINTS, steps) : bar?.[key]?.[step]) ?? fxOwnValue(loop, key)])), ...song?.at(index, step) },
       };
     });
   });
