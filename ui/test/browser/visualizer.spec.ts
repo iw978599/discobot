@@ -31,7 +31,12 @@ test('the visualizer opens in a window of its own, changes picture from the keyb
   await expect(picture).toHaveAttribute('aria-label', 'Visualizer: Liquid Scope');
 
   // With music playing it keeps drawing without a fault on either page.
-  if (testInfo.project.name !== 'mobile-chromium') await page.getByRole('button', { name: 'Kick step 1', exact: true }).click();
+  // At full width a sample song gives the pictures real music to show; a phone only plays what is there.
+  if (testInfo.project.name !== 'mobile-chromium') {
+    await page.getByRole('region', { name: 'Starting points', exact: true }).getByRole('button', { name: 'A song to hear', exact: true }).click();
+    await page.getByRole('menu', { name: 'A song to hear', exact: true }).getByRole('menuitem').filter({ hasText: 'Edge of the Room' }).click();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('discobot_browser_project_v1') || '{}').name)).toBe('Edge of the Room');
+  }
   await page.getByRole('button', { name: /Play All/ }).click();
   for (const name of ['Kaleidoscope', 'Plasma', 'Tunnel', 'Rainbow Bars', 'Liquid Scope']) {
     await popup.keyboard.press('ArrowRight');

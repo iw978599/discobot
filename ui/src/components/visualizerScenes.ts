@@ -60,8 +60,9 @@ export class VisualizerScenes {
     else this.liquidScope(at);
   }
 
-  // The frame before drawn back over this one, zoomed and turned, and a little darker: the trail.
-  private feedback(width: number, height: number, zoom: number, turn: number, keep: number) {
+  // The frame before drawn back over this one, zoomed and turned, a little darker and its colours turned by
+  // `hueShift` degrees: the trail shimmers through the rainbow as it fades instead of going grey.
+  private feedback(width: number, height: number, zoom: number, turn: number, keep: number, hueShift = 0) {
     const { pen, trail, trailPen } = this;
     trailPen.globalCompositeOperation = 'copy';
     trailPen.drawImage(this.canvas, 0, 0);
@@ -71,6 +72,7 @@ export class VisualizerScenes {
     pen.fillRect(0, 0, width, height);
     pen.globalCompositeOperation = 'source-over';
     pen.globalAlpha = keep;
+    if (hueShift) pen.filter = `hue-rotate(${hueShift}deg) saturate(1.3)`;
     pen.translate(width / 2, height / 2);
     pen.rotate(turn);
     pen.scale(zoom, zoom);
@@ -80,25 +82,35 @@ export class VisualizerScenes {
 
   // The wave as a ring of petals, mirrored into eight slices that turn, over a trail that zooms in on the beat.
   private kaleidoscope({ width, height, bass, sound, pace }: Frame) {
-    this.feedback(width, height, 1.015 + 0.05 * sound.beat.pulse * pace, 0.012 * pace + 0.03 * bass * pace, 0.93);
-    const { pen } = this, wave = sound.wave, span = Math.min(wave.length, 256), radius = Math.min(width, height) * (0.18 + 0.12 * bass);
+    this.feedback(width, height, 1.018 + 0.05 * sound.beat.pulse * pace, 0.012 * pace + 0.03 * bass * pace, 0.955, 9 * pace);
+    const { pen } = this, wave = sound.wave, span = Math.min(wave.length, 256), size = Math.min(width, height);
     pen.save();
     pen.translate(width / 2, height / 2);
     pen.globalCompositeOperation = 'lighter';
-    pen.lineWidth = Math.max(1, width / 260);
-    for (let slice = 0; slice < 8; slice++) {
-      pen.save();
-      pen.rotate(this.spin + slice * TAU / 8);
-      if (slice % 2) pen.scale(1, -1);
-      pen.strokeStyle = `hsla(${(this.hue + slice * 45) % 360}, 100%, 60%, 0.85)`;
-      pen.beginPath();
-      for (let i = 0; i < span; i++) {
-        const angle = i / span * TAU / 8, r = radius * (1 + 1.6 * wave[i * Math.floor(wave.length / span)]);
-        const x = Math.cos(angle) * r, y = Math.sin(angle) * r;
-        if (i === 0) pen.moveTo(x, y); else pen.lineTo(x, y);
+    pen.lineJoin = 'round';
+    // Two rings of petals, the inner turning against the outer, each glowing in its own colours.
+    for (const [ring, reach, turn] of [[0, 0.16 + 0.14 * bass, 1], [1, 0.34 + 0.1 * bass, -0.6]] as const) {
+      pen.lineWidth = Math.max(1.5, width / (ring ? 200 : 140));
+      for (let slice = 0; slice < 8; slice++) {
+        pen.save();
+        pen.rotate(this.spin * turn + slice * TAU / 8);
+        if (slice % 2) pen.scale(1, -1);
+        const hue = (this.hue + slice * 45 + ring * 150) % 360;
+        pen.strokeStyle = `hsla(${hue}, 100%, 62%, 0.95)`;
+        pen.fillStyle = `hsla(${(hue + 60) % 360}, 100%, 55%, 0.12)`;
+        pen.shadowColor = `hsl(${hue}, 100%, 60%)`;
+        pen.shadowBlur = size / 30;
+        pen.beginPath();
+        pen.moveTo(0, 0);
+        for (let i = 0; i < span; i++) {
+          const angle = i / span * TAU / 8, r = size * reach * (1 + 1.8 * wave[i * Math.floor(wave.length / span)]);
+          pen.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
+        }
+        pen.closePath();
+        pen.fill();
+        pen.stroke();
+        pen.restore();
       }
-      pen.stroke();
-      pen.restore();
     }
     pen.restore();
   }
@@ -169,28 +181,35 @@ export class VisualizerScenes {
       for (let y = floor - block; y > floor - tall; y -= block + gap) pen.fillRect(x, y, w, block);
       pen.fillStyle = `hsla(${hue}, 100%, 55%, 0.22)`;
       pen.fillRect(x, floor + gap, w, tall * 0.35);
-      pen.fillStyle = `hsl(${(hue + 180) % 360}, 100%, 85%)`;
-      pen.fillRect(x, floor - bars.peaks[band] * floor * 0.95 - block, w, Math.max(2, block / 2));
+      // A cap only over a band that has sounded.
+      if (bars.peaks[band] > 0.02) {
+        pen.fillStyle = `hsl(${(hue + 180) % 360}, 100%, 85%)`;
+        pen.fillRect(x, floor - bars.peaks[band] * floor * 0.95 - block, w, Math.max(2, block / 2));
+      }
     }
     pen.restore();
   }
 
   // The wave as a thick glowing line, smeared outward into a trail of turning colour.
   private liquidScope({ width, height, sound, pace }: Frame) {
-    this.feedback(width, height, 1.02 + 0.03 * sound.beat.pulse * pace, 0.004 * pace, 0.9);
+    this.feedback(width, height, 1.02 + 0.03 * sound.beat.pulse * pace, 0.004 * pace, 0.92, 12 * pace);
     const { pen } = this, wave = sound.wave;
     let start = 0;
     const span = Math.min(wave.length >> 1, 512);
     for (let i = 1; i < span; i++) if (wave[i - 1] <= 0 && wave[i] > 0) { start = i; break; }
     pen.save();
-    pen.globalCompositeOperation = 'lighter';
-    pen.lineWidth = Math.max(2, width / 160);
     pen.lineJoin = 'round';
-    for (const [offset, flip] of [[0, 1], [120, -1]] as const) {
-      pen.strokeStyle = `hsla(${(this.hue + offset) % 360}, 100%, 60%, 0.9)`;
+    // Two lines, the second smaller and the other way up, each in its own colour; drawn over, not added, so where
+    // they cross they stay colours rather than adding up to white.
+    for (const [offset, flip, scale, thick] of [[180, -1, 0.6, 220], [0, 1, 1, 130]] as const) {
+      const hue = (this.hue + offset) % 360;
+      pen.lineWidth = Math.max(2, width / thick);
+      pen.strokeStyle = `hsl(${hue}, 100%, 58%)`;
+      pen.shadowColor = `hsl(${hue}, 100%, 55%)`;
+      pen.shadowBlur = width / 40;
       pen.beginPath();
       for (let i = 0; i < span; i++) {
-        const x = i / (span - 1) * width, y = height / 2 + flip * Math.max(-1, Math.min(1, wave[start + i] ?? 0)) * height * 0.42;
+        const x = i / (span - 1) * width, y = height / 2 + flip * scale * Math.max(-1, Math.min(1, wave[start + i] ?? 0)) * height * 0.42;
         if (i === 0) pen.moveTo(x, y); else pen.lineTo(x, y);
       }
       pen.stroke();
