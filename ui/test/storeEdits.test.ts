@@ -386,6 +386,35 @@ const cases: Case[] = [
       assert.notEqual(first.lanes[1], second.lanes[1], 'a copy, not the same steps shared');
     },
   }),
+  sceneChange('a lane\'s part is shared with another scene, and an edit to it afterwards is made in both', {
+    type: 'scene.link',
+    arrange: (service) => {
+      const ids = twoScenes(service);
+      const lane = service.snapshot().synths[0];
+      ok(service.writePattern(lane.synthId, lane.pattern.id, { steps: lane.pattern.steps.map((step: any, index: number) => (index === 2 ? { ...step, active: true, note: 'C3' } : step)) }));
+      return ids;
+    },
+    body: (ids: any) => ({ toSceneId: ids.first, synthId: 1, linkId: 'link-1' }),
+    check: (result, service) => {
+      const [first, second] = result.events[0].data.scenes;
+      assert.equal(first.lanes[1][2].note, 'C3');
+      assert.deepEqual([first.links, second.links], [{ 1: 'link-1' }, { 1: 'link-1' }]);
+      const lane = service.snapshot().synths[0];
+      ok(service.writePattern(lane.synthId, lane.pattern.id, { steps: lane.pattern.steps.map((step: any, index: number) => (index === 4 ? { ...step, active: true, note: 'D3' } : step)) }));
+      assert.equal(service.getScenes().scenes[0].lanes[1][4].note, 'D3', 'the other scene has the edit');
+    },
+  }),
+  sceneChange('a shared part stops being shared, in both scenes when only two had it', {
+    type: 'scene.unlink',
+    arrange: (service) => { const ids = twoScenes(service); ok(service.linkPart(ids.first, 1)); return ids; },
+    body: { synthId: 1 },
+    check: (result) => {
+      assert.deepEqual(result.events[0].data.scenes.map((scene: any) => scene.links), [undefined, undefined]);
+    },
+  }),
+  { type: 'scene.link', title: 'a part is not shared with the scene it is in', arrange: twoScenes, body: (ids: any) => ({ toSceneId: ids.second, synthId: 1, linkId: 'x' }), status: 400, error: 'Choose another scene to share with.' },
+  { type: 'scene.link', title: 'nor with an id it cannot have', arrange: twoScenes, body: (ids: any) => ({ toSceneId: ids.first, synthId: 1, linkId: 'a b' }), status: 400, error: 'That is not an id a shared part can have.' },
+  { type: 'scene.unlink', title: 'a part that is not shared cannot stop being shared', arrange: twoScenes, body: { synthId: 1 }, status: 400, error: 'That part is not shared.' },
   {
     type: 'scene.copyPart', title: 'a part is not copied into the scene it is in, a scene that is not there, or without saying which part',
     arrange: twoScenes, body: (ids: any) => ({ toSceneId: ids.second, drum: 'kick' }), status: 400, error: 'Choose another scene to copy to.',

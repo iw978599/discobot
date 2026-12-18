@@ -710,6 +710,10 @@ const removeRow = sceneChange('drum.removeRow', (service, body) => service.remov
 const removeRowRefused = sceneRefused('drum.removeRow', (service, body) => service.removeDrumRow(body.row));
 const copyPart = sceneChange('scene.copyPart', (service, body) => service.copyPartToScene(body.toSceneId, body.part));
 const copyPartRefused = sceneRefused('scene.copyPart', (service, body) => service.copyPartToScene(body.toSceneId, body.part));
+const linkPart = sceneChange('scene.link', (service, body) => service.linkPart(body.toSceneId, body.synthId));
+const linkPartRefused = sceneRefused('scene.link', (service, body) => service.linkPart(body.toSceneId, body.synthId));
+const unlinkPart = sceneChange('scene.unlink', (service, body) => service.unlinkPart(body.synthId));
+const unlinkPartRefused = sceneRefused('scene.unlink', (service, body) => service.unlinkPart(body.synthId));
 const remove = sceneChange('scene.delete', (service, body) => service.deleteScene(body.sceneId));
 const removeRefused = sceneRefused('scene.delete', (service, body) => service.deleteScene(body.sceneId));
 const replace = sceneChange('scene.replace', (service, body) => service.replaceScenes(body));
@@ -886,6 +890,14 @@ const sceneCases: Case[] = [
   }),
   copyPartRefused('a part is not copied into the scene it is in', (ids: Ids) => ({ toSceneId: ids.second, part: { synthId: 1 } }), 400, 'Choose another scene to copy to.', twoScenes),
   copyPartRefused('nor without saying which part', (ids: Ids) => ({ toSceneId: ids.first, part: {} }), 400, 'Choose a lane or a drum to copy.', twoScenes),
+  linkPart('a lane of the open scene is shared with another scene, both marked with one id', (ids: Ids) => ({ toSceneId: ids.first, synthId: 1 }), twoScenes, project => {
+    assert.ok(project.scenes[0].links[1] && project.scenes[0].links[1] === project.scenes[1].links[1]);
+  }),
+  linkPartRefused('a part is not shared with the scene it is in', (ids: Ids) => ({ toSceneId: ids.second, synthId: 1 }), 400, 'Choose another scene to share with.', twoScenes),
+  unlinkPart('a shared part stops being shared', { synthId: 1 }, (service: LocalProjectService) => { const ids = twoScenes(service); assert.ok(service.linkPart(ids.first, 1).ok); return ids; }, project => {
+    assert.equal('links' in project.scenes[0], false);
+  }),
+  unlinkPartRefused('a part that is not shared cannot stop being shared', { synthId: 1 }, 400, 'That part is not shared.', twoScenes),
 
   removeRefused('a scene that does not exist, even when only one is left', { sceneId: 'nope' }, 404, 'Scene not found'),
   removeRefused('the last scene cannot be deleted', (id: string) => ({ sceneId: id }), 400, 'A project needs at least one scene', openScene),
@@ -1670,7 +1682,7 @@ test('the store keeps nothing of a scene or song operation\'s own objects', () =
 // Undo puts back the whole project, so every edit to the scenes and the song is undone. Opening a
 // scene is moving about in the project, not an edit.
 test('scene operations are saved, undone and shared; opening a scene is neither undone nor shared', () => {
-  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.tempoTo', 'scene.fxAutomation', 'scene.fxAutomationRamp', 'scene.copyPart', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
+  for (const type of ['scene.signature', 'scene.create', 'scene.rename', 'scene.color', 'scene.tempo', 'scene.tempoTo', 'scene.fxAutomation', 'scene.fxAutomationRamp', 'scene.copyPart', 'scene.link', 'scene.unlink', 'scene.delete', 'scene.replace', 'scene.sound', 'song.set'] as const) {
     assert.deepEqual(OP_META[type], { save: true, undoable: true, share: true }, type);
   }
   // Each person in a live session opens their own scenes; an edit says the scene it was made in.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MASTER_LEVEL, NEAR_SILENT, createAudioLane, getAudioContext, loadAudioWorklet, setEffectsLoop, setMasterMuted, setMasterVolume } from '../src/hooks/browserAudio';
+import { MASTER_LEVEL, NEAR_SILENT, PARK_AFTER_MS, createAudioLane, getAudioContext, loadAudioWorklet, setEffectsLoop, setMasterMuted, setMasterVolume } from '../src/hooks/browserAudio';
 import type { EffectsLoopState } from '../src/types';
 
 class Param {
@@ -125,6 +125,21 @@ test('synth and drums share one protected destination and independent parallel F
     assert.ok([...oldReverbs, ...oldDrives].every(node => node.connections.length === 0), 'crossfaded processors are released');
     setEffectsLoop({ ...loop, enabled: false });
     assert.ok([...effectReturns, ...reverbReturns].every(node => node.gain.value === NEAR_SILENT), 'global bypass silences only returns, not dry audio');
+    // Switched off, the effects are cut from what is heard once they have faded, so they are not worked out;
+    // switched on again they are joined at once. Off and on again before then cuts nothing.
+    const into = (node: Node) => ctx.nodes.filter(other => other.connections.includes(node)).length;
+    const joined = effectReturns.map(into);
+    await new Promise(resolve => setTimeout(resolve, PARK_AFTER_MS + 50));
+    assert.deepEqual(effectReturns.map(into), joined.map(count => count - 4), 'the delay, drive, phaser and chorus are cut from each bus');
+    assert.equal(reverbWet.connections.includes(master), false, 'and the reverb from the master');
+    setEffectsLoop(loop);
+    assert.deepEqual(effectReturns.map(into), joined, 'switched on, they are joined again at once');
+    assert.equal(reverbWet.connections.includes(master), true);
+    setEffectsLoop({ ...loop, delay: { ...loop.delay, enabled: false } });
+    setEffectsLoop(loop);
+    await new Promise(resolve => setTimeout(resolve, PARK_AFTER_MS + 50));
+    assert.deepEqual(effectReturns.map(into), joined, 'off and on again in a moment cuts nothing');
+    setEffectsLoop({ ...loop, enabled: false });
     assert.equal((synth.input as unknown as Node).gain.value, 1);
     synth.setVolume(0.4);
     assert.equal((synth.input as unknown as Node).gain.value, 0.4);

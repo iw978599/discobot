@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccountError, accountsEnabled, songsApi, type UserSongs } from '../services/account';
 import { SHORT_PREFIX } from '../services/shareLink';
+import { localService } from '../services/localService';
+import { renderProjectWav } from '../services/renderSong';
+import { DEFAULT_DRUM_FX, DEFAULT_EFFECTS_LOOP, DEFAULT_PARAMS, createDefaultDrumState } from '../studio/studioState';
 import './rack.css';
 
 const day = (time: number) => new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' });
@@ -16,6 +19,50 @@ type Found = { state: 'looking' } | { state: 'listed'; list: UserSongs } | { sta
 export default function UserSongsPage({ username }: { username: string }) {
   const [found, setFound] = useState<Found>({ state: 'looking' });
   const [attempt, setAttempt] = useState(0);
+  // The one song being fetched, rendered or played, and what went wrong with a song's own button.
+  const [playing, setPlaying] = useState<{ code: string; stage: 'fetching' | 'rendering' | 'playing' } | null>(null);
+  const [trouble, setTrouble] = useState<{ code: string; message: string } | null>(null);
+  const audio = useRef<{ element: HTMLAudioElement; url: string } | null>(null);
+  // Which press is the latest, so a song still being made when another is pressed is thrown away.
+  const press = useRef(0);
+
+  const silence = () => {
+    press.current += 1;
+    if (audio.current) { audio.current.element.pause(); URL.revokeObjectURL(audio.current.url); audio.current = null; }
+    setPlaying(null);
+  };
+  useEffect(() => silence, []);
+
+  const play = async (code: string) => {
+    if (playing?.code === code) { silence(); return; }
+    silence();
+    const mine = press.current;
+    setTrouble(null);
+    try {
+      setPlaying({ code, stage: 'fetching' });
+      // The same request opening the song's own link makes: it needs no account and sends none.
+      const page = await songsApi.get(code);
+      if (press.current !== mine) return;
+      // This page never opens the projects, so the store has not been given the defaults a song is read against.
+      localService.setDefaults({ synthParams: DEFAULT_PARAMS, drumState: createDefaultDrumState(), effectsLoop: DEFAULT_EFFECTS_LOOP, drumFx: DEFAULT_DRUM_FX });
+      const read = localService.readProjectFile(page.project);
+      if (!read.ok) throw new Error(read.error);
+      setPlaying({ code, stage: 'rendering' });
+      await new Promise(resolve => setTimeout(resolve, 30));
+      const wav = await renderProjectWav(read.project);
+      if (press.current !== mine) return;
+      const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      const element = new Audio(url);
+      audio.current = { element, url };
+      element.onended = () => { if (press.current === mine) silence(); };
+      await element.play();
+      if (press.current === mine) setPlaying({ code, stage: 'playing' });
+    } catch (cause) {
+      if (press.current !== mine) return;
+      silence();
+      setTrouble({ code, message: cause instanceof Error && cause.message ? cause.message : 'The song could not be played.' });
+    }
+  };
 
   useEffect(() => {
     if (!username) { setFound({ state: 'listed', list: { author: '', songs: [] } }); return; }
@@ -57,12 +104,23 @@ export default function UserSongsPage({ username }: { username: string }) {
           <ul className="shared-songs" aria-label={`Songs by ${list.author}`}>
             {list.songs.map(song => (
               <li key={song.code}>
-                <a className="rack-list-row" href={`${SHORT_PREFIX}${song.code}`}>
-                  <span>
-                    <strong>{song.title}</strong>
-                    {song.updatedAt > 0 && <small>Updated {day(song.updatedAt)}</small>}
-                  </span>
-                </a>
+                <div className="rack-list-row song-row">
+                  <a href={`${SHORT_PREFIX}${song.code}`}>
+                    <span>
+                      <strong>{song.title}</strong>
+                      {song.updatedAt > 0 && <small>Updated {day(song.updatedAt)}</small>}
+                    </span>
+                  </a>
+                  <button
+                    className={playing?.code === song.code ? 'rack-btn go on' : 'rack-btn go'}
+                    aria-label={`${playing?.code === song.code ? 'Stop' : 'Play'} ${song.title}`}
+                    onClick={() => { void play(song.code); }}
+                  >
+                    {playing?.code !== song.code ? '▶ Play' : playing.stage === 'playing' ? '■ Stop' : playing.stage === 'fetching' ? 'Fetching…' : 'Preparing…'}
+                  </button>
+                </div>
+                {song.description && <p className="shared-description">{song.description}</p>}
+                {trouble?.code === song.code && <p role="alert">{trouble.message}</p>}
               </li>
             ))}
           </ul>

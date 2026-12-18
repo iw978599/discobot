@@ -1,4 +1,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { FX_PARAMS, fxAutomatedKeys } from '../services/fxAutomation';
+import { fxEnvelopeKeys, fxEnvelopeValues } from '../services/songAutomation';
+import { describeRange } from '../services/automation';
+import { barSteps } from '../services/patternLength';
 import type { Studio } from '../studio/useStudio';
 import { playSample } from '../hooks/browserAudio';
 import EffectsPanel from '../components/EffectsPanel';
@@ -140,6 +144,19 @@ export default function Rack({ studio }: { studio: Studio }) {
     [synths, drumState, drumMasterVolume, guests, audioTracks, effectsLoop, browserVolume, laneOrder],
   );
   const mixer = useRef(levels);
+  // What the effects knobs follow while the song plays: the open scene's automation, and in Song mode the
+  // song's envelopes for the effects (docs/PROJECT_AUTOMATION_PLAN.md, stages 4 and 6).
+  const openScene = studio.scenes.find(scene => scene.id === studio.currentSceneId);
+  const fxAutomation = openScene?.fxAutomation, fxRamps = openScene?.fxAutomationRamps;
+  const fxSongAutomation = studio.playMode === 'song' ? studio.songAutomation : undefined;
+  const fxEnvelopeKeyList = useMemo(() => fxEnvelopeKeys(fxSongAutomation), [fxSongAutomation]);
+  const fxAutomated = useMemo(() => new Set([...fxAutomatedKeys(fxAutomation), ...fxEnvelopeKeyList]), [fxAutomation, fxEnvelopeKeyList]);
+  const fxPerBar = barSteps(studio.signature), fxPlaying = studio.isAnyPlaying;
+  const fxView = useMemo(() => ({
+    lane: 'fx' as const, automation: fxAutomation, ramps: fxRamps, perBar: fxPerBar, playing: fxPlaying,
+    describe: (key: string, value: number) => describeRange(FX_PARAMS[key], value),
+    ...(fxEnvelopeKeyList.length ? { envelopes: { keys: new Set(fxEnvelopeKeyList), at: (tick: number) => fxEnvelopeValues(fxSongAutomation, tick) } } : {}),
+  }), [fxAutomation, fxRamps, fxPerBar, fxPlaying, fxEnvelopeKeyList, fxSongAutomation]);
   if (!sameMixer(mixer.current, levels)) mixer.current = levels;
 
   // A narrow screen shows one unit at a time. Which one is view state, kept here and handed to
@@ -515,7 +532,7 @@ export default function Rack({ studio }: { studio: Studio }) {
         <div className="rack-side">
         <MixerModule studio={studio} channels={mixer.current} onHelp={openHelpAt} />
         <div className="rack-unit effects-unit" data-unit="effects">
-          <EffectsPanel effectsLoop={studio.effectsLoop} onChange={studio.handleEffectsLoopChange} onHelp={openHelpAt} />
+          <EffectsPanel effectsLoop={studio.effectsLoop} onChange={studio.handleEffectsLoopChange} onHelp={openHelpAt} automated={fxAutomated} automationView={fxView} />
           <FxAutomationRow
             loop={studio.effectsLoop}
             automation={studio.scenes.find(scene => scene.id === studio.currentSceneId)?.fxAutomation}

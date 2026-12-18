@@ -102,14 +102,15 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
       </select>
       <Knob
         size="small"
-        label="Click level"
+        label="Click"
+        ariaLabel="Click level"
         value={clickLevel(studio.metronome)}
         defaultValue={CLICK_LEVEL}
         displayValue={`${Math.round(clickLevel(studio.metronome) * 100)}%`}
         parseInputValue={(input) => { const value = Number.parseFloat(input); return Number.isFinite(value) ? value / 100 : null; }}
         onChange={(level) => studio.handleMetronomeChange({ level })}
         color="#f1f1ee"
-        tooltip="How loud the click and the count-in are, in this browser"
+        tooltip="Click level: how loud the click and the count-in are, in this browser"
       />
     </div>
   );

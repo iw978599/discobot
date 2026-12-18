@@ -92,7 +92,9 @@
 .effects-unit { container-type: inline-size; }
 @container (max-width: 900px) {
   .effects-panel { grid-template-columns: minmax(0, 1fr); }
-  .effects-panel-header { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  /* In a row the returns reach the top right, where the unit's "?" and "▾" are: room is kept for them
+     (the rack's side column on a wide screen; a phone's rule in rack.css keeps more). */
+  .effects-panel-header { flex-direction: row; align-items: center; flex-wrap: wrap; padding-right: 30px; }
   .effects-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .effects-block { grid-column: span 1; }
 }

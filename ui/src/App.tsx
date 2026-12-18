@@ -30,13 +30,13 @@ export default function App() {
 function Workstation() {
   const studio = useStudio();
   // A share link opens a page for that song instead of the visitor's own project.
-  const [shared, setShared] = useState<{ file: unknown; author?: string; error?: string } | null>(null);
+  const [shared, setShared] = useState<{ file: unknown; author?: string; description?: string; error?: string } | null>(null);
   useEffect(() => {
     // A short link names a published song, which is fetched because the visitor asked for it.
     const code = shortCode(window.location.hash);
     if (code && accountsEnabled) {
       songsApi.get(code).then(
-        song => setShared({ file: song.project, author: song.author }),
+        song => setShared({ file: song.project, author: song.author, description: song.description }),
         (error: unknown) => setShared({ file: null, error: error instanceof Error ? error.message : undefined }),
       );
       return;
@@ -56,6 +56,7 @@ function Workstation() {
       <SharedSongPage
         file={shared.file}
         author={shared.author}
+        description={shared.description}
         error={shared.error}
         onOpenCopy={() => { void studio.handleImportProject(shared.file).then(opened => { if (opened) leave(); }); }}
         onLeave={leave}

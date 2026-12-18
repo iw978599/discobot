@@ -7,7 +7,7 @@ import { SequencerStep, SynthParameters, DrumInstrument, Scene, TimeSignature } 
 import { audibleLanes, entryStartTick, sceneAtTick, sceneDrumState, songLengthTicks } from '../services/songPlayback';
 import { localService } from '../services/localService';
 import { LIVE_LEAD_SECONDS, liveTransport } from '../services/liveSession';
-import { barSteps, barTicks, drumBars, laneBars } from '../services/patternLength';
+import { barSteps, barTicks, drumBars, laneBars, loopOf } from '../services/patternLength';
 import { ramps, startTempo, tempoAtTick } from '../services/tempoRamp';
 import { contextTimeAtWall, guestLink, wallAtContextTime } from '../services/guests';
 import { playhead } from '../services/playhead';
@@ -41,7 +41,7 @@ export interface StudioTransportNeeds {
 export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds) {
   const { engine, effectsLoopRef, transportRef, scheduleTickRef, countInRef, metronomeRef, playModeRef, songRef, songStartTickRef, songEndingRef, stopPlaybackRef, setSongPosition, currentSceneIdRef, scenesRef, barAnchorRef, exportingRef, handedByBarRef, synthsRef, autoPassRef, synthAudio, soundSamplesRef, globalTempoRef, drumSwingRef, drumSwingGridRef, drumStateRef, audioTracksRef, songAutomationRef, externalTempoRef, midiFollowClockRef, drumAudio, synths, liveStartRef, songStartEntryRef, signatureOfRef, announceRef, sceneLengthRef, setStorageError, endAutoPassesRef, setSynths, handleGlobalPlayStopRef, setPlayMode, setSongStartEntry } = core;
   const { sceneLength, signatureOf, triggerStep, endRecordedHolds } = needs;
-  const showStep = (lane: number | 'drums' | 'fx', step: number, time: number) => {
+  const showStep = (lane: number | 'drums' | 'fx' | 'song', step: number, time: number) => {
     const ahead = time - engine.getContext().currentTime;
     if (ahead <= STEP_LIGHT_AHEAD) { playhead.set(lane, step); return; }
     setTimeout(() => { if (transportRef.current?.running) playhead.set(lane, step); }, (ahead - STEP_LIGHT_AHEAD) * 1000);
@@ -127,6 +127,8 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     }
     const ticksPerBar = barTicks(signature);
     const envelopes = envelopeTick >= 0 && songAutomationRef.current.length > 0 ? songAutomationRef.current : undefined;
+    // The song's tick, for knobs that follow an envelope (services/automationView.ts): once a sixteenth, or none.
+    if (envelopes) { if (envelopeTick % 2 === 0) showStep('song', envelopeTick, time); } else if (playhead.get('song') !== -1) playhead.set('song', -1);
     const lanes = synthsRef.current;
     // A scene played from its stored copy brings its own mutes; the open one's are on the lanes.
     const heard = audibleLanes(scene, lanes);
@@ -139,7 +141,10 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       // A lane of finer steps has one to a tick; any other uses every second tick.
       const divisor = perBar === ticksPerBar ? 1 : 2;
       if (step % divisor !== 0) continue;
-      const index = (passBar % bars) * perBar + Math.floor(step / divisor) % perBar;
+      // A lane that loops (Pattern.loop) goes round its loop as the bars count on: from the start of the pass in song
+      // mode, as an export does; in scene mode for as long as it plays, drifting against the others.
+      const loop = loopOf(scene ? scene.laneLoops?.[synth.id] : synth.pattern.loop, steps.length);
+      const index = loop ? (passBar * perBar + Math.floor(step / divisor) % perBar) % loop : (passBar % bars) * perBar + Math.floor(step / divisor) % perBar;
       const note = steps[index];
       // The step's automation, sent to sound when the step does. The lane's own sound is not
       // changed: this goes to the voice and nowhere else. A scene played from its stored copy

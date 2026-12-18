@@ -11,7 +11,7 @@ import { swingGridOf } from '../services/grooves';
 import { trackPlayer } from '../hooks/trackAudio';
 import { loadRecordings } from '../services/clipRecordings';
 import { useStudioTracks } from './useStudioTracks';
-import { laneBars, sceneBars, storedSignature, timeSignature } from '../services/patternLength';
+import { laneBars, loopOf, sceneBars, storedSignature, timeSignature } from '../services/patternLength';
 import { loadStoredPresets, presetStore } from '../services/presetStore';
 import { expandStepNotes, withStepNotes } from '../services/noteScheduling';
 import { defaultPads, storePads } from '../services/midiDrums';
@@ -486,6 +486,7 @@ export function useStudio(engine?: AudioEngine) {
       lanes: Object.fromEntries(lanes.map(synth => [synth.id, synth.pattern!.steps])),
       laneBars: Object.fromEntries(lanes.map(synth => [synth.id, laneBars(synth.pattern!.steps.length, synth.pattern!.bars, signature)])),
       ...(lanes.some(synth => synth.pattern!.automation) ? { laneAutomation: Object.fromEntries(lanes.filter(synth => synth.pattern!.automation).map(synth => [synth.id, synth.pattern!.automation!])) } : {}),
+      ...(lanes.some(synth => loopOf(synth.pattern!.loop, synth.pattern!.steps.length)) ? { laneLoops: Object.fromEntries(lanes.filter(synth => loopOf(synth.pattern!.loop, synth.pattern!.steps.length)).map(synth => [synth.id, synth.pattern!.loop!])) } : {}),
       ...(lanes.some(synth => synth.pattern!.automationRamps) ? { laneAutomationRamps: Object.fromEntries(lanes.filter(synth => synth.pattern!.automationRamps).map(synth => [synth.id, synth.pattern!.automationRamps!])) } : {}),
       drums: drumStateRef.current,
     };
@@ -937,7 +938,7 @@ export function useStudio(engine?: AudioEngine) {
     ));
     localService.setTempo(bpm);
   }, []);
-  const { handleSceneSelect, handleSceneAdd, handleSceneRename, handleSceneColor, handleSceneTempo, handleSceneTempoTo, handleSceneMove, handleSceneSignature, handleSceneDelete, handleSongChange, songArrangement } = useStudioScenes(core);
+  const { handleSceneSelect, handleSceneAdd, handleSceneRename, handleSceneColor, handleSceneTempo, handleSceneTempoTo, handleLinkPart, handleUnlinkPart, handleSceneMove, handleSceneSignature, handleSceneDelete, handleSongChange, songArrangement } = useStudioScenes(core);
 
   // Another tab saved the project. Either take that version (a reload reads it) or keep this one.
   const loadOtherTabVersion = useCallback(() => { window.location.reload(); }, []);
@@ -948,7 +949,7 @@ export function useStudio(engine?: AudioEngine) {
   const { handleGlobalPlayStop, jumpToEntry } = useStudioTransport(core, { sceneLength, signatureOf, triggerStep, endRecordedHolds });
 
   const midiState = useMidiInput({ onMessage: handleMidiMessage });
-  const { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset } = useStudioLanes(core, { recordedStep });
+  const { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleLaneLoop, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset } = useStudioLanes(core, { recordedStep });
 
   const { handleExportMidi, currentArrangement, handleExportSongMidi, handleExportWav, dismissExportStatus, reportExportError } = useStudioExport(core, { songArrangement });
   // What a picture of the sound reads (roadmap 21): a lane's, or the whole mix's.
@@ -1061,7 +1062,7 @@ export function useStudio(engine?: AudioEngine) {
     synths, selectedSynthId, setSelectedSynthId, drumState: memoizedDrumState, drumKits,
     selectedDrumKitId, drumMasterVolume, drumSwing, drumSwingGrid, drumFx, effectsLoop, browserMuted, setBrowserMuted,
     browserVolume, setBrowserVolume, globalTempo, storageError, setStorageError, changedElsewhere, loadOtherTabVersion, keepThisTabVersion, helpOpen, setHelpOpen, midiMode, setMidiMode,
-    recording, setRecording, autoRecording, setAutoRecording, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, quantize, setQuantize, midiInChannels, handleMidiInChannel, handleMidiPanic, midiOutChannels, setMidiOutChannels, midiFollowClock, setMidiFollowClock, externalTempo, projectId, projectName, projects, synthPresets, drumAudio,
+    recording, setRecording, autoRecording, setAutoRecording, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleLaneLoop, quantize, setQuantize, midiInChannels, handleMidiInChannel, handleMidiPanic, midiOutChannels, setMidiOutChannels, midiFollowClock, setMidiFollowClock, externalTempo, projectId, projectName, projects, synthPresets, drumAudio,
     handleUndo, handleRedo, midiImportData, setMidiImportData, midiImportAssignments, setMidiImportAssignments,
     handleMidiImportClick, handleMidiImportFile, handleMidiImportApplyAll, midiImportFileRef, handleRemoveSynth,
     ensureSynthExists, handleOctaveShift, handleTempoChange, handleGlobalPlayStop, handleStepChange, handleStepSelect, handleKeyboardModeChange,
@@ -1073,7 +1074,7 @@ export function useStudio(engine?: AudioEngine) {
     handleDrumSettingsChange, handleDrumMixChange, handleDrumReset, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate,
     handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll, handleReset, handleAddDrumRow, handleRemoveDrumRow,
     scenes, currentSceneId, song, playMode, setPlayMode, songStartEntry, setSongStartEntry, handleSongJump, songPosition,
-    handleSceneSelect, handleSceneAdd, handleSceneRename, handleSceneColor, handleSceneTempo, handleSceneTempoTo, handleSceneMove, handleSceneSignature, handleSceneDelete, handleSongChange, songArrangement, handleExportSongMidi,
+    handleSceneSelect, handleSceneAdd, handleSceneRename, handleSceneColor, handleSceneTempo, handleSceneTempoTo, handleLinkPart, handleUnlinkPart, handleSceneMove, handleSceneSignature, handleSceneDelete, handleSongChange, songArrangement, handleExportSongMidi,
     // The open scene's time signature, and any scene's by its id.
     signature: timeSignature(scenes.find(scene => scene.id === currentSceneId)?.signature), sceneSignature, sceneInfo,
     isAnyPlaying,

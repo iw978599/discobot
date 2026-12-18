@@ -50,7 +50,8 @@ export default function Knob({
 }: KnobProps) {
   const automated = useContext(AutomatedParams).has(param ?? '');
   // While the song plays, an automated knob shows the value its step plays; nothing is set.
-  const playing = useAutomatedValue(useContext(AutomationPlayback), automated ? param : undefined);
+  const view = useContext(AutomationPlayback);
+  const playing = useAutomatedValue(view, automated ? param : undefined);
   const [localVal, setLocalVal] = useState(value);
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -59,7 +60,7 @@ export default function Knob({
   const [sheetHost, setSheetHost] = useState<HTMLElement | null>(null);
   const openSheet = () => setSheetHost(rootRef.current?.closest<HTMLElement>('.rack-page') ?? document.body);
 
-  const computedDisplay = playing !== null && param ? describeValue(param, playing) : displayValue ?? localVal.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2);
+  const computedDisplay = playing !== null && param ? (view?.describe ?? describeValue)(param, playing) : displayValue ?? localVal.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2);
 
   useEffect(() => {
     setLocalVal(value);

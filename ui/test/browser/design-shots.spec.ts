@@ -102,6 +102,12 @@ const overlapsNow = (page: Page, whole: boolean) => page.evaluate((all) => {
       if (width >= 2 && height >= 2) found.push(`"${nameOf(a.element)}" and "${nameOf(b.element)}" overlap ${Math.round(width)}x${Math.round(height)}px at ${Math.round(Math.max(a.rect.left, b.rect.left))},${Math.round(Math.max(a.rect.top, b.rect.top))}`);
     }
   }
+  // Words cut short with an ellipsis are listed too (a label with too little room, 2026-12-17).
+  for (const element of document.querySelectorAll('body *')) {
+    if (!(element instanceof HTMLElement) || element.scrollWidth <= element.clientWidth + 1 || !shown(element)) continue;
+    if (getComputedStyle(element).textOverflow !== 'ellipsis' || !box(element)) continue;
+    found.push(`"${(element.innerText || element.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 60)}" is cut short (${element.clientWidth}px of ${element.scrollWidth}px)`);
+  }
   return found;
 }, whole);
 const measure = async (walk: Walk, name: string, page: Page, whole = false) => {

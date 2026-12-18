@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { localService } from '../services/localService';
-import { accountsEnabled, songsApi } from '../services/account';
+import { MAX_DESCRIPTION, accountsEnabled, songsApi } from '../services/account';
 import { MAX_SHARE_LENGTH, encodeShare, shareUrl, shortUrl, slimProject, userUrl } from '../services/shareLink';
 import { useAccountUser } from './AccountDialog';
 import Dialog from './Dialog';
+import PublishedSongs from './PublishedSongs';
 
 function LinkRow({ label, link, onProblem }: { label: string; link: string; onProblem: (message: string) => void }) {
   const [copied, setCopied] = useState(false);
@@ -33,6 +34,10 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [published, setPublished] = useState('');
+  // What the publisher says about the open project's song, sent with each publish, and a count that
+  // has the list of their songs read again.
+  const [description, setDescription] = useState('');
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -52,7 +57,12 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
     let mounted = true;
     const projectId = localService.exportProject().project.projectId;
     songsApi.mine()
-      .then(list => { if (mounted) setCode(list.find(song => song.projectId === projectId)?.code ?? null); })
+      .then(list => {
+        if (!mounted) return;
+        const mine = list.find(song => song.projectId === projectId);
+        setCode(mine?.code ?? null);
+        setDescription(mine?.description ?? '');
+      })
       .catch(() => { if (mounted) setCode(null); });
     return () => { mounted = false; };
   }, [user]);
@@ -64,14 +74,25 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
   };
   const publish = () => act(async () => {
     const file = localService.exportProject();
-    setCode(await songsApi.publish(file.project.projectId, file.project.name, slimProject(file)));
+    setCode(await songsApi.publish(file.project.projectId, file.project.name, slimProject(file), description.trim()));
+    setReload(count => count + 1);
     setPublished(code ? 'The published song now matches this project.' : 'Published.');
   });
   const unpublish = () => act(async () => {
     if (code) await songsApi.unpublish(code);
     setCode(null);
+    setDescription('');
+    setReload(count => count + 1);
     setPublished('Unpublished. The short link no longer opens anything.');
   });
+
+  const descriptionField = (
+    <div className="account-field">
+      <label htmlFor="song-description">Description</label>
+      <textarea id="song-description" rows={2} maxLength={MAX_DESCRIPTION} value={description} onChange={event => setDescription(event.target.value)} />
+      <small>Optional, up to {MAX_DESCRIPTION} characters, shown as plain text under the song's title on its page and on yours.</small>
+    </div>
+  );
 
   return (
     <Dialog title="Share this song" closeLabel="Close sharing" onClose={onClose}>
@@ -85,6 +106,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
           {user && code === null && (
             <>
               <p>Publishing stores a copy of this song on Discobot's server under your username, <strong>{user.username}</strong>. Anyone with the link can play it and keep a copy.</p>
+              {descriptionField}
               <div className="rack-dialog-actions start">
                 <button className="rack-btn go" disabled={busy} onClick={() => { void publish(); }}>{busy ? 'Publishing…' : 'Publish and Get a Short Link'}</button>
               </div>
@@ -94,6 +116,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
             <>
               <LinkRow label="Short link" link={shortUrl(code, window.location.href)} onProblem={setProblem} />
               <p className="rack-empty">The link plays the song as it was when you last published it. Later edits are not included until you update it.</p>
+              {descriptionField}
               <div className="rack-dialog-actions start account-actions">
                 <button className="rack-btn" disabled={busy} title="Replace the published song with this project as it is now. The link stays the same" onClick={() => { void publish(); }}>Update Published Song</button>
                 <button className="rack-btn danger" disabled={busy} title="Remove the song from the server. The link stops working" onClick={() => { void unpublish(); }}>Unpublish</button>
@@ -101,6 +124,7 @@ export default function ShareDialog({ onClose }: { onClose: () => void }) {
             </>
           )}
           {published && <p role="status">{published}</p>}
+          {user && <PublishedSongs reload={reload} />}
           {user && (
             <>
               <h3>Your songs page</h3>

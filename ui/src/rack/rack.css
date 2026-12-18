@@ -816,6 +816,8 @@
 [data-drum^="extra"] { --drum-color: var(--drum-added); }
 .drum-add-row { grid-template-columns: auto; justify-items: start; }
 .drum-top .drum-kit-select { width: 100%; font-size: var(--type-caption); }
+/* The kit's name had too little room beside the unit's "?" and "▾": the menu starts below them and is as wide as the plate. */
+.drum-top .rack-plate:has(.unit-fold) > .drum-kit-select { max-width: none; margin-top: 18px; }
 .drum-top .rack-plate { gap: 6px; }
 .drum-strip, .drum-sends { border-top: 1px solid var(--edge-faint); padding-top: 10px; flex-wrap: wrap; gap: 10px 18px; }
 .drum-strip-name { width: var(--plate); flex: none; display: flex; align-items: center; gap: 8px; color: var(--text); font-size: var(--type-body); }
@@ -830,8 +832,11 @@
 .drum-sound select { max-width: 16ch; }
 .drum-tools, .drum-strip-toggles { display: flex; gap: 4px; }
 /* Copy to sits at the left of a lane and of the drum strip, so its list opens to the right of it. */
-.copy-to { display: inline-flex; }
-.copy-to .rack-menu-list { left: 0; right: auto; }
+.copy-to, .share-part { display: inline-flex; }
+.copy-to .rack-menu-list, .share-part .rack-menu-list { left: 0; right: auto; }
+/* A lane's loop: the steps after which it starts again. */
+.lane-loop { display: inline-flex; align-items: center; gap: 6px; color: var(--text-label); font-size: var(--type-label); }
+.lane-loop input { width: 4em; }
 .transpose-tool { display: inline-flex; gap: 3px; align-items: center; }
 .transpose-tool-name { color: var(--text-label); margin-right: 3px; }
 .transpose-tool .rack-btn { padding: 3px 8px; min-width: 0; }
@@ -952,6 +957,13 @@ button.song-timeline-entry:hover { border-top-color: var(--hover); border-right-
 .shared-songs a { color: var(--text); text-decoration: none; }
 .shared-songs a:hover { border-color: var(--hover); }
 .shared-songs strong { overflow-wrap: anywhere; }
+.shared-songs .song-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.shared-songs .song-row a { flex: 1; min-width: 0; }
+.shared-songs .song-row .rack-btn { flex: none; }
+.shared-description { color: var(--text-plain); overflow-wrap: anywhere; white-space: pre-line; margin: 2px 0 0; }
+.song-settings { display: flex; flex-direction: column; gap: 6px; }
+.song-settings .rack-list-row { flex-wrap: wrap; }
+.song-settings textarea { width: 100%; box-sizing: border-box; }
 .rack-empty { color: var(--text-faint); }
 .import-notes { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 /* The transport stays in reach while the rest of the rack scrolls under it. */
@@ -999,6 +1011,7 @@ button.song-timeline-entry:hover { border-top-color: var(--hover); border-right-
 .account-form { display: flex; flex-direction: column; gap: 10px; }
 .account-field { display: flex; flex-direction: column; gap: 3px; }
 .account-field > label { font-family: var(--panel-font); font-size: var(--type-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-label); }
+.account-field textarea, .song-settings textarea { background: var(--surface-field); border: 1px solid var(--edge-control); border-radius: var(--corner-control); color: var(--text); padding: 7px 9px; font: inherit; font-family: var(--sentence-font); resize: vertical; }
 .account-field input { background: var(--surface-field); border: 1px solid var(--edge-control); border-radius: var(--corner-control); color: var(--text); padding: 7px 9px; font: inherit; }
 .account-field small { color: var(--text-faint); font-size: var(--type-label); }
 .account-code { font-family: var(--led-font); font-size: clamp(12px, calc((100vw - 80px) / 21), 20px); letter-spacing: 0.06em; white-space: nowrap; overflow-x: auto; color: var(--value); background: var(--surface-field); border: 1px solid var(--edge-strong); border-radius: var(--corner-control); padding: 12px 14px; user-select: all; }
@@ -1160,7 +1173,7 @@ button.song-timeline-entry:hover { border-top-color: var(--hover); border-right-
     max-height: 70dvh; overflow-y: auto; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55), var(--shadow-float);
   }
   /* A menu inside a unit is not in the top bar's layer, and has to be lifted over the bar of units itself. */
-  .rack-menu.nested > .rack-menu-list, .copy-to .rack-menu-list, .effects-block .rack-menu-list { left: 8px; right: 8px; z-index: 45; }
+  .rack-menu.nested > .rack-menu-list, .copy-to .rack-menu-list, .share-part .rack-menu-list, .effects-block .rack-menu-list { left: 8px; right: 8px; z-index: 45; }
   .rack-menu-list button { padding: 13px 12px; font-size: var(--type-body); }
   .rack-menu-list button[data-hint]::after {
     content: attr(data-hint); display: block; margin-top: 3px; font-size: var(--type-label); line-height: 1.3;
@@ -1245,6 +1258,7 @@ button.song-timeline-entry:hover { border-top-color: var(--hover); border-right-
   .drum-top { grid-template-columns: minmax(0, 1fr); }
   .drum-top .rack-plate { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
   .drum-top .drum-kit-select { width: auto; flex: 1; min-width: 0; font-size: var(--type-label); }
+  .drum-top .rack-plate:has(.unit-fold) > .drum-kit-select { margin-top: 0; }
   .drum-top > .rack-knobs { justify-content: flex-start; flex-wrap: wrap; }
   /* The tools beside a drum, and the knob row with its swing template, wrap rather than widen the unit. */
   .drum-tools { flex-wrap: wrap; }

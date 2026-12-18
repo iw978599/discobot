@@ -101,6 +101,10 @@ export class LocalProjectService {
   // How long edits go on before another version is kept. Public so tests need not wait.
   versionIntervalMs = VERSION_INTERVAL_MS;
 
+  // The defaults a song is read against (readProjectFile) on a page that never opens the projects, such as a
+  // person's page of published songs: nothing is loaded and nothing will be saved.
+  setDefaults(defaults: Defaults) { this.defaults ??= clone(defaults); }
+
   initialize(defaults: Defaults) {
     if (this.state) return;
     this.defaults = clone(defaults);
@@ -934,6 +938,9 @@ export class LocalProjectService {
   // Whether the open scene has a sound of its own for a lane.
   setSceneSound(synthId: number, own: boolean) { return this.apply({ type: 'scene.sound', synthId, own }); }
   copyPartToScene(toSceneId: string, part: { synthId?: number; drum?: DrumRow }) { return this.apply({ type: 'scene.copyPart', toSceneId, ...part }); }
+  // The link's id is made here, so it is the same wherever the operation is applied.
+  linkPart(toSceneId: string, synthId: number) { return this.apply({ type: 'scene.link', toSceneId, synthId, linkId: crypto.randomUUID() }); }
+  unlinkPart(synthId: number) { return this.apply({ type: 'scene.unlink', synthId }); }
   deleteScene(sceneId: string) { return this.apply({ type: 'scene.delete', sceneId }); }
   replaceScenes(replacement: { scenes?: unknown; currentSceneId?: string; song?: unknown } = {}) { return this.apply({ type: 'scene.replace', scenes: replacement.scenes, currentSceneId: replacement.currentSceneId, song: replacement.song }); }
   setSong(song: { entries?: unknown; loop?: boolean }) { return this.apply({ type: 'song.set', entries: song.entries, loop: song.loop }); }
