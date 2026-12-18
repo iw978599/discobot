@@ -64,10 +64,10 @@ export const bandMean = (bands: number[], from: number, to: number): number => {
 };
 
 // The pictures, in the order the arrow keys go through them.
-export const VISUALIZER_MODES = ['kaleidoscope', 'plasma', 'tunnel', 'bars', 'scope'] as const;
+export const VISUALIZER_MODES = ['kaleidoscope', 'plasma', 'tunnel', 'warp', 'vortex', 'bars', 'scope'] as const;
 export type VisualizerMode = typeof VISUALIZER_MODES[number];
 export const VISUALIZER_NAMES: Record<VisualizerMode, string> = {
-  kaleidoscope: 'Kaleidoscope', plasma: 'Plasma', tunnel: 'Tunnel', bars: 'Rainbow Bars', scope: 'Liquid Scope',
+  kaleidoscope: 'Kaleidoscope', plasma: 'Plasma', tunnel: 'Tunnel', warp: 'Warp Speed', vortex: 'Vortex', bars: 'Rainbow Bars', scope: 'Liquid Scope',
 };
 export const nextMode = (mode: VisualizerMode, step: number): VisualizerMode =>
   VISUALIZER_MODES[(VISUALIZER_MODES.indexOf(mode) + step + VISUALIZER_MODES.length) % VISUALIZER_MODES.length];

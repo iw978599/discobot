@@ -1348,7 +1348,7 @@ Replaced on 2026-10-19 by "The plan from here" at the top of this file.
 
 ## Asked for on 2026-12-18
 
-- **A pop-out visualizer, "psychedelic as hell"**: the Visualizer button under the mixer's scope opens five moving pictures of the mix (Kaleidoscope, Plasma, Tunnel, Rainbow Bars, Liquid Scope) in a window of its own, always on top in Chrome and Edge. Built; the pictures are not seen on this machine and nothing strobes on purpose.
+- **A pop-out visualizer, "psychedelic as hell"**: the Visualizer button under the mixer's scope opens seven moving pictures of the mix (Kaleidoscope, Plasma, Tunnel, Warp Speed, Vortex, Rainbow Bars, Liquid Scope), each moving in its own big, exaggerated way (asked for the same day) in a window of its own, always on top in Chrome and Edge. Built; the pictures are not seen on this machine and nothing strobes on purpose.
 
 ## Asked for on 2026-11-05
 
