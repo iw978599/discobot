@@ -1,5 +1,6 @@
 import type { Song, TimeSignature } from '../types';
-import { barTicks } from './patternLength';
+import { passSecondsTo, passTicksAt, ramps, startTempo, tempoAtTick, type ScenePace } from './tempoRamp';
+import { barTicks, timeInBar, type BarTime } from './patternLength';
 import type { AudioClip, AudioTrack } from './audioTracks';
 
 // When the clips of the audio tracks sound (docs/TIMELINE_PLAN.md). A clip starts on a tick of
@@ -12,7 +13,7 @@ export const tickSeconds = (tempo: number) => 7.5 / (tempo > 0 ? tempo : 120);
 
 type Length = (sceneId: string) => number;
 type Signature = (sceneId: string) => TimeSignature | undefined;
-type Tempo = (sceneId: string) => number | undefined;
+type Tempo = (sceneId: string) => ScenePace | undefined;
 
 // Seconds from the song's first beat to `tick`, each scene's ticks at its own tempo or the song's.
 // A tick past the end is counted on at the last scene's tempo, so a clip placed after the song
@@ -20,11 +21,18 @@ type Tempo = (sceneId: string) => number | undefined;
 export function songSecondsAt(song: Song, tick: number, lengthOf: Length, signatureOf: Signature, tempo: number, tempoOf?: Tempo): number {
   let left = Math.max(0, tick), seconds = 0, last = tempo;
   for (const entry of song.entries) {
-    const at = tempoOf?.(entry.sceneId) ?? tempo;
-    last = at;
-    const ticks = entry.repeats * Math.max(1, lengthOf(entry.sceneId)) * barTicks(signatureOf(entry.sceneId));
+    const pace = tempoOf?.(entry.sceneId);
+    const pass = Math.max(1, lengthOf(entry.sceneId)) * barTicks(signatureOf(entry.sceneId)), ticks = entry.repeats * pass;
     const taken = Math.min(left, ticks);
-    seconds += taken * tickSeconds(at);
+    // A scene whose tempo moves is counted a pass at a time, and the pass it stops in tick by tick.
+    if (ramps(pace)) {
+      const whole = Math.floor(taken / pass);
+      seconds += whole * passSecondsTo(pace, tempo, pass, pass) + passSecondsTo(pace, tempo, taken - whole * pass, pass);
+      last = tempoAtTick(pace, tempo, pass - 1, pass);
+    } else {
+      last = startTempo(pace, tempo);
+      seconds += taken * tickSeconds(pace?.tempo ?? tempo);
+    }
     left -= taken;
     if (left <= 0) return seconds;
   }
@@ -36,9 +44,18 @@ export function songSecondsAt(song: Song, tick: number, lengthOf: Length, signat
 export function songTickAt(song: Song, seconds: number, lengthOf: Length, signatureOf: Signature, tempo: number, tempoOf?: Tempo): number {
   let left = Math.max(0, seconds), ticks = 0, last = tempo;
   for (const entry of song.entries) {
-    const at = tempoOf?.(entry.sceneId) ?? tempo;
+    const pace = tempoOf?.(entry.sceneId);
+    const pass = Math.max(1, lengthOf(entry.sceneId)) * barTicks(signatureOf(entry.sceneId)), count = entry.repeats * pass;
+    if (ramps(pace)) {
+      const passSeconds = passSecondsTo(pace, tempo, pass, pass), lasts = entry.repeats * passSeconds;
+      last = tempoAtTick(pace, tempo, pass - 1, pass);
+      if (left <= lasts) { const whole = Math.min(entry.repeats - 1, Math.floor(left / passSeconds)); return ticks + whole * pass + passTicksAt(pace, tempo, left - whole * passSeconds, pass); }
+      ticks += count;
+      left -= lasts;
+      continue;
+    }
+    const at = pace?.tempo ?? tempo;
     last = at;
-    const count = entry.repeats * Math.max(1, lengthOf(entry.sceneId)) * barTicks(signatureOf(entry.sceneId));
     const lasts = count * tickSeconds(at);
     if (left <= lasts) return ticks + left / tickSeconds(at);
     ticks += count;
@@ -49,11 +66,11 @@ export function songTickAt(song: Song, seconds: number, lengthOf: Length, signat
 
 // The same for an export, whose bars are laid out already: each bar's signature, and when it
 // starts and how long it lasts in seconds.
-export function barSecondsAt(bars: Array<{ signature?: TimeSignature }>, times: Array<{ start: number; duration: number }>, tick: number): number {
+export function barSecondsAt(bars: Array<{ signature?: TimeSignature }>, times: BarTime[], tick: number): number {
   let left = Math.max(0, tick);
   for (let bar = 0; bar < bars.length; bar++) {
     const ticks = barTicks(bars[bar].signature);
-    if (left < ticks) return times[bar].start + (left / ticks) * times[bar].duration;
+    if (left < ticks) return (times[bar] as BarTime).ticks ? timeInBar(times[bar], left / ticks) : times[bar].start + (left / ticks) * times[bar].duration;
     left -= ticks;
   }
   const last = times[times.length - 1];

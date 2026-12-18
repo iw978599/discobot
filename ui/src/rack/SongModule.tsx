@@ -142,6 +142,27 @@ function SongModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
             onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
           />
         </label>
+        <label className="scene-color scene-time scene-tempo" title="The tempo the open scene reaches by its last step, moving there evenly from its own tempo: faster for an accelerando, slower for a ritardando. Leave it empty to keep one tempo">
+          To
+          <input
+            key={`${current?.id}:${current?.tempoTo ?? ''}`}
+            type="number"
+            min={20}
+            max={400}
+            step={1}
+            aria-label="Tempo the open scene moves to"
+            disabled={!current}
+            placeholder="—"
+            defaultValue={current?.tempoTo ?? ''}
+            onBlur={(event) => {
+              if (!current) return;
+              const text = event.currentTarget.value.trim(), tempo = text === '' ? undefined : Number(text);
+              const next = tempo !== undefined && Number.isFinite(tempo) ? tempo : undefined;
+              if (next !== current.tempoTo) void studio.handleSceneTempoTo(current.id, next);
+            }}
+            onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+          />
+        </label>
         <button
           className="rack-btn danger"
           disabled={!current || scenes.length < 2}
