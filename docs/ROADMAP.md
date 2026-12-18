@@ -150,7 +150,15 @@ directly, with no builder.
     rows of the routing list, still the LFO's own setting, so no sound changed.
 26. **The design review's screens not looked at** (improvements 9). Done: looked at, five faults fixed, two questions for the owner (`docs/DESIGN_REVIEW.md`, part 7).
 27. **Published songs** (features 9): a description or picture, the list's
-    order, playing from the list.
+    order, playing from the list. Done on 2026-12-17 except pictures (they
+    need file storage, which the project does not have; left for the owner):
+    a description (280 characters, text only), "On my page" to leave a song
+    off the list, the publisher's order (Up and Down in Share Link) and a Play
+    button on each row of a person's page. These were the coordinator's
+    choices, for the owner to change. It needs the owner to run
+    `npm run migrate --workspace=server` and `npm run deploy --workspace=server`;
+    until then the page works as before and the new settings say they are not
+    available yet.
 
 ### 4. Large (L, several runs)
 
@@ -807,9 +815,11 @@ may redistribute.
      nothing published.
    - It needs the accounts API deployed (no database change). Until then the
      page says such pages are not available yet.
-   Still open: a description or picture for a person or a song; choosing the
-   order of the list or leaving a published song off it; playing a song from
-   the list without opening its page.
+   - Added 2026-12-17 (plan 27): a description per song, "On my page" to
+     leave a song off the list, the publisher's own order, and a Play button
+     on each row. Needs migration 0005 and a deployed API. Still open: a
+     picture for a person or a song (needs file storage), and a description
+     for a person.
 
 10. **A fuller kids mode.** Done: twelve pads, more sounds to choose from,
     and a second screen where a beat is built on a grid of pictures. It is

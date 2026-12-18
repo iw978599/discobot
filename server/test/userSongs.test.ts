@@ -88,3 +88,82 @@ test('the list of songs is read-only, takes only a username, and answers only th
   assert.equal((await call('GET', '/users/Ian/songs/extra')).status, 404);
   assert.equal((await call('GET', '/users/Ian/songs', undefined, undefined, 'https://evil.example')).status, 403);
 });
+
+test('a song can have a description, be left off the page, and be put in the publisher\'s order', async () => {
+  const { call, clock, ian, dana, publish } = await api();
+  const first = await publish(dana, FIRST, 'Night Drive');
+  const second = await publish(dana, SECOND, 'Morning After');
+  const other = await publish(ian, FIRST, 'Somebody Else');
+  const codes = async () => (await call('GET', '/users/Disco_Dana/songs')).data.songs.map((song: any) => song.code);
+
+  // A song starts with no description, listed and unplaced: newest first.
+  assert.deepEqual(await codes(), [second, first]);
+  assert.equal((await call('GET', `/songs/${first}`)).data.description, undefined);
+  assert.deepEqual((await call('GET', '/songs', undefined, dana)).data.songs.map((song: any) => [song.code, song.description, song.listed]), [[second, '', true], [first, '', true]]);
+
+  // Publishing with a description stores it trimmed and cut, as text; publishing again without one keeps it.
+  clock.now += 60_000;
+  const long = `  <b>${'x'.repeat(400)}\u0007  `;
+  assert.equal((await call('POST', '/songs', { projectId: FIRST, title: 'Night Drive', description: long, project: file(120) }, dana)).status, 200);
+  const stored = (await call('GET', `/songs/${first}`)).data.description as string;
+  assert.equal(stored.length, 280);
+  assert.ok(stored.startsWith('<b>xxx') && !stored.includes('\u0007'), 'kept as the text it is, trimmed, without control characters');
+  clock.now += 60_000;
+  await call('POST', '/songs', { projectId: FIRST, title: 'Night Drive', project: file(100) }, dana);
+  assert.equal((await call('GET', `/songs/${first}`)).data.description, stored);
+  assert.equal((await call('POST', '/songs', { projectId: FIRST, title: 'Night Drive', description: 7, project: file(100) }, dana)).status, 400);
+  clock.now += 60_000;
+  const fresh = await call('POST', '/songs', { projectId: THIRD, title: 'With Words', description: ' Slow one ', project: file(100) }, dana);
+  assert.equal(fresh.status, 201);
+  assert.equal((await call('GET', `/songs/${fresh.data.code}`)).data.description, 'Slow one');
+
+  // Settings: the publisher's alone.
+  const settings = (token: string | undefined, code: string, body: unknown) => call('POST', `/songs/${code}/settings`, body, token);
+  assert.equal((await settings(dana, second, { description: 'Quiet one' })).status, 200);
+  assert.equal((await call('GET', `/songs/${second}`)).data.description, 'Quiet one');
+  assert.equal((await settings(dana, second, { description: '   ' })).status, 200);
+  assert.equal((await call('GET', `/songs/${second}`)).data.description, undefined, 'a blank description clears it');
+  assert.equal((await settings(ian, second, { description: 'mine now' })).status, 404, 'not the site owner either: it is the publisher\'s own words');
+  assert.equal((await settings(undefined, second, { listed: false })).status, 401);
+  assert.equal((await settings(dana, other, { listed: false })).status, 404, 'not someone else\'s song');
+  assert.equal((await settings(dana, 'abcdefghij', { listed: false })).status, 404);
+  assert.equal((await settings(dana, second, {})).status, 400);
+  assert.equal((await settings(dana, second, { listed: 'no' })).status, 400);
+  assert.equal((await settings(dana, second, { description: 5 })).status, 400);
+  assert.equal((await call('GET', `/songs/${second}/settings`, undefined, dana)).status, 404);
+
+  // Leaving a song off the page leaves its link working.
+  assert.equal((await settings(dana, second, { listed: false })).status, 200);
+  assert.deepEqual(await codes(), [fresh.data.code, first]);
+  assert.equal((await call('GET', `/songs/${second}`)).status, 200);
+  assert.equal((await call('GET', '/songs', undefined, dana)).data.songs.find((song: any) => song.code === second).listed, false, 'the publisher still sees it');
+  assert.equal((await settings(dana, second, { listed: true })).status, 200);
+
+  // Order: the publisher's list, then songs without a place, newest first.
+  const order = (token: string | undefined, list: unknown) => call('POST', '/songs/order', { codes: list }, token);
+  assert.equal((await order(dana, [first, second, fresh.data.code])).status, 200);
+  assert.deepEqual(await codes(), [first, second, fresh.data.code]);
+  assert.deepEqual((await call('GET', '/songs', undefined, dana)).data.songs.map((song: any) => song.code), [first, second, fresh.data.code]);
+  assert.equal((await order(dana, [second])).status, 200);
+  assert.deepEqual(await codes(), [second, fresh.data.code, first], 'the placed one first, the rest newest first');
+  assert.equal((await order(dana, [first, other])).status, 404, 'a code that is not theirs');
+  assert.equal((await order(dana, [first, first])).status, 400);
+  assert.equal((await order(dana, 'abc')).status, 400);
+  assert.equal((await order(dana, ['../x'])).status, 400);
+  assert.equal((await order(dana, Array.from({ length: 51 }, () => first))).status, 400);
+  assert.equal((await order(undefined, [first])).status, 401);
+  assert.deepEqual(await codes(), [second, fresh.data.code, first], 'a refused order changes nothing');
+  assert.deepEqual((await call('GET', '/users/ian/songs')).data.songs.map((song: any) => song.code), [other], 'and nobody else\'s page is touched');
+
+  // The list shows a description and nothing more; a song without one has no such key.
+  const page = (await call('GET', '/users/Disco_Dana/songs')).data.songs;
+  assert.deepEqual(Object.keys(page.find((song: any) => song.code === fresh.data.code)).sort(), ['code', 'description', 'title', 'updatedAt']);
+  assert.deepEqual(Object.keys(page.find((song: any) => song.code === second)).sort(), ['code', 'title', 'updatedAt']);
+
+  // A person with only unlisted songs reads the same as nobody.
+  for (const code of [second, first, fresh.data.code]) await settings(dana, code, { listed: false });
+  const none = await call('GET', '/users/Disco_Dana/songs');
+  const nobody = await call('GET', '/users/Nobody_Here/songs');
+  assert.deepEqual([none.status, none.text], [200, '{"songs":[]}']);
+  assert.deepEqual([nobody.status, nobody.text], [none.status, none.text]);
+});

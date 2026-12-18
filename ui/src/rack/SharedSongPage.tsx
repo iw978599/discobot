@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { localService } from '../services/localService';
-import { applySceneMutes, songBars, songLengthBars, songRows, songSeconds } from '../services/songPlayback';
+import { songLengthBars, songRows, songSeconds } from '../services/songPlayback';
 import { sceneBars } from '../services/patternLength';
-import { renderArrangementWav } from '../services/wavExport';
-import { loadCymbals, loadLaneSamples, loadSoundSamples } from '../services/builtInWaves';
-import { soundIn } from '../services/sceneSounds';
+import { renderProjectWav } from '../services/renderSong';
 import { USER_PREFIX, userName } from '../services/shareLink';
 import SongPlayer from './SongPlayer';
 import SongTimeline, { type TimelineEntry } from './SongTimeline';
@@ -16,6 +14,8 @@ interface SharedSongPageProps {
   file: unknown;
   // Set for a published song: the username it was published under.
   author?: string;
+  // The publisher's own words about the song, shown as text.
+  description?: string;
   // Why a published song could not be fetched.
   error?: string;
   onOpenCopy: () => void;
@@ -24,7 +24,7 @@ interface SharedSongPageProps {
 
 // What someone sees when they open a share link: the song, a way to hear it, and a way to
 // keep it. Nothing here touches the visitor's own projects until they ask for a copy.
-export default function SharedSongPage({ file, author, error: fetchError, onOpenCopy, onLeave }: SharedSongPageProps) {
+export default function SharedSongPage({ file, author, description, error: fetchError, onOpenCopy, onLeave }: SharedSongPageProps) {
   const read = useMemo(() => localService.readProjectFile(file), [file]);
   const [audioUrl, setAudioUrl] = useState('');
   const [status, setStatus] = useState<'idle' | 'rendering' | 'failed'>('idle');
@@ -67,19 +67,7 @@ export default function SharedSongPage({ file, author, error: fetchError, onOpen
     // Let the "Preparing" message paint before the render takes over the page.
     await new Promise(resolve => setTimeout(resolve, 30));
     try {
-      const wav = await renderArrangementWav({
-        tempo: project.tempo, drumState: project.drumState, drumKitId: project.selectedDrumKitId,
-        drumMasterVolume: project.drumMasterVolume, drumSwing: project.drumSwing, drumSwingGrid: project.drumSwingGrid, drumFx: project.drumFx, effectsLoop: project.effectsLoop,
-        // Each lane's shared sound; a scene with one of its own brings it in its bars.
-        synths: project.synths.map(synth => ({ id: synth.synthId, pattern: synth.pattern, synthParams: soundIn(null, synth.synthId, synth), muted: false, solo: false, swing: synth.swing })),
-        bars: applySceneMutes(songBars(project.song, project.scenes), project.synths.map(synth => ({ id: synth.synthId, muted: synth.muted, solo: synth.solo }))),
-        // The song's envelopes, as in a Song WAV.
-        ...(project.songAutomation ? { songAutomation: project.songAutomation } : {}),
-        // The app's own waves come with it, so a lane that plays one sounds here as it did when shared.
-        drumCymbals: await loadCymbals(project.selectedDrumKitId),
-        synthSamples: await loadLaneSamples(project.synths.map(synth => ({ id: synth.synthId, synthParams: soundIn(null, synth.synthId, synth) }))),
-        soundSamples: await loadSoundSamples(project.synths.flatMap(synth => project.scenes.flatMap(scene => (scene.sounds?.[synth.synthId] ? [scene.sounds[synth.synthId].synthParams] : [])))),
-      });
+      const wav = await renderProjectWav(project);
       setAudioUrl(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })));
       setStatus('idle');
     } catch (cause) {
@@ -97,6 +85,7 @@ export default function SharedSongPage({ file, author, error: fetchError, onOpen
               : `A song by ${author}, made in Discobot`}
         </span>
         <h1>{project.name}</h1>
+        {description && <p className="shared-description">{description}</p>}
         <p className="shared-facts">
           {project.tempo} BPM · {bars} {bars === 1 ? 'bar' : 'bars'} · {clock(seconds)}
           {' · '}{project.scenes.length} {project.scenes.length === 1 ? 'scene' : 'scenes'}
