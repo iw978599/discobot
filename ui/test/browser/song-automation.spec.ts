@@ -21,7 +21,8 @@ test.beforeEach(async ({ page }) => {
     window.__cutoffs = [];
     const original = MessagePort.prototype.postMessage;
     MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...rest: unknown[]) {
-      const sent = message as { type?: string; params?: { filterFreq?: number } } | null;
+      // The lanes' node is sent each lane's message wrapped with its lane (LanesWorkletMessage).
+      const sent = (message as { lane?: number; message?: { type?: string; params?: { filterFreq?: number } } } | null)?.message;
       if (sent?.type === 'params' && typeof sent.params?.filterFreq === 'number') window.__cutoffs.push(sent.params.filterFreq);
       return (original as (...args: unknown[]) => void).call(this, message, ...rest);
     } as typeof MessagePort.prototype.postMessage;
