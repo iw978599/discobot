@@ -44,6 +44,9 @@ export class VisualizerScenes {
   private centre = { x: 0, y: 0 };
   private aim = { x: 0, y: 0 };
   private slices = 8;
+  // the plasma's colours: a phase for red, green and blue, drifting, and moving to new ones on each lurch
+  private palette = [0, 2.1, 4.2];
+  private paletteAim = [0, 2.1, 4.2];
   private sides = 6;
   private shocks: number[] = [];
   private stars: Star[] = [];
@@ -108,6 +111,7 @@ export class VisualizerScenes {
     this.throwSpin = (this.gentle ? 1 : 4) + Math.random() * (this.gentle ? 1 : 5);
     this.aim = { x: (Math.random() * 2 - 1) * width * reach, y: (Math.random() * 2 - 1) * height * reach };
     this.slices = pick([6, 8, 10, 12, 16]);
+    this.paletteAim = this.paletteAim.map(phase => phase + 1 + Math.random() * 4);
     this.sides = pick([3, 4, 5, 6, 8, 32]);
     this.shocks.push(0);
   }
@@ -145,7 +149,7 @@ export class VisualizerScenes {
   // The wave as petals reaching for the edges, mirrored into slices whose number changes on the beat, over a trail
   // that punches in on every beat and is flung round with the spin.
   private kaleidoscope({ width, height, size, sound, pulse, kick, pace }: Frame) {
-    this.feedback(width, height, 1.03 + 0.04 * kick * pace + 0.16 * pulse, (0.02 + 0.03 * kick + 0.14 * pulse) * pace * this.turning, 0.86, 14 * pace);
+    this.feedback(width, height, 1.03 + 0.04 * kick * pace + 0.16 * pulse, (0.02 + 0.03 * kick + 0.14 * pulse) * pace * this.turning, 0.78, 14 * pace);
     const { pen } = this, wave = sound.wave, span = Math.min(wave.length, 256), slices = this.slices;
     pen.save();
     pen.translate(width / 2 + this.centre.x, height / 2 + this.centre.y);
@@ -159,10 +163,10 @@ export class VisualizerScenes {
         pen.rotate(this.spin * turn + slice * TAU / slices);
         if (slice % 2) pen.scale(1, -1);
         const hue = (this.hue + slice * 360 / slices + ring * 150) % 360;
-        pen.strokeStyle = `hsla(${hue}, 100%, 62%, 0.95)`;
-        pen.fillStyle = `hsla(${(hue + 60) % 360}, 100%, 45%, 0.1)`;
-        pen.shadowColor = `hsl(${hue}, 100%, 60%)`;
-        pen.shadowBlur = size / 70;
+        pen.strokeStyle = `hsla(${hue}, 100%, 52%, 0.85)`;
+        pen.fillStyle = `hsla(${(hue + 60) % 360}, 100%, 35%, 0.06)`;
+        pen.shadowColor = `hsl(${hue}, 100%, 45%)`;
+        pen.shadowBlur = size / 140;
         pen.beginPath();
         pen.moveTo(0, 0);
         for (let i = 0; i < span; i++) {
@@ -171,10 +175,8 @@ export class VisualizerScenes {
           pen.lineTo(Math.cos(angle) * r, Math.sin(angle) * r);
         }
         pen.closePath();
-        // The fill is laid over, not added: added up through the trail it burned the middle white.
-        pen.globalCompositeOperation = 'source-over';
+        // Laid over, not added: added up, the petals crossing in the middle and the trail burned it white.
         pen.fill();
-        pen.globalCompositeOperation = 'lighter';
         pen.stroke();
         pen.restore();
       }
@@ -183,12 +185,15 @@ export class VisualizerScenes {
   }
 
   // A melting field of colour with spiral arms turning through it, punched in on the beat and swaying as a whole.
-  private plasma({ width, height, bass, mid, treble, pulse, kick }: Frame) {
+  private plasma({ width, height, bass, mid, treble, pulse, kick, step }: Frame) {
     const { field, fieldPen } = this, w = field.width, h = field.height;
     this.fieldImage ??= fieldPen.createImageData(w, h);
     const data = this.fieldImage.data, t = this.time * 1.6, arms = Math.round(this.slices / 2);
     const zoom = 1 - 0.5 * pulse, k1 = 0.09 + 0.12 * bass, k2 = 0.07 + 0.1 * mid, k3 = 0.25 + 0.35 * kick;
-    const swirl = this.spin * 2, shift = this.hue / 57.3 + pulse * 2;
+    const swirl = this.spin * 2, shift = pulse * 2;
+    // The palette eases to its aim and keeps drifting, each colour at its own speed, so the scheme itself changes.
+    this.palette = this.palette.map((phase, i) => phase + (this.paletteAim[i] - phase) * Math.min(1, step * 1.2) + step * (0.3 + 0.25 * i));
+    const [red, green, blue] = this.palette;
     const cx = w / 2 + Math.sin(t * 0.7) * w * 0.3 + this.centre.x / width * w, cy = h / 2 + Math.cos(t * 0.9) * h * 0.3 + this.centre.y / height * h;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -196,9 +201,9 @@ export class VisualizerScenes {
         const v = Math.sin(dx * k1 + t * 2.2) + Math.sin(dy * k2 - t * 1.7)
           + 1.4 * Math.sin(a * arms + r * k3 - swirl) + Math.sin(r * (0.15 + 0.3 * bass) - t * 5);
         const p = (y * w + x) * 4, angle = v * Math.PI / 2 + shift;
-        data[p] = 128 + 127 * Math.sin(angle);
-        data[p + 1] = 128 + 127 * Math.sin(angle + 2.1 + mid * 3);
-        data[p + 2] = 128 + 127 * Math.sin(angle + 4.2 + treble * 4);
+        data[p] = 128 + 127 * Math.sin(angle + red);
+        data[p + 1] = 128 + 127 * Math.sin(angle * 1.3 + green + mid * 3);
+        data[p + 2] = 128 + 127 * Math.sin(angle * 0.7 + blue + treble * 4);
         data[p + 3] = 255;
       }
     }
