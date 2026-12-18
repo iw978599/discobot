@@ -74,6 +74,9 @@ export type Operation =
   | { type: 'scene.signature'; signature: string }
   // One part of the open scene, a lane's notes or one drum's row, put into another scene.
   | { type: 'scene.copyPart'; toSceneId: string; synthId?: number; drum?: DrumRow }
+  // A lane's part of the open scene shared with another scene, and no longer shared (docs/agents/editing.md).
+  | { type: 'scene.link'; toSceneId: string; synthId: number; linkId: string }
+  | { type: 'scene.unlink'; synthId: number }
   | { type: 'scene.replace'; scenes?: unknown; currentSceneId?: string; song?: unknown }
   // Whether the open scene has a sound of its own for a lane (docs/SCENE_SOUNDS_PLAN.md).
   | { type: 'scene.sound'; synthId: number; own: boolean }
@@ -153,6 +156,8 @@ type OpResults = Total<{
   'drum.addRow': SceneAnswer;
   'drum.removeRow': SceneAnswer;
   'scene.copyPart': SceneAnswer;
+  'scene.link': SceneAnswer;
+  'scene.unlink': SceneAnswer;
   'scene.replace': SceneAnswer;
   'scene.sound': SceneAnswer;
   'song.set': SceneAnswer;
@@ -233,6 +238,8 @@ export const OP_META: Record<OpType, { save: boolean; undoable: boolean; share: 
   'scene.move': { save: true, undoable: true, share: true },
   'scene.signature': { save: true, undoable: true, share: true },
   'scene.copyPart': { save: true, undoable: true, share: true },
+  'scene.link': { save: true, undoable: true, share: true },
+  'scene.unlink': { save: true, undoable: true, share: true },
   'scene.replace': { save: true, undoable: true, share: true },
   'scene.sound': { save: true, undoable: true, share: true },
   'song.set': { save: true, undoable: true, share: true },

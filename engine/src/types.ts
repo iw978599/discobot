@@ -361,6 +361,9 @@ export interface Pattern {
   // Which of those parameters glide from each step's value to the next step's that has one, instead of
   // being held (docs/PROJECT_AUTOMATION_PLAN.md, stage 2). Absent means none, as every pattern was before.
   automationRamps?: string[];
+  // the steps after which the lane starts again, when fewer than it has (a 12-step loop against bars of 16):
+  // counted on from the start of the scene's pass. Absent means the lane's whole length, as before.
+  loop?: number;
 }
 
 // A lane's automation: for each parameter that has any (named as in the UI's table of lane
@@ -501,6 +504,11 @@ export interface Scene {
   // which synth lanes and drum lanes are muted or soloed in this scene. A scene saved before
   // mutes were kept per scene has none, and plays with whatever the project has at the time.
   mutes?: SceneMutes;
+  // each lane's loop (Pattern.loop), for lanes that have one
+  laneLoops?: Record<number, number>;
+  // a lane's part shared with other scenes, by synth lane id: scenes with the same id for a lane have the same
+  // part for it (its steps, length, automation and loop), kept so when the open scene is committed
+  links?: Record<number, string>;
   // a lane's own sound in this scene, by synth lane id (docs/SCENE_SOUNDS_PLAN.md). A lane without
   // one plays its shared sound here, as every lane did before a scene could have its own.
   sounds?: Record<number, LaneSound>;

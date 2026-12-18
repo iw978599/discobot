@@ -210,6 +210,13 @@ export function useStudioLanes(core: StudioCore, needs: StudioLanesNeeds) {
     if (!synth?.pattern) return;
     localService.writePattern(synthId, synth.pattern.id, { automationRamps: withRamp(synth.pattern.automationRamps, key, on, AUTOMATABLE) ?? [] });
   }, []);
+  // The steps after which a lane starts again, or none for its whole length (Pattern.loop). 0 is none: an
+  // absent key would be kept by the store's merge.
+  const handleLaneLoop = useCallback((synthId: number, loop?: number) => {
+    const synth = synthsRef.current.find(entry => entry.id === synthId);
+    if (!synth?.pattern) return;
+    localService.writePattern(synthId, synth.pattern.id, { loop: loop ?? 0 });
+  }, []);
   const handleSynthModelChange = useCallback(async (
     synthId: number,
     modelId: SynthModelId,
@@ -444,5 +451,5 @@ export function useStudioLanes(core: StudioCore, needs: StudioLanesNeeds) {
   const handleDeleteSynthPreset = useCallback((presetId: string) => {
     setSynthPresets((prev) => prev.filter((preset) => preset.id !== presetId || preset.builtIn));
   }, []);
-  return { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset };
+  return { handleStepChange, handleStepSelect, handleKeyboardModeChange, handlePianoRollNoteAssign, handleClearPatternNotes, handleTransposeLane, handleRandomizeLane, handleParameterChange, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleLaneLoop, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, handleLaneBarsChange, handleDrumBarsChange, handleCopyDrumBar, handleCopyLaneBar, handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, handleSaveSynthPreset, handleLoadSynthPreset, handleImportSynthPreset, handleExportSynthPreset, handleDeleteSynthPreset };
 }

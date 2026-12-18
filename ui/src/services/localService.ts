@@ -934,6 +934,9 @@ export class LocalProjectService {
   // Whether the open scene has a sound of its own for a lane.
   setSceneSound(synthId: number, own: boolean) { return this.apply({ type: 'scene.sound', synthId, own }); }
   copyPartToScene(toSceneId: string, part: { synthId?: number; drum?: DrumRow }) { return this.apply({ type: 'scene.copyPart', toSceneId, ...part }); }
+  // The link's id is made here, so it is the same wherever the operation is applied.
+  linkPart(toSceneId: string, synthId: number) { return this.apply({ type: 'scene.link', toSceneId, synthId, linkId: crypto.randomUUID() }); }
+  unlinkPart(synthId: number) { return this.apply({ type: 'scene.unlink', synthId }); }
   deleteScene(sceneId: string) { return this.apply({ type: 'scene.delete', sceneId }); }
   replaceScenes(replacement: { scenes?: unknown; currentSceneId?: string; song?: unknown } = {}) { return this.apply({ type: 'scene.replace', scenes: replacement.scenes, currentSceneId: replacement.currentSceneId, song: replacement.song }); }
   setSong(song: { entries?: unknown; loop?: boolean }) { return this.apply({ type: 'song.set', entries: song.entries, loop: song.loop }); }

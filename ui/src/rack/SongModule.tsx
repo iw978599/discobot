@@ -50,7 +50,7 @@ function SongModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
       <div className="rack-row">
         <div className={onHelp ? 'rack-plate static helped' : 'rack-plate static'}>
           <b>Scenes</b>
-          <span>Sections of the song</span>
+          <span>Song sections</span>
           {onHelp && <UnitHelp about="scenes and the song" section={UNIT_HELP.song} onHelp={onHelp} />}
           <UnitFold unit="song" about="the song" />
         </div>

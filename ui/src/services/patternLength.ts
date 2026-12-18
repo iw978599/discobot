@@ -112,6 +112,13 @@ export function drumBars(drums: Partial<Record<DrumInstrument, { steps: unknown[
 }
 
 // One bar out of a looping pattern: bar 5 of a two-bar lane is its second bar.
+// A lane's loop (Pattern.loop): the steps after which it starts again, when fewer than it has, else none.
+export const loopOf = (loop: unknown, length: number): number | undefined =>
+  (typeof loop === 'number' && Number.isInteger(loop) && loop >= 1 && loop < length ? loop : undefined);
+// One bar of a lane that loops: its steps counted on from the start of the pass, round the loop.
+export const loopedBar = <T>(items: T[], loop: number, perBar: number, bar: number): T[] =>
+  Array.from({ length: perBar }, (_, step) => items[(bar * perBar + step) % loop]);
+
 export function barOf<T>(items: T[], perBar: number, bar: number): T[] {
   const bars = Math.max(1, Math.floor(items.length / perBar));
   const start = (((bar % bars) + bars) % bars) * perBar;
@@ -203,15 +210,21 @@ export function drumLaneBar<T extends DrumLanePattern>(lane: T, bar: number, sig
 // A scene cut down to the one bar it plays `bar` bars into a pass, each lane looping at its
 // own length. Everything that renders (WAV, MIDI, the shared-song page) works a bar at a time.
 export function sceneBar(scene: Scene, bar: number): Scene {
+  // A lane that loops is cut from its steps counted round the loop from the start of the pass.
+  const pass = scene.laneLoops ? bar % sceneBars(scene) : bar;
+  const laneBar = <T,>(id: string, items: T[], length: number): T[] => {
+    const perBar = stepsPerBar(length, scene.laneBars?.[Number(id)], scene.signature), loop = loopOf(scene.laneLoops?.[Number(id)], length);
+    return loop ? loopedBar(items, loop, perBar, pass) : barOf(items, perBar, bar);
+  };
   return {
     id: scene.id, name: scene.name,
-    lanes: Object.fromEntries(Object.entries(scene.lanes ?? {}).map(([id, steps]) => [id, barOf(steps, stepsPerBar(steps.length, scene.laneBars?.[Number(id)], scene.signature), bar)])),
+    lanes: Object.fromEntries(Object.entries(scene.lanes ?? {}).map(([id, steps]) => [id, laneBar(id, steps, steps.length)])),
     drums: Object.fromEntries((Object.keys(scene.drums ?? {}) as DrumInstrument[]).map(instrument => [instrument, drumLaneBar(scene.drums[instrument], bar, scene.signature)])) as Scene['drums'],
     // A lane's automation is cut at the same place as its steps.
     ...(scene.laneAutomation ? {
       laneAutomation: Object.fromEntries(Object.entries(scene.laneAutomation).map(([id, automation]): [string, Automation] => {
-        const steps = scene.lanes?.[Number(id)] ?? [], perBar = stepsPerBar(steps.length, scene.laneBars?.[Number(id)], scene.signature);
-        return [id, Object.fromEntries(Object.entries(automation).map(([key, values]) => [key, barOf(values, perBar, bar)]))];
+        const steps = scene.lanes?.[Number(id)] ?? [];
+        return [id, Object.fromEntries(Object.entries(automation).map(([key, values]) => [key, laneBar(id, values, steps.length)]))];
       })),
     } : {}),
     ...(scene.laneAutomationRamps ? { laneAutomationRamps: scene.laneAutomationRamps } : {}),

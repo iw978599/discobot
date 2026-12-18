@@ -6,7 +6,7 @@ import { MAX_GUESTS, guestUrl, patchGuest, sanitizeGuests } from './guests';
 import { DRUM_INSTRUMENTS, DRUM_KITS, EXTRA_ROW_SETTINGS, drumRowsOf } from './drumKits';
 import { EXTRA_DRUMS } from '@discobot/engine';
 import { LANE_IDS, MAX_LANES, laneOrderOf, storedLaneName, storedPresetName } from './lanes';
-import { BAR_CHOICES, TIME_SIGNATURES, barSteps, barTargets, clampLengths, copyBar, drumBars, laneBars, layAlong, resizeBars, resizeEachBar, sceneBars, stepsPerBar, storedSignature } from './patternLength';
+import { BAR_CHOICES, TIME_SIGNATURES, barSteps, barTargets, clampLengths, copyBar, drumBars, laneBars, layAlong, loopOf, resizeBars, resizeEachBar, sceneBars, stepsPerBar, storedSignature } from './patternLength';
 import { emptySteps } from './songPlayback';
 import { layAutomationAlong, resizeAutomationEachBar } from './automation';
 import { DRUM_AUTOMATABLE, copyDrumAutomationBar, layDrumAutomationAlong, resizeDrumAutomationBars, resizeDrumAutomationEachBar, withDrumAutomationValues, withDrumRamp } from './drumAutomation';
@@ -143,6 +143,8 @@ const captureLive = (state: ProjectState, id: string, name: string, color?: stri
     ? { laneAutomation: Object.fromEntries(state.synths.filter(synth => synth.pattern.automation).map(synth => [synth.synthId, clone(synth.pattern.automation!)])) } : {}),
   ...(state.synths.some(synth => synth.pattern.automationRamps)
     ? { laneAutomationRamps: Object.fromEntries(state.synths.filter(synth => synth.pattern.automationRamps).map(synth => [synth.synthId, [...synth.pattern.automationRamps!]])) } : {}),
+  ...(state.synths.some(synth => loopOf(synth.pattern.loop, synth.pattern.steps.length))
+    ? { laneLoops: Object.fromEntries(state.synths.filter(synth => loopOf(synth.pattern.loop, synth.pattern.steps.length)).map(synth => [synth.synthId, synth.pattern.loop!])) } : {}),
   ...(state.guests?.some(guest => guest.state !== undefined)
     ? { guests: Object.fromEntries(state.guests.filter(guest => guest.state !== undefined).map(guest => [guest.id, clone(guest.state)])) } : {}),
   ...(state.guests?.length ? { guestMix: Object.fromEntries(state.guests.map(guest => [guest.id, { volume: guest.volume, muted: guest.muted }])) } : {}),
@@ -172,14 +174,47 @@ export const ensureScenes = (state: ProjectState) => {
   state.song = sanitizeSong(state.song, state.scenes);
 };
 
+// One lane's part of a scene put into another, in place of what it had there: its notes, laid along the other
+// scene's bars, its length, automation, the parameters it ramps and its loop. Copy to and a shared part use it.
+export function copyLanePart(from: Scene, to: Scene, synthId: number) {
+  const steps = from.lanes[synthId];
+  if (!steps) return;
+  const fromBar = barSteps(from.signature), toBar = barSteps(to.signature);
+  const laneLength = laneBars(steps.length, from.laneBars?.[synthId], from.signature);
+  const fine = steps.length / laneLength === fromBar * 2 ? 2 : 1;
+  to.lanes[synthId] = fromBar === toBar ? structuredClone(steps) : clampLengths(layAlong(structuredClone(steps), laneLength * toBar * fine));
+  const bars = from.laneBars?.[synthId];
+  if (bars && bars > 1) to.laneBars = { ...to.laneBars, [synthId]: bars };
+  else if (to.laneBars) delete to.laneBars[synthId];
+  const keep = <T,>(field: 'laneAutomation' | 'laneAutomationRamps' | 'laneLoops', value: T | undefined) => {
+    if (value !== undefined) (to as unknown as Record<string, Record<number, T>>)[field] = { ...(to[field] as Record<number, T> | undefined), [synthId]: value };
+    else if (to[field]) { delete (to[field] as Record<number, unknown>)[synthId]; if (Object.keys(to[field]!).length === 0) delete to[field]; }
+  };
+  // The lane's automation goes with its notes, laid along the same length, in place of what was there,
+  const automation = layAutomationAlong(from.laneAutomation?.[synthId], to.lanes[synthId].length);
+  keep('laneAutomation', automation ? structuredClone(automation) : undefined);
+  // and so do the parameters it ramps, and its loop where its steps are the same.
+  const ramps = from.laneAutomationRamps?.[synthId];
+  keep('laneAutomationRamps', ramps ? [...ramps] : undefined);
+  keep('laneLoops', to.lanes[synthId].length === steps.length ? loopOf(from.laneLoops?.[synthId], steps.length) : undefined);
+}
+
 // Copies the live pattern into the current scene's slot. Edits go to the live lanes and
 // drums, so this runs before anything reads `scenes`: saving, switching, exporting.
 export const commitScene = (state: ProjectState) => {
   const index = state.scenes.findIndex(scene => scene.id === state.currentSceneId);
   if (index < 0) return;
-  const tempoTo = state.scenes[index].tempoTo;
+  const { tempoTo, links } = state.scenes[index];
   state.scenes[index] = captureScene(state, state.currentSceneId, state.scenes[index].name, state.scenes[index].color, state.scenes[index].signature, state.scenes[index].tempo, state.scenes[index].fxAutomation, state.scenes[index].fxAutomationRamps);
   if (tempoTo !== undefined) state.scenes[index].tempoTo = tempoTo;
+  if (links) {
+    const open = state.scenes[index];
+    open.links = { ...links };
+    // A part shared with other scenes is put into each of them as it now is.
+    for (const [id, link] of Object.entries(links)) {
+      for (const other of state.scenes) if (other !== open && other.links?.[Number(id)] === link && open.lanes[Number(id)]) copyLanePart(open, other, Number(id));
+    }
+  }
 };
 
 // A lane takes a sound, the whole of it.
@@ -229,6 +264,8 @@ const applyScene = (state: ProjectState, scene: Scene) => {
     if (automation) synth.pattern.automation = clone(automation); else delete synth.pattern.automation;
     const ramps = scene.laneAutomationRamps?.[synth.synthId];
     if (ramps) synth.pattern.automationRamps = [...ramps]; else delete synth.pattern.automationRamps;
+    const loop = loopOf(scene.laneLoops?.[synth.synthId], synth.pattern.steps.length);
+    if (loop) synth.pattern.loop = loop; else delete synth.pattern.loop;
     // Mutes and solos are the scene's. A scene from before they were kept holds none, and
     // the lanes carry on as they are.
     const flags = scene.mutes?.lanes?.[synth.synthId];
@@ -692,10 +729,14 @@ export const reducers: Reducers = {
     // A new scene is in the time signature of the one it was made from.
     // A new scene plays as fast as the one it was made from.
     const scene = captureScene(state, op.sceneId, name, nextSceneColor(state.scenes), openSignature(state), state.scenes.find(entry => entry.id === state.currentSceneId)?.tempo, state.scenes.find(entry => entry.id === state.currentSceneId)?.fxAutomation, state.scenes.find(entry => entry.id === state.currentSceneId)?.fxAutomationRamps);
+    // A copy shares what the scene it was made from shares; an empty scene shares nothing.
+    const openLinks = state.scenes.find(entry => entry.id === state.currentSceneId)?.links;
+    if (openLinks && op.empty !== true) scene.links = { ...openLinks };
     if (op.empty === true) {
       for (const id of Object.keys(scene.lanes)) scene.lanes[Number(id)] = emptySteps(scene.lanes[Number(id)].length);
       delete scene.laneAutomation;
       delete scene.laneAutomationRamps;
+      delete scene.laneLoops;
       delete scene.fxAutomation;
       delete scene.fxAutomationRamps;
       // An empty scene keeps the lengths of the one it was made from.
@@ -778,29 +819,45 @@ export const reducers: Reducers = {
   // lane brings its own length. A drum row is laid along the other scene's grid, which may be
   // longer or shorter, going round again or stopping short. Where the two scenes' bars are of
   // different lengths a lane keeps how many bars it has and is laid along them the same way.
+  // One lane's part of the open scene shared with another scene (docs/agents/editing.md): the other scene takes the
+  // part as it is, and from then on each commit of either puts it into the other. The link's id is the open scene's
+  // own for the lane if it has one, or the one in the operation, made by the caller.
+  'scene.link': ({ state }, op) => {
+    commitScene(state);
+    const from = state.scenes.find(scene => scene.id === state.currentSceneId);
+    const to = state.scenes.find(scene => scene.id === op.toSceneId);
+    if (!from || !to || from === to) return refuse(400, 'Choose another scene to share with.');
+    if (typeof op.synthId !== 'number' || !from.lanes[op.synthId]) return refuse(404, NO_SYNTH);
+    const link = from.links?.[op.synthId] ?? op.linkId;
+    if (typeof link !== 'string' || !/^[\w-]{1,64}$/.test(link)) return refuse(400, 'That is not an id a shared part can have.');
+    copyLanePart(from, to, op.synthId);
+    from.links = { ...from.links, [op.synthId]: link };
+    to.links = { ...to.links, [op.synthId]: link };
+    return sceneChanged(state);
+  },
+  // The open scene's lane stops sharing its part: it keeps it as a copy of its own. A part left in one scene alone
+  // is no longer shared either.
+  'scene.unlink': ({ state }, op) => {
+    commitScene(state);
+    const open = state.scenes.find(scene => scene.id === state.currentSceneId);
+    const link = open?.links?.[op.synthId];
+    if (!open || !link) return refuse(400, 'That part is not shared.');
+    const drop = (scene: Scene) => { delete scene.links![op.synthId]; if (Object.keys(scene.links!).length === 0) delete scene.links; };
+    drop(open);
+    const left = state.scenes.filter(scene => scene.links?.[op.synthId] === link);
+    if (left.length === 1) drop(left[0]);
+    return sceneChanged(state);
+  },
   'scene.copyPart': ({ state }, op) => {
     commitScene(state);
     const from = state.scenes.find(scene => scene.id === state.currentSceneId);
     const to = state.scenes.find(scene => scene.id === op.toSceneId);
     if (!from || !to || from === to) return refuse(400, 'Choose another scene to copy to.');
     if (typeof op.synthId === 'number') {
-      const steps = from.lanes[op.synthId];
-      if (!steps) return refuse(404, NO_SYNTH);
-      const fromBar = barSteps(from.signature), toBar = barSteps(to.signature);
-      const laneLength = laneBars(steps.length, from.laneBars?.[op.synthId], from.signature);
-      const fine = steps.length / laneLength === fromBar * 2 ? 2 : 1;
-      to.lanes[op.synthId] = fromBar === toBar ? structuredClone(steps) : clampLengths(layAlong(structuredClone(steps), laneLength * toBar * fine));
-      const bars = from.laneBars?.[op.synthId];
-      if (bars && bars > 1) to.laneBars = { ...to.laneBars, [op.synthId]: bars };
-      else if (to.laneBars) delete to.laneBars[op.synthId];
-      // The lane's automation goes with its notes, laid along the same length, in place of what was there.
-      const automation = layAutomationAlong(from.laneAutomation?.[op.synthId], to.lanes[op.synthId].length);
-      if (automation) to.laneAutomation = { ...to.laneAutomation, [op.synthId]: structuredClone(automation) };
-      else if (to.laneAutomation) { delete to.laneAutomation[op.synthId]; if (Object.keys(to.laneAutomation).length === 0) delete to.laneAutomation; }
-      // and so do the parameters it ramps.
-      const ramps = from.laneAutomationRamps?.[op.synthId];
-      if (ramps) to.laneAutomationRamps = { ...to.laneAutomationRamps, [op.synthId]: [...ramps] };
-      else if (to.laneAutomationRamps) { delete to.laneAutomationRamps[op.synthId]; if (Object.keys(to.laneAutomationRamps).length === 0) delete to.laneAutomationRamps; }
+      if (!from.lanes[op.synthId]) return refuse(404, NO_SYNTH);
+      copyLanePart(from, to, op.synthId);
+      // A copy is the other scene's own: it no longer shares the part with anything.
+      if (to.links?.[op.synthId]) { delete to.links[op.synthId]; if (Object.keys(to.links).length === 0) delete to.links; }
     } else if (typeof op.drum === 'string' && from.drums[op.drum] && to.drums[op.drum]) {
       const row = from.drums[op.drum]!, length = to.drums[op.drum]!.steps.length;
       const along = <T,>(values: T[] | undefined) => (values?.length ? Array.from({ length }, (_, step) => values[step % values.length]) : undefined);

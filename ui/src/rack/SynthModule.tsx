@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { laneEnvelopeKeys, laneEnvelopeValues } from '../services/songAutomation';
 import { BAR_CHOICES, barSteps, laneBars } from '../services/patternLength';
 import CopyToScene from './CopyToScene';
+import SharePart from './SharePart';
 import CopyBar from './CopyBar';
 import TransposeTool from './TransposeTool';
 import RandomizeTool from './RandomizeTool';
@@ -405,6 +406,33 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
                   filled={scene => (scene.lanes[synthId] ?? []).some(step => step.active)}
                   onCopy={sceneId => studio.handleCopyPartToScene(sceneId, { synthId })}
                 />
+                <SharePart
+                  synthId={synthId}
+                  scenes={studio.scenes}
+                  currentSceneId={studio.currentSceneId}
+                  onShare={sceneId => void studio.handleLinkPart(synthId, sceneId)}
+                  onStop={() => void studio.handleUnlinkPart(synthId)}
+                />
+                <label className="lane-loop" title="Start the lane again after this many steps, so it can loop against the others: 12 steps against bars of 16 come back together every three bars. Empty plays all its steps">
+                  Loop
+                  <input
+                    key={`${synth.pattern.id}:${synth.pattern.loop ?? ''}:${synth.pattern.steps.length}`}
+                    type="number"
+                    min={1}
+                    max={synth.pattern.steps.length - 1}
+                    step={1}
+                    aria-label={`Synth ${synthId} loop length`}
+                    placeholder={String(synth.pattern.steps.length)}
+                    defaultValue={synth.pattern.loop ?? ''}
+                    onBlur={(event) => {
+                      const text = event.currentTarget.value.trim(), value = text === '' ? undefined : Math.round(Number(text));
+                      const next = value !== undefined && Number.isFinite(value) && value >= 1 && value < synth.pattern!.steps.length ? value : undefined;
+                      if (next !== synth.pattern!.loop) studio.handleLaneLoop(synthId, next);
+                      else event.currentTarget.value = String(synth.pattern!.loop ?? '');
+                    }}
+                    onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                  />
+                </label>
                 <TransposeTool synthId={synthId} steps={synth.pattern.steps} onTranspose={semitones => studio.handleTransposeLane(synthId, semitones)} />
                 <RandomizeTool synthId={synthId} onRandomize={choice => studio.handleRandomizeLane(synthId, choice)} />
                 {/* The hint and the controls share one space, sized for whichever is taller. Selecting a

@@ -5,7 +5,7 @@ import { DELAY_SYNCS } from './delayTime';
 import { storedRateSync } from './rateSync';
 import { CHORUS_DEFAULT, EQ_RANGE_DB, INSERT_DEFAULT, MAX_INSERT_DELAY_TIME, MAX_PRE_DELAY } from './effectSettings';
 import { MAX_STEP_NOTES, MAX_STEP_OFFSET, MAX_STRUM } from './noteScheduling';
-import { BAR_CHOICES, MAX_BARS, barSteps, clampLengths, laneBars, sceneBars, storedSignature } from './patternLength';
+import { BAR_CHOICES, MAX_BARS, barSteps, clampLengths, laneBars, loopOf, sceneBars, storedSignature } from './patternLength';
 import { LANE_IDS, storedPresetName } from './lanes';
 import { sanitizeGuestMix, sanitizeSceneGuests } from './guests';
 import { MAX_REPEATS, MAX_SONG_ENTRIES } from './songPlayback';
@@ -236,7 +236,7 @@ export function sanitizePattern(value: unknown, tempo: number, signature?: unkno
   const input = record(value);
   if (typeof input.id !== 'string' || !input.id || !Array.isArray(input.steps)) return null;
   const steps = sanitizeSteps(input.steps, input.bars, signature), automation = sanitizeAutomation(input.automation, steps.length);
-  const automationRamps = sanitizeRamps(input.automationRamps, AUTOMATABLE);
+  const automationRamps = sanitizeRamps(input.automationRamps, AUTOMATABLE), loop = loopOf(input.loop, steps.length);
   return {
     id: input.id.slice(0, 200), name: typeof input.name === 'string' ? input.name.slice(0, 200) : 'Recovered pattern',
     tempo, steps,
@@ -244,6 +244,7 @@ export function sanitizePattern(value: unknown, tempo: number, signature?: unkno
     // Held to the pattern's length; a pattern with none has no such key, as before there was any.
     ...(automation ? { automation } : {}),
     ...(automationRamps ? { automationRamps } : {}),
+    ...(loop ? { loop } : {}),
   };
 }
 
@@ -344,6 +345,7 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
     const lengths: Record<number, number> = {};
     const automated: NonNullable<Scene['laneAutomation']> = {};
     const ramped: NonNullable<Scene['laneAutomationRamps']> = {};
+    const loops: NonNullable<Scene['laneLoops']> = {}, links: NonNullable<Scene['links']> = {};
     for (const id of LANE_IDS) {
       const steps = record(input.lanes)[id];
       if (!Array.isArray(steps)) continue;
@@ -354,6 +356,10 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
       if (automation) automated[id] = automation;
       const ramps = sanitizeRamps(record(input.laneAutomationRamps)[id], AUTOMATABLE);
       if (ramps) ramped[id] = ramps;
+      const loop = loopOf(record(input.laneLoops)[id], lanes[id].length);
+      if (loop) loops[id] = loop;
+      const link = record(input.links)[id];
+      if (typeof link === 'string' && /^[\w-]{1,64}$/.test(link)) links[id] = link;
     }
     const drums = sanitizeDrums(input.drums, defaults, signature);
     const fxAutomation = sanitizeFxAutomation(input.fxAutomation, sceneBars({ lanes, drums, laneBars: lengths, signature }) * barSteps(signature));
@@ -368,6 +374,8 @@ export function sanitizeScenes(value: unknown, defaults: DrumState, synthDefault
       ...(Object.keys(lengths).length ? { laneBars: lengths } : {}),
       ...(Object.keys(automated).length ? { laneAutomation: automated } : {}),
       ...(Object.keys(ramped).length ? { laneAutomationRamps: ramped } : {}),
+      ...(Object.keys(loops).length ? { laneLoops: loops } : {}),
+      ...(Object.keys(links).length ? { links } : {}),
       ...(fxAutomation ? { fxAutomation } : {}),
       ...(sanitizeFxRamps(input.fxAutomationRamps) ? { fxAutomationRamps: sanitizeFxRamps(input.fxAutomationRamps) } : {}),
       ...(sanitizeSceneGuests(input.guests) ? { guests: sanitizeSceneGuests(input.guests) } : {}),

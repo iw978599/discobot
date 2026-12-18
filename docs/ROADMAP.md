@@ -183,9 +183,13 @@ directly, with no builder.
     is built the same day: up to eight envelopes on the song's Timeline, each for a
     lane parameter or an effects knob, played in Song mode and in a Song WAV and Song
     MIDI; not verified by ear or in a browser on this machine. Effects and drum knobs
-    following the automation are not built.
+    follow the automation too (2026-12-17, the owner's "work on 1-6"), and the song's
+    envelopes move lane and effects knobs in Song mode; not seen in a browser here.
 29. **Pattern lengths that are not whole bars, and a part shared between
-    scenes** (features 4).
+    scenes** (features 4). Built 2026-12-17: a lane's Loop (the steps after which
+    it starts again, 12 against 16) and a Share menu that keeps one lane's part the
+    same in several scenes. Not verified by ear. Not done: drum rows that loop,
+    drum rows shared, and steps past a loop shown dimmed.
 
 ### 5. Waiting on the owner
 
@@ -694,8 +698,9 @@ may redistribute.
    It asks first when the other scene has something there, because it is
    not in the undo history. Also done that day: a Copy bar menu beside the
    bar buttons of a lane or the drum grid lays the bar on show over
-   another bar, or over every other, as one undo step. Still open: lengths
-   that are not a whole number of bars, and sharing a part between scenes.
+   another bar, or over every other, as one undo step. Done on 2026-12-17:
+   a lane's loop (lengths that are not a whole number of bars) and a part
+   shared between scenes, for synth lanes (plan item 29).
 
 5. **Parameter automation.** (L, after the typed store)
    Built on 2026-10-14 and merged as built at the owner's word: every choice
@@ -1243,8 +1248,10 @@ for new accounts.
   the same (about 510 gaps a minute against 41), with no long tasks on the
   page, so the audio thread. Part of it was a level glided to 0 sinking into
   the denormal numbers; live levels now glide to 1e-7 (140 dB down), which
-  halved it (171 to 306 against 30). The rest is still open: worth the owner
-  reading Dropouts on their computer with an effect off.
+  halved it (171 to 306 against 30). On 2026-12-17 an effect switched off is
+  cut from the graph once it has faded, so it is not worked out at all
+  (`park` in browserAudio.ts); measured on GitHub in that pull request's
+  audio-load run. Worth the owner reading Dropouts with an effect off.
 - **A cover of Opus** (sample songs, 2026-10-26). Opus's tune is Eric
   Prydz's, and a song bundled with the app must be ours to redistribute, so
   Long Ascent is built the way Opus is built on a figure and chords of its
