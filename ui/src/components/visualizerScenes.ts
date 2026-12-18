@@ -145,7 +145,7 @@ export class VisualizerScenes {
   // The wave as petals reaching for the edges, mirrored into slices whose number changes on the beat, over a trail
   // that punches in on every beat and is flung round with the spin.
   private kaleidoscope({ width, height, size, sound, pulse, kick, pace }: Frame) {
-    this.feedback(width, height, 1.03 + 0.04 * kick * pace + 0.16 * pulse, (0.02 + 0.03 * kick + 0.14 * pulse) * pace * this.turning, 0.9, 14 * pace);
+    this.feedback(width, height, 1.03 + 0.04 * kick * pace + 0.16 * pulse, (0.02 + 0.03 * kick + 0.14 * pulse) * pace * this.turning, 0.86, 14 * pace);
     const { pen } = this, wave = sound.wave, span = Math.min(wave.length, 256), slices = this.slices;
     pen.save();
     pen.translate(width / 2 + this.centre.x, height / 2 + this.centre.y);
@@ -162,7 +162,7 @@ export class VisualizerScenes {
         pen.strokeStyle = `hsla(${hue}, 100%, 62%, 0.95)`;
         pen.fillStyle = `hsla(${(hue + 60) % 360}, 100%, 45%, 0.1)`;
         pen.shadowColor = `hsl(${hue}, 100%, 60%)`;
-        pen.shadowBlur = size / 40;
+        pen.shadowBlur = size / 70;
         pen.beginPath();
         pen.moveTo(0, 0);
         for (let i = 0; i < span; i++) {
@@ -308,7 +308,7 @@ export class VisualizerScenes {
     this.fade(width, height, 0.35);
     const count = bars.bars.length, across = width * 1.15, each = across / (count * 2), gap = Math.max(1, width / 320);
     const half = height * 0.48, block = Math.max(2, height / 60), sway = Math.sin(this.spin * 0.7) * 0.3, bounce = 1 + 0.3 * pulse;
-    const tall = (level: number) => Math.min(1, Math.pow(level, 0.7) * 1.25) * half;
+    const tall = (level: number) => Math.min(1, Math.pow(level, 1.4) * 1.1) * half;
     if (hit) {
       for (let band = 0; band < count && this.sparks.length < MAX_SPARKS; band++) {
         if (bars.bars[band] < 0.45) continue;
