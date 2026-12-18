@@ -1,4 +1,5 @@
 import type { DrumInstrument, DrumState, MuteFlags, Scene, SequencerStep, Song } from '../types';
+import { passSecondsTo, ramps, type ScenePace } from './tempoRamp';
 import { barQuarters, barSteps, barTicks, sceneAsBars } from './patternLength';
 
 export interface SongPosition {
@@ -102,17 +103,24 @@ export interface SongRow {
 // The song an entry at a time, in playing order, with where each starts and how long it lasts.
 // A bar lasts as long as its scene's time signature makes it: four beats in 4/4.
 // A scene's own tempo, when it has one (roadmap 17); without, the song's.
-type SceneTempo = (sceneId: string) => number | undefined;
+// A scene whose tempo moves as it plays (tempoTo) is counted tick by tick (tempoRamp.ts).
+type SceneTempo = (sceneId: string) => ScenePace | undefined;
 const beatSecondsOf = (tempo: number, tempoOf: SceneTempo | undefined, sceneId: string) => {
-  const own = tempoOf?.(sceneId), at = own !== undefined && own > 0 ? own : tempo;
+  const own = tempoOf?.(sceneId)?.tempo, at = own !== undefined && own > 0 ? own : tempo;
   return 60 / (at > 0 ? at : 120);
+};
+// How long `repeats` passes through a scene last, `bars` bars each.
+const passesSeconds = (tempo: number, tempoOf: SceneTempo | undefined, sceneId: string, signature: unknown, bars: number, repeats: number) => {
+  const pace = tempoOf?.(sceneId);
+  if (ramps(pace)) { const ticks = bars * barTicks(signature); return repeats * passSecondsTo(pace, tempo, ticks, ticks); }
+  return repeats * bars * barQuarters(signature) * beatSecondsOf(tempo, tempoOf, sceneId);
 };
 
 export function songRows(song: Song, lengthOf: SceneLength = oneBar, tempo = 120, signatureOf: SceneSignature = fourFour, tempoOf?: SceneTempo): SongRow[] {
   let startBar = 0, startSeconds = 0;
   return song.entries.map(entry => {
-    const pass = passBars(lengthOf, entry.sceneId), bars = pass * entry.repeats, beats = bars * barQuarters(signatureOf(entry.sceneId));
-    const seconds = beats * beatSecondsOf(tempo, tempoOf, entry.sceneId);
+    const pass = passBars(lengthOf, entry.sceneId), bars = pass * entry.repeats;
+    const seconds = passesSeconds(tempo, tempoOf, entry.sceneId, signatureOf(entry.sceneId), pass, entry.repeats);
     const row = { sceneId: entry.sceneId, repeats: entry.repeats, passBars: pass, bars, startBar, startSeconds, seconds };
     startBar += bars;
     startSeconds += seconds;
@@ -132,7 +140,7 @@ export function rowAtSeconds(rows: Array<Pick<SongRow, 'startSeconds' | 'seconds
 
 // How long a song lasts, in seconds: its quarter notes, each scene's at its own tempo or the song's.
 export function songSeconds(song: Song, lengthOf: SceneLength = oneBar, tempo = 120, signatureOf: SceneSignature = fourFour, tempoOf?: SceneTempo): number {
-  return song.entries.reduce((total, entry) => total + entry.repeats * passBars(lengthOf, entry.sceneId) * barQuarters(signatureOf(entry.sceneId)) * beatSecondsOf(tempo, tempoOf, entry.sceneId), 0);
+  return song.entries.reduce((total, entry) => total + passesSeconds(tempo, tempoOf, entry.sceneId, signatureOf(entry.sceneId), passBars(lengthOf, entry.sceneId), entry.repeats), 0);
 }
 
 // Edits to the order of a song. Each also says where the marked starting entry is afterwards,

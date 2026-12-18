@@ -35,7 +35,7 @@ export default function SharedSongPage({ file, author, error: fetchError, onOpen
     if (!read.ok) return [];
     const { scenes, song, tempo } = read.project;
     const sceneOf = (sceneId: string) => scenes.find(scene => scene.id === sceneId);
-    return songRows(song, sceneId => { const scene = sceneOf(sceneId); return scene ? sceneBars(scene) : 1; }, tempo, sceneId => sceneOf(sceneId)?.signature, sceneId => sceneOf(sceneId)?.tempo)
+    return songRows(song, sceneId => { const scene = sceneOf(sceneId); return scene ? sceneBars(scene) : 1; }, tempo, sceneId => sceneOf(sceneId)?.signature, sceneId => sceneOf(sceneId))
       .map(row => ({ ...row, name: sceneOf(row.sceneId)?.name ?? '?', color: sceneOf(row.sceneId)?.color }));
   }, [read]);
 
@@ -58,7 +58,7 @@ export default function SharedSongPage({ file, author, error: fetchError, onOpen
   const bars = songLengthBars(project.song, lengthOf);
   // A bar lasts as long as its scene's time signature and tempo make it.
   const sceneOf = (sceneId: string) => project.scenes.find(entry => entry.id === sceneId);
-  const seconds = songSeconds(project.song, lengthOf, project.tempo, sceneId => sceneOf(sceneId)?.signature, sceneId => sceneOf(sceneId)?.tempo);
+  const seconds = songSeconds(project.song, lengthOf, project.tempo, sceneId => sceneOf(sceneId)?.signature, sceneId => sceneOf(sceneId));
   const laneCount = project.synths.filter(synth => project.scenes.some(scene => scene.lanes[synth.synthId]?.some(step => step.active && step.note))).length;
 
   const listen = async () => {

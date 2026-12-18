@@ -174,7 +174,10 @@ export const ensureScenes = (state: ProjectState) => {
 // drums, so this runs before anything reads `scenes`: saving, switching, exporting.
 export const commitScene = (state: ProjectState) => {
   const index = state.scenes.findIndex(scene => scene.id === state.currentSceneId);
-  if (index >= 0) state.scenes[index] = captureScene(state, state.currentSceneId, state.scenes[index].name, state.scenes[index].color, state.scenes[index].signature, state.scenes[index].tempo, state.scenes[index].fxAutomation, state.scenes[index].fxAutomationRamps);
+  if (index < 0) return;
+  const tempoTo = state.scenes[index].tempoTo;
+  state.scenes[index] = captureScene(state, state.currentSceneId, state.scenes[index].name, state.scenes[index].color, state.scenes[index].signature, state.scenes[index].tempo, state.scenes[index].fxAutomation, state.scenes[index].fxAutomationRamps);
+  if (tempoTo !== undefined) state.scenes[index].tempoTo = tempoTo;
 };
 
 // A lane takes a sound, the whole of it.
@@ -688,6 +691,14 @@ export const reducers: Reducers = {
     if (!target) return refuse(400, 'That scene is not in the project.');
     const tempo = sceneTempoOf(op.tempo);
     if (tempo !== undefined) target.tempo = tempo; else delete target.tempo;
+    return sceneChanged(state);
+  },
+  // The tempo a scene reaches by its end, or none to keep one tempo: anything not a tempo is none.
+  'scene.tempoTo': ({ state }, op) => {
+    const target = state.scenes.find(scene => scene.id === op.sceneId);
+    if (!target) return refuse(400, 'That scene is not in the project.');
+    const tempoTo = sceneTempoOf(op.tempoTo);
+    if (tempoTo !== undefined) target.tempoTo = tempoTo; else delete target.tempoTo;
     return sceneChanged(state);
   },
   // Some steps of one effects knob's automation in the open scene given values, or none. `steps` and

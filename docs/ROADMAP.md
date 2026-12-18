@@ -169,8 +169,10 @@ directly, with no builder.
     in Scene and Song MIDI; not verified in a DAW. Knobs that follow the
     automation (stage 4) are built the same day: a lane's automated knobs show
     the value that plays while it plays, not verified in a browser on this
-    machine. Effects and drum knobs, the tempo inside a scene and automation
-    along the song (asked about first) are not built.
+    machine. The tempo inside a scene (stage 5) is built the same day, after the
+    owner said to build it: a scene's tempo can move to a To tempo by its end, live,
+    in WAV and in MIDI; not verified by ear. Effects and drum knobs following the
+    automation, and automation along the song, are not built.
 29. **Pattern lengths that are not whole bars, and a part shared between
     scenes** (features 4).
 

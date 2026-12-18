@@ -214,7 +214,7 @@ test('every sample song plays all five lanes and lasts at least two minutes', as
     assert.equal(state.synths.length, 5, `${song.name} has five lanes`);
     const heard = song.order.map(([id]) => byId(id));
     for (const lane of [1, 2, 3, 4, 5]) assert.ok(heard.some(scene => played(scene.lanes[lane]).length > 0 && !scene.mutes?.lanes?.[lane]?.muted), `${song.name} plays lane ${lane}`);
-    const seconds = songSeconds(state.song, id => sceneBars(byId(id)), song.tempo, id => byId(id).signature ?? '4/4', id => byId(id).tempo);
+    const seconds = songSeconds(state.song, id => sceneBars(byId(id)), song.tempo, id => byId(id).signature ?? '4/4', id => byId(id));
     assert.ok(seconds >= 120, `${song.name} lasts two minutes: ${Math.round(seconds)} seconds`);
   }
 });
@@ -317,7 +317,7 @@ test('the space disco song is five minutes long, counting its slower countdown, 
   const state = made.snapshot(), scenes = made.getScenes().scenes as Scene[];
   assert.deepEqual(state.synths.map(lane => lane.name), ['Octave Bass', 'Starship Arp', 'String Machine', 'Magic Lead', 'Clav']);
   const byId = (id: string) => scenes.find(scene => scene.id === id)!;
-  const seconds = songSeconds(state.song, id => sceneBars(byId(id)), song.tempo, id => byId(id).signature ?? '4/4', id => byId(id).tempo);
+  const seconds = songSeconds(state.song, id => sceneBars(byId(id)), song.tempo, id => byId(id).signature ?? '4/4', id => byId(id));
   assert.equal(Math.round(seconds), 300, 'five minutes');
   assert.equal(scenes[0].tempo, 96, 'the countdown at its own tempo');
   const starfield = byId('satellite-starfield');

@@ -19,7 +19,7 @@ test('a tick is a 32nd note: at 120 a bar of 4/4 is 32 ticks and two seconds', (
 test('seconds into the song follow each scene\'s tempo and time signature, and go on past the end', () => {
   // Two bars of a at 120 in 4/4 (64 ticks, 4 s), then one bar of b at 60 in 3/4 (24 ticks, 3 s).
   const song: Song = { entries: [{ sceneId: 'a', repeats: 2 }, { sceneId: 'b', repeats: 1 }], loop: false };
-  const lengthOf = () => 1, signatureOf = (id: string) => (id === 'b' ? '3/4' as const : undefined), tempoOf = (id: string) => (id === 'b' ? 60 : undefined);
+  const lengthOf = () => 1, signatureOf = (id: string) => (id === 'b' ? '3/4' as const : undefined), tempoOf = (id: string) => (id === 'b' ? { tempo: 60 } : undefined);
   const at = (tick: number) => songSecondsAt(song, tick, lengthOf, signatureOf, 120, tempoOf);
   close(at(0), 0);
   close(at(32), 2);
@@ -92,7 +92,7 @@ test('the mixer has a strip for each audio track, and none without', () => {
 
 test('a time in the song turns back into the tick it fell on', () => {
   const song: Song = { entries: [{ sceneId: 'a', repeats: 2 }, { sceneId: 'b', repeats: 1 }], loop: false };
-  const lengthOf = () => 1, signatureOf = (id: string) => (id === 'b' ? '3/4' as const : undefined), tempoOf = (id: string) => (id === 'b' ? 60 : undefined);
+  const lengthOf = () => 1, signatureOf = (id: string) => (id === 'b' ? '3/4' as const : undefined), tempoOf = (id: string) => (id === 'b' ? { tempo: 60 } : undefined);
   for (const tick of [0, 5, 32, 64, 70, 88, 120.5]) {
     close(songTickAt(song, songSecondsAt(song, tick, lengthOf, signatureOf, 120, tempoOf), lengthOf, signatureOf, 120, tempoOf), tick, `tick ${tick}`);
   }

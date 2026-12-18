@@ -2,7 +2,8 @@ import { DrumCore, type DrumRecordings, type DrumSample, SurgeVoice, SynthCore, 
 import { surgeKit, type SurgeKit } from './surgeEngine';
 import { SURGE_PATCHES } from './surgePatches';
 import type { Automation, DrumState, EffectsLoopState, FxSendLevels, Pattern, Scene, SequencerStep, SynthParameters, TimeSignature } from '../types';
-import { type BarTime, barSteps, barTimes, wholeNotes } from './patternLength';
+import { type BarTime, barSteps, barTicks, barTimes, timeInBar, wholeNotes } from './patternLength';
+import { barTickScales } from './tempoRamp';
 import { sceneDrumState } from './songPlayback';
 import { drumRowsOf } from './drumKits';
 import { expandStepNotes } from './noteScheduling';
@@ -165,6 +166,8 @@ export function renderSynthBars(
   bars.forEach((steps, bar) => {
     const { start, duration } = times[bar];
     const stepDuration = duration / Math.max(1, steps.length);
+    // A bar whose tempo moves has steps of different lengths.
+    const at = (step: number) => (times[bar].ticks ? timeInBar(times[bar], step / steps.length) : start + step * stepDuration);
     const next = sounds[bar];
     if (next && next.params !== params) {
       params = next.params;
@@ -178,18 +181,18 @@ export function renderSynthBars(
     }
     steps.forEach((step, index) => {
       const now = stepVoiceParams(params, automation[bar], index, tempo, {}, rampAt(ramps[bar], steps.length)), moved = automationChange(automated, now, sound);
-      if (moved) { core.setParams(moved, start + index * stepDuration); voice?.setParams(moved, start + index * stepDuration); }
+      if (moved) { core.setParams(moved, at(index)); voice?.setParams(moved, at(index)); }
       automated = now;
       for (const sub of rampSubs(ramps[bar], automation[bar])) {
-        const at = start + (index + sub / RAMP_POINTS) * stepDuration, point = stepVoiceParams(params, automation[bar], index, tempo, {}, rampAt(ramps[bar], steps.length, sub)), change = automationChange(automated, point, sound);
-        if (change) { core.setParams(change, at); voice?.setParams(change, at); }
+        const when = at(index + sub / RAMP_POINTS), point = stepVoiceParams(params, automation[bar], index, tempo, {}, rampAt(ramps[bar], steps.length, sub)), change = automationChange(automated, point, sound);
+        if (change) { core.setParams(change, when); voice?.setParams(change, when); }
         automated = point;
       }
-      const late = swingLate(index * stepDuration, 15 / tempo, swing, grid);
-      for (const scheduled of expandStepNotes(step, params, stepDuration, tempo, random)) {
+      const late = swingLate(index * stepDuration, 15 / tempo, swing, grid), length = times[bar].ticks ? at(index + 1) - at(index) : stepDuration;
+      for (const scheduled of expandStepNotes(step, params, length, tempo, random)) {
         const note = {
           note: scheduled.note, velocity: step.velocity, duration: scheduled.duration,
-          time: start + index * stepDuration + late + scheduled.offset,
+          time: at(index) + late + scheduled.offset,
         };
         core.noteOn(note);
         voice?.noteOn(note);
@@ -238,6 +241,9 @@ const barSignatures = (arrangement: Pick<ExportArrangement, 'bars' | 'signature'
 // it (roadmap 17). None at all for an arrangement whose scenes have none.
 const barScales = (arrangement: Pick<ExportArrangement, 'bars' | 'tempo'>): number[] =>
   (arrangement.bars?.some(scene => scene.tempo) ? arrangement.bars.map(scene => (scene.tempo ? arrangement.tempo / scene.tempo : 1)) : []);
+// The same tick by tick for each bar of a scene whose tempo moves as it plays (tempoTo, tempoRamp.ts).
+const barTickScalesOf = (arrangement: Pick<ExportArrangement, 'bars' | 'tempo'>): Array<number[] | undefined> =>
+  (arrangement.bars?.some(scene => scene.rampBar) ? arrangement.bars.map(scene => (scene.rampBar ? barTickScales(scene, arrangement.tempo, scene.rampBar[0], scene.rampBar[1], barTicks(scene.signature)) : undefined)) : []);
 interface DrumHit { instrument: DrumRow; time: number; velocity: number; settings: DrumSettings }
 
 // Every drum hit the export plays, with its start time. Worked out once so the drum render
@@ -247,9 +253,10 @@ export function drumHits(arrangement: DrumArrangement, bars = 1, barDuration = 2
   const random = seededRandom(1);
   const hits: DrumHit[] = [];
   const count = arrangement.bars ? arrangement.bars.length : bars;
-  const signatures = barSignatures(arrangement, count), scales = barScales(arrangement), times = barTimes(signatures, barDuration, scales);
+  const signatures = barSignatures(arrangement, count), scales = barScales(arrangement), times = barTimes(signatures, barDuration, scales, barTickScalesOf(arrangement));
   for (let bar = 0; bar < count; bar++) {
     const steps = barSteps(signatures[bar]), start = times[bar].start, stepDuration = barDuration / 16 * (scales[bar] ?? 1);
+    const at = (step: number) => (times[bar].ticks ? timeInBar(times[bar], step / steps) : start + step * stepDuration);
     const state = arrangement.bars ? sceneDrumState(arrangement.bars[bar], arrangement.drumState) : arrangement.drumState;
     // Mutes and solos can differ from scene to scene.
     const rows = drumRowsOf(state);
@@ -264,7 +271,7 @@ export function drumHits(arrangement: DrumArrangement, bars = 1, barDuration = 2
           hits.push({
             instrument, velocity: track.stepVelocities?.[step] ?? 1,
             settings: { ...settings, volume: settings.volume * arrangement.drumMasterVolume },
-            time: start + (step + swingSteps(step, arrangement.drumSwing, arrangement.drumSwingGrid) + offset) * stepDuration,
+            time: at(step + swingSteps(step, arrangement.drumSwing, arrangement.drumSwingGrid) + offset),
           });
         }
       }
@@ -409,10 +416,11 @@ export function sendTimeline(bars: SequencerStep[][], params: SynthParameters, a
   if (!automation.some(automatesSends) && !sounds.some(sound => sound && JSON.stringify(sound.params.fxSends) !== JSON.stringify(params.fxSends))) return [];
   return bars.flatMap((steps, bar) => {
     const { start, duration } = times[bar], each = duration / Math.max(1, steps.length);
+    const at = (step: number) => (times[bar].ticks ? timeInBar(times[bar], step / steps.length) : start + step * each);
     // A send that is ramped has the glide's points as well as the step's start, as the scheduler sends them.
     const sendRamps = ramps[bar]?.filter(key => SEND_PARAMS.includes(key)), subs = rampSubs(sendRamps, automation[bar]);
     return steps.flatMap((_, index) => [0, ...subs].map(sub => ({
-      time: start + (index + sub / RAMP_POINTS) * each,
+      time: at(index + sub / RAMP_POINTS),
       sends: stepSends(own(bar), automation[bar], index, {}, rampAt(sendRamps, steps.length, sub)) ?? own(bar).fxSends,
     })));
   });
@@ -468,7 +476,8 @@ export function renderPlan(tempo: number, tail: number, sampleRate: number, loop
 
 // How long an arrangement lasts, in whole notes: its bars, each as long as its time signature.
 export const arrangementWholes = (arrangement: Pick<ExportArrangement, 'bars' | 'signature' | 'tempo'>): number => {
-  const signatures = barSignatures(arrangement, 1), scales = barScales(arrangement);
+  const signatures = barSignatures(arrangement, 1), scales = barScales(arrangement), moving = barTickScalesOf(arrangement);
+  if (moving.length) return signatures.reduce<number>((sum, signature, bar) => sum + (moving[bar] ? moving[bar]!.reduce((ticks, scale) => ticks + scale, 0) / 32 : barSteps(signature) / 16 * (scales[bar] ?? 1)), 0);
   return scales.length ? signatures.reduce<number>((sum, signature, bar) => sum + barSteps(signature) / 16 * scales[bar], 0) : wholeNotes(signatures);
 };
 
@@ -490,7 +499,7 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
   if (song) arrangement = { ...arrangement, bars: song };
   const bars = plan.bars, barDuration = plan.barDuration, start = plan.start, frames = plan.frames;
   // When each bar starts: bars of different time signatures are of different lengths.
-  const times = barTimes(barSignatures(arrangement, bars), barDuration, barScales(arrangement));
+  const times = barTimes(barSignatures(arrangement, bars), barDuration, barScales(arrangement), barTickScalesOf(arrangement));
   // The effects' automation, step by step through the bars: empty when no scene automates a knob.
   const fx = fxTimeline(song ? song.map(scene => scene.fxAutomation) : Array.from({ length: bars }, () => arrangement.fxAutomation),
     barSignatures(arrangement, bars).map(signature => barSteps(signature)), times, arrangement.effectsLoop,

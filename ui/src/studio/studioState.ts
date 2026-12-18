@@ -36,11 +36,11 @@ export type PlayMode = 'pattern' | 'song';
 export interface ExportStatus { phase: 'working' | 'done'; what: string; part?: string; progress?: number }
 
 // A scene's length in bars (the open one's from its live lanes) and its time signature.
-export interface SceneInfo { bars: number; signature: TimeSignature | undefined; tempo?: number }
+export interface SceneInfo { bars: number; signature: TimeSignature | undefined; tempo?: number; tempoTo?: number }
 // What a unit that has `sceneInfo` hands the song helpers in place of the studio's functions.
 export const sceneLengthIn = (info: Record<string, SceneInfo>) => (sceneId: string) => info[sceneId]?.bars ?? 1;
 export const sceneSignatureIn = (info: Record<string, SceneInfo>) => (sceneId: string) => info[sceneId]?.signature;
-export const sceneTempoIn = (info: Record<string, SceneInfo>) => (sceneId: string) => info[sceneId]?.tempo;
+export const sceneTempoIn = (info: Record<string, SceneInfo>) => (sceneId: string) => info[sceneId];
 
 export interface SynthState {
   id: number;
