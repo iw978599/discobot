@@ -18,6 +18,7 @@ import { soundOf } from './sceneSounds';
 import type { ProjectDefaults, ProjectLane, ProjectState } from './localService';
 import type { Operation, OpResult, OpType, Outcome, Rejected } from './projectOps';
 import { MAX_SWING, swingGridOf } from './grooves';
+import { MAX_ENVELOPES, isEnvelopeId, parseTarget, sanitizePoints, withoutLaneEnvelopes } from './songAutomation';
 import { MAX_CLIPS, MAX_TRACKS, TRACK_VOLUME, isTrackId, patchClip, patchTrack, sanitizeAudioTracks, sanitizeClip, sortClips } from './audioTracks';
 
 // `origin` is this machine's own address, which a guest may not be loaded from.
@@ -32,6 +33,7 @@ const BAD_DATA = 'Invalid local operation data';
 const NO_SYNTH = 'Synth not found';
 const NO_TRACK = 'Track not found';
 const NO_CLIP = 'Clip not found';
+const NO_ENVELOPE = 'Envelope not found';
 // The clip with this id, and the track it is on.
 const clipOf = (state: ProjectState, clipId: unknown) => {
   for (const track of state.audioTracks ?? []) {
@@ -515,6 +517,36 @@ export const reducers: Reducers = {
     found.track.clips = found.track.clips.filter(entry => entry.id !== op.clipId);
     return update('audioTracksChanged', { audioTracks: state.audioTracks! });
   },
+  // Automation laid along the song. The project holds none until one is added, and none again once the last is removed.
+  'songAutomation.add': ({ state }, op) => {
+    const envelopes = state.songAutomation ?? [];
+    if (!isEnvelopeId(op.id)) return refuse(400, 'That is not an id an envelope can have.');
+    if (!parseTarget(op.target, state.synths.map(synth => synth.synthId))) return refuse(400, 'That is not something an envelope can automate.');
+    if (envelopes.some(envelope => envelope.id === op.id)) return refuse(409, 'That envelope is already in the project.');
+    if (envelopes.some(envelope => envelope.target === op.target)) return refuse(409, 'That is already automated along the song.');
+    if (envelopes.length >= MAX_ENVELOPES) return refuse(409, `A song can hold ${MAX_ENVELOPES} envelopes.`);
+    state.songAutomation = [...envelopes, { id: op.id, target: op.target, points: [] }];
+    return update('songAutomationChanged', { songAutomation: state.songAutomation });
+  },
+  'songAutomation.patch': ({ state }, op) => {
+    const envelopes = state.songAutomation ?? [];
+    const index = envelopes.findIndex(envelope => envelope.id === op.id);
+    if (index < 0) return refuse(404, NO_ENVELOPE);
+    const target = 'target' in op && op.target !== undefined ? op.target : envelopes[index].target;
+    const parsed = parseTarget(target, state.synths.map(synth => synth.synthId));
+    if (!parsed) return refuse(400, 'That is not something an envelope can automate.');
+    if (envelopes.some((envelope, at) => at !== index && envelope.target === target)) return refuse(409, 'That is already automated along the song.');
+    const points = 'points' in op && op.points !== undefined ? sentValue(op.points) : envelopes[index].points;
+    state.songAutomation = envelopes.map((envelope, at) => (at === index ? { id: envelope.id, target, points: sanitizePoints(points, parsed.range) } : envelope));
+    return update('songAutomationChanged', { songAutomation: state.songAutomation });
+  },
+  'songAutomation.remove': ({ state }, op) => {
+    const envelopes = state.songAutomation ?? [];
+    if (!envelopes.some(envelope => envelope.id === op.id)) return refuse(404, NO_ENVELOPE);
+    const left = envelopes.filter(envelope => envelope.id !== op.id);
+    if (left.length) state.songAutomation = left; else delete state.songAutomation;
+    return update('songAutomationChanged', { songAutomation: state.songAutomation ?? [] });
+  },
   // The pattern written becomes the lane's open one. The id is the operation's own: the route
   // took it from the path, then from the body, then made one. An id that is not text, or is
   // empty, is no pattern's, and is refused by the same check that refuses steps that are no list.
@@ -623,6 +655,11 @@ export const reducers: Reducers = {
     if (!synth) return refuse(404, NO_SYNTH);
     if (synth.synthId === 1) return refuse(400, 'Synth 1 cannot be removed');
     state.synths = state.synths.filter(s => s !== synth);
+    // Its envelopes along the song go with it.
+    if (state.songAutomation) {
+      const left = withoutLaneEnvelopes(state.songAutomation, synth.synthId);
+      if (left) state.songAutomation = left; else delete state.songAutomation;
+    }
     // A lane added again under its number is a new instrument: no scene keeps a sound for it.
     for (const scene of state.scenes) {
       if (!scene.sounds?.[synth.synthId]) continue;

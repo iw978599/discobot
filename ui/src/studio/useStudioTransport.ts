@@ -12,6 +12,7 @@ import { ramps, startTempo, tempoAtTick } from '../services/tempoRamp';
 import { contextTimeAtWall, guestLink, wallAtContextTime } from '../services/guests';
 import { playhead } from '../services/playhead';
 import { rampAt, rampSubs, stepSends, stepVoiceParams } from '../services/automation';
+import { fxEnvelopeValues, laneEnvelopeValues } from '../services/songAutomation';
 import { RAMP_POINTS } from '../services/automationRamps';
 import { CLICK_LEVEL, clickAt, clickLevel, countInBars } from '../services/metronome';
 import { BrowserTransport } from '../services/browserTransport';
@@ -38,7 +39,7 @@ export interface StudioTransportNeeds {
 }
 
 export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds) {
-  const { engine, effectsLoopRef, transportRef, scheduleTickRef, countInRef, metronomeRef, playModeRef, songRef, songStartTickRef, songEndingRef, stopPlaybackRef, setSongPosition, currentSceneIdRef, scenesRef, barAnchorRef, exportingRef, handedByBarRef, synthsRef, autoPassRef, synthAudio, soundSamplesRef, globalTempoRef, drumSwingRef, drumSwingGridRef, drumStateRef, audioTracksRef, externalTempoRef, midiFollowClockRef, drumAudio, synths, liveStartRef, songStartEntryRef, signatureOfRef, announceRef, sceneLengthRef, setStorageError, endAutoPassesRef, setSynths, handleGlobalPlayStopRef, setPlayMode, setSongStartEntry } = core;
+  const { engine, effectsLoopRef, transportRef, scheduleTickRef, countInRef, metronomeRef, playModeRef, songRef, songStartTickRef, songEndingRef, stopPlaybackRef, setSongPosition, currentSceneIdRef, scenesRef, barAnchorRef, exportingRef, handedByBarRef, synthsRef, autoPassRef, synthAudio, soundSamplesRef, globalTempoRef, drumSwingRef, drumSwingGridRef, drumStateRef, audioTracksRef, songAutomationRef, externalTempoRef, midiFollowClockRef, drumAudio, synths, liveStartRef, songStartEntryRef, signatureOfRef, announceRef, sceneLengthRef, setStorageError, endAutoPassesRef, setSynths, handleGlobalPlayStopRef, setPlayMode, setSongStartEntry } = core;
   const { sceneLength, signatureOf, triggerStep, endRecordedHolds } = needs;
   const showStep = (lane: number | 'drums' | 'fx', step: number, time: number) => {
     const ahead = time - engine.getContext().currentTime;
@@ -63,6 +64,8 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     // lengths drift.
     let passBar = 0, step = 0;
     let signature: TimeSignature | undefined;
+    // The song's own tick, in song mode: what the song's envelopes are read at (services/songAutomation.ts). Scene mode has none.
+    let envelopeTick = -1;
     // In song mode the tick picks the scene. A scene other than the one open for
     // editing is played from its stored copy; the open one is played from the live pattern.
     let scene: Scene | null = null;
@@ -79,6 +82,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       passBar = position.bar;
       step = position.tick;
       signature = signatureOf(position.sceneId);
+      envelopeTick = (songStartTickRef.current + tick) % songLengthTicks(songRef.current, sceneLength, signatureOf);
       playClips(songStartTickRef.current + tick, time);
       if (step === 0) {
         setSongPosition(position);
@@ -122,6 +126,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       if (kind) engine.scheduleClick(time, kind === 'bar', clickLevel(metronomeRef.current) / CLICK_LEVEL);
     }
     const ticksPerBar = barTicks(signature);
+    const envelopes = envelopeTick >= 0 && songAutomationRef.current.length > 0 ? songAutomationRef.current : undefined;
     const lanes = synthsRef.current;
     // A scene played from its stored copy brings its own mutes; the open one's are on the lanes.
     const heard = audibleLanes(scene, lanes);
@@ -141,7 +146,10 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       // brings its own. A knob being recorded plays where it is, whatever the pattern holds.
       // A lane handed to a guest is played early by its lead (services/guestInput), so the guest has it in time.
       const early = guestInputs.leadSeconds(`synth:${synth.id}`);
-      const automation = scene ? scene.laneAutomation?.[synth.id] : synth.pattern.automation, held = scene ? undefined : autoPassRef.current.get(synth.id)?.held;
+      const automation = scene ? scene.laneAutomation?.[synth.id] : synth.pattern.automation;
+      // In song mode a lane's envelope replaces that parameter's automation and the lane's own setting, as a knob being recorded does.
+      const recorded = scene ? undefined : autoPassRef.current.get(synth.id)?.held, enveloped = envelopes ? laneEnvelopeValues(envelopes, synth.id, envelopeTick) : undefined;
+      const held = enveloped && Object.keys(enveloped).length > 0 ? { ...recorded, ...enveloped } : recorded;
       // A scene played from its stored copy brings its own sounds too.
       const sound = scene ? normalizeSynthParams(soundIn(scene, synth.id, synth as typeof synth & { synthParams: SynthParameters }))! : synth.synthParams;
       // A parameter that is ramped glides to the next step's value: the points between are sent as the export renders them.
@@ -171,9 +179,11 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     showStep('fx', fxStep, time);
     const fxHeld = scene ? undefined : autoPassRef.current.get(FX_PASS_KEY)?.held, fxRamps = fxScene?.fxAutomationRamps;
     const fxPerBar = barSteps(signature);
-    engine.automateEffects(fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, fxHeld, fxRamps?.length ? { keys: fxRamps, perBar: fxPerBar, sub: 0 } : undefined) ?? {}, time);
+    // The song's envelopes for the effects replace the scene's automation of the same knob and the project's own setting.
+    const fxEnvelope = envelopes ? fxEnvelopeValues(envelopes, envelopeTick) : undefined;
+    engine.automateEffects({ ...fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, fxHeld, fxRamps?.length ? { keys: fxRamps, perBar: fxPerBar, sub: 0 } : undefined), ...fxEnvelope }, time);
     for (const sub of rampSubs(fxRamps, fxScene?.fxAutomation)) {
-      engine.automateEffects(fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, fxHeld, { keys: fxRamps, perBar: fxPerBar, sub }) ?? {}, time + sub * duration * 2 / RAMP_POINTS);
+      engine.automateEffects({ ...fxStepValues(fxScene?.fxAutomation, fxStep, effectsLoopRef.current, fxHeld, { keys: fxRamps, perBar: fxPerBar, sub }), ...fxEnvelope }, time + sub * duration * 2 / RAMP_POINTS);
     }
     const drumStep = (passBar % drumBars(state, signature)) * barSteps(signature) + stepInBar;
     showStep('drums', drumStep, time);

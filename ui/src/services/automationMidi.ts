@@ -2,6 +2,8 @@ import type { Automation } from '../types';
 import { AUTOMATABLE, automationAt, rampAt, rampSubs, toUnit } from './automation';
 import { RAMP_POINTS } from './automationRamps';
 import { LANE_PARAMS } from './paramTargets';
+import { barTicks } from './patternLength';
+import { type SongAutomation, barStartTicks, laneEnvelopeKeys, laneEnvelopeValues } from './songAutomation';
 
 // A lane's automation in a MIDI file (docs/PROJECT_AUTOMATION_PLAN.md, stage 3): each automated
 // parameter is written as Control Change messages on the lane's channel. Where General MIDI has a
@@ -50,4 +52,35 @@ export function automationControlChanges(channel: number, bars: Array<{ steps: n
     }
   }
   return events;
+}
+
+// A lane's envelopes along the song (services/songAutomation.ts) as controller messages: at each sixteenth where
+// an envelope's value (as the controller has it) is not the one last written. `times` is each bar's first MIDI tick
+// and length; `signatures` is each bar's own, which say where the bar is in the song. A parameter with no
+// controller number is not written.
+export function songControlChanges(channel: number, lane: number, automation: SongAutomation | undefined, signatures: readonly unknown[], times: ReadonlyArray<{ start: number; length: number }>): ControlChange[] {
+  const keys = laneEnvelopeKeys(automation, lane).filter(key => key in AUTOMATION_CC);
+  if (keys.length === 0) return [];
+  const starts = barStartTicks(signatures), events: ControlChange[] = [], last = new Map<string, number>();
+  signatures.forEach((signature, bar) => {
+    const sixteenths = barTicks(signature) / 2;
+    for (let step = 0; step < sixteenths; step += 1) {
+      const values = laneEnvelopeValues(automation, lane, starts[bar] + step * 2);
+      const tick = times[bar].start + Math.round(step * times[bar].length / sixteenths);
+      for (const key of keys) {
+        if (typeof values[key] !== 'number') continue;
+        const value = Math.max(0, Math.min(127, controllerValue(key, values[key])));
+        if (last.get(key) === value) continue;
+        last.set(key, value);
+        events.push({ tick, data: [0xb0 | (channel & 0x0f), AUTOMATION_CC[key], value] });
+      }
+    }
+  });
+  return events;
+}
+// What a lane's own automation in a bar is, with the parameters a song envelope controls taken out (the envelope replaces them).
+export function withoutKeys(automation: Automation | undefined, keys: readonly string[]): Automation | undefined {
+  if (!automation || keys.length === 0) return automation;
+  const rest = Object.fromEntries(Object.entries(automation).filter(([key]) => !keys.includes(key)));
+  return Object.keys(rest).length > 0 ? rest : undefined;
 }

@@ -7,6 +7,7 @@ import type {
 import type { SwingGrid } from './grooves';
 import type { Guest } from './guests';
 import type { AudioClip, AudioTrack, ClipPatch, TrackPatch } from './audioTracks';
+import type { SongAutomation, SongPoint } from './songAutomation';
 import type { ProjectLane } from './localService';
 
 export type DeepPartial<T> = T extends readonly unknown[] ? T : T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
@@ -86,13 +87,18 @@ export type Operation =
   | { type: 'track.remove'; trackId: string }
   | { type: 'clip.add'; trackId: string; clip: AudioClip }
   | { type: 'clip.patch'; clipId: string; patch: ClipPatch & { trackId?: string } }
-  | { type: 'clip.remove'; clipId: string };
+  | { type: 'clip.remove'; clipId: string }
+  // Automation laid along the song (services/songAutomation.ts): an envelope is named by its id, made by the caller.
+  | { type: 'songAutomation.add'; id: string; target: string }
+  | { type: 'songAutomation.patch'; id: string; points?: SongPoint[]; target?: string }
+  | { type: 'songAutomation.remove'; id: string };
 
 export type OpType = Operation['type'];
 
 type DrumAnswer = { drumState: DrumState };
 type GuestAnswer = { guests: Guest[] };
 type TrackAnswer = { audioTracks: AudioTrack[] };
+type SongAutomationAnswer = { songAutomation: SongAutomation };
 type SceneAnswer = {
   scenes: Scene[]; song: Song; currentSceneId: string;
   // Each lane as the open scene has it: its steps, mutes and sound, and its shared sound while the scene has its own.
@@ -159,6 +165,9 @@ type OpResults = Total<{
   'clip.add': TrackAnswer;
   'clip.patch': TrackAnswer;
   'clip.remove': TrackAnswer;
+  'songAutomation.add': SongAutomationAnswer;
+  'songAutomation.patch': SongAutomationAnswer;
+  'songAutomation.remove': SongAutomationAnswer;
 }>;
 export type OpResult<T extends OpType> = OpResults[T];
 
@@ -236,4 +245,7 @@ export const OP_META: Record<OpType, { save: boolean; undoable: boolean; share: 
   'clip.add': { save: true, undoable: true, share: true },
   'clip.patch': { save: true, undoable: true, share: true },
   'clip.remove': { save: true, undoable: true, share: true },
+  'songAutomation.add': { save: true, undoable: true, share: true },
+  'songAutomation.patch': { save: true, undoable: true, share: true },
+  'songAutomation.remove': { save: true, undoable: true, share: true },
 };

@@ -87,6 +87,8 @@ export function useStudio(engine?: AudioEngine) {
     guests,
     audioTracks,
     setAudioTracks,
+    songAutomation,
+    setSongAutomation,
     setGuests,
     guestRecording,
     exportStatus,
@@ -169,6 +171,7 @@ export function useStudio(engine?: AudioEngine) {
     drumSwingRef,
     drumSwingGridRef,
     audioTracksRef,
+    songAutomationRef,
     projectIdRef,
     scenesRef,
     currentSceneIdRef,
@@ -264,6 +267,7 @@ export function useStudio(engine?: AudioEngine) {
   drumSwingRef.current = drumSwing;
   drumSwingGridRef.current = drumSwingGrid;
   audioTracksRef.current = audioTracks;
+  songAutomationRef.current = songAutomation;
   projectIdRef.current = projectId;
   scenesRef.current = scenes;
   currentSceneIdRef.current = currentSceneId;
@@ -508,6 +512,11 @@ export function useStudio(engine?: AudioEngine) {
         setAudioTracks(message.data.audioTracks ?? []);
         break;
       }
+      case 'songAutomationChanged': {
+        songAutomationRef.current = message.data.songAutomation ?? [];
+        setSongAutomation(message.data.songAutomation ?? []);
+        break;
+      }
       case 'guestsChanged': {
         setGuests(message.data.guests ?? []);
         break;
@@ -518,6 +527,8 @@ export function useStudio(engine?: AudioEngine) {
         setGuests(message.data.guests ?? []);
         setLaneOrder(laneOrderOf(message.data.laneOrder));
         setAudioTracks(message.data.audioTracks ?? []);
+        songAutomationRef.current = message.data.songAutomation ?? [];
+        setSongAutomation(message.data.songAutomation ?? []);
         if (message.data.restored) initializedSynthLanesRef.current = true;
         if (message.data.synths) {
           setSynths(message.data.synths.map((s: any) => ({
@@ -616,6 +627,8 @@ export function useStudio(engine?: AudioEngine) {
         setSynths(nextLanes);
         setGuests(data.guests ?? []);
         setAudioTracks(data.audioTracks ?? []);
+        songAutomationRef.current = data.songAutomation ?? [];
+        setSongAutomation(data.songAutomation ?? []);
         setDrumState(data.drumState);
         setSelectedDrumKitId(data.selectedDrumKitId as DrumKitId);
         setDrumFx(normalizeDrumFx(data.drumFx));
@@ -944,7 +957,7 @@ export function useStudio(engine?: AudioEngine) {
   const playbackReading = useCallback(() => audio.playback(), [audio]);
   const steadyInUse = useCallback(() => audio.steadyInUse(), [audio]);
   const { handleAddGuest, handleRemoveGuest, handleGuestChange, handleDrumSampleChange } = useStudioGuests(core);
-  const { handleTrackChange, handleAddTrack, handleRemoveTrack, handleAddRecording, handleRecordSession, handleClipChange, handleClipRemove } = useStudioTracks(core);
+  const { handleTrackChange, handleAddTrack, handleRemoveTrack, handleAddRecording, handleRecordSession, handleClipChange, handleClipRemove, handleAddSongAutomation, handleSongAutomationChange, handleRemoveSongAutomation } = useStudioTracks(core);
 
   const { handleExportProject, handleNewProject, handleOpenProject, handleCopyProject, handleRestoreVersion, handleCopyVersion, handleRenameProject, handleDeleteProject, handleImportProject, handleImportProjectFile, handleMidiImportClick, handleMidiImportFile, handleMidiImportApplyAll } = useStudioProjects(core, { ensureSynthExists });
 
@@ -1053,7 +1066,7 @@ export function useStudio(engine?: AudioEngine) {
     handleMidiImportClick, handleMidiImportFile, handleMidiImportApplyAll, midiImportFileRef, handleRemoveSynth,
     ensureSynthExists, handleOctaveShift, handleTempoChange, handleGlobalPlayStop, handleStepChange, handleStepSelect, handleKeyboardModeChange,
     handlePianoRollNoteAssign, handleClearPatternNotes, handleCopyLaneBar, handleCopyDrumBar, handleTransposeLane, handleRandomizeLane, handleNotePlay, handleNoteRelease, computerKeyNotes, midiState,
-    handleParameterChange, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, guests, audioTracks, handleTrackChange, handleAddTrack, handleRemoveTrack, handleAddRecording, handleRecordSession, handleClipChange, handleClipRemove, handleAddGuest, handleRemoveGuest, handleGuestChange, guestRecording, handleExportWav, exportStatus, dismissExportStatus, soundAnalyser, playbackReading, steadyInUse, missingDrumSamples, sampleStoreVersion, handleDrumSampleChange, handleLaneBarsChange, handleDrumBarsChange, sceneLength,
+    handleParameterChange, handleSynthModelChange, handleStepCountChange, handleStepVelocityChange, handleStepSlideChange, handleStepLengthChange, handleStepDetailChange, guests, audioTracks, songAutomation, handleAddSongAutomation, handleSongAutomationChange, handleRemoveSongAutomation, handleTrackChange, handleAddTrack, handleRemoveTrack, handleAddRecording, handleRecordSession, handleClipChange, handleClipRemove, handleAddGuest, handleRemoveGuest, handleGuestChange, guestRecording, handleExportWav, exportStatus, dismissExportStatus, soundAnalyser, playbackReading, steadyInUse, missingDrumSamples, sampleStoreVersion, handleDrumSampleChange, handleLaneBarsChange, handleDrumBarsChange, sceneLength,
     handleSynthMixChange, handleSynthSwingChange, handleSceneSound, handleSynthRename, handleLaneMove, handleLaneStep, laneOrder, handleSaveSynthPreset, handleLoadSynthPreset, handleDeleteSynthPreset,
     handleExportMidi, currentArrangement, reportExportError, handleExportProject, projectImportFileRef, handleImportProjectFile, handleImportProject,
     handleNewProject, handleOpenProject, handleCopyProject, handleRenameProject, handleDeleteProject, handleRestoreVersion, handleCopyVersion, handleImportSynthPreset, handleExportSynthPreset, presetImportReport, setPresetImportReport, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp,

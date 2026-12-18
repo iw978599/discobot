@@ -5,7 +5,14 @@ import { barTicks } from '../services/patternLength';
 import { songSecondsAt, songTickAt } from '../services/clipTiming';
 import { recordingNow } from '../services/clipRecordings';
 import { MAX_TRACKS, MAX_CLIP_GAIN, type AudioClip, type AudioTrack } from '../services/audioTracks';
+import { AUTOMATABLE } from '../services/automation';
+import { FX_AUTOMATABLE, FX_PARAMS } from '../services/fxAutomation';
+import { LANE_PARAMS } from '../services/paramTargets';
+import { laneName } from '../services/lanes';
+import { MAX_ENVELOPES, fxTarget, laneTarget, targetLabel, type SongEnvelope } from '../services/songAutomation';
 import ConfirmDialog from './ConfirmDialog';
+import EnvelopeRow from './EnvelopeRow';
+import NestedMenu from './NestedMenu';
 import SessionRecordButton from './SessionRecordButton';
 
 // The song's timeline (docs/TIMELINE_PLAN.md, stage 3), shown as the song unit's third view: the
@@ -25,7 +32,7 @@ interface Drag { clipId: string; kind: 'move' | 'start' | 'end' | 'fadeIn' | 'fa
 type Preview = { clipId: string; trackId: string; patch: Partial<AudioClip> } | null;
 
 export default function TrackTimeline({ studio }: { studio: Studio }) {
-  const { song, scenes, audioTracks, songPosition, globalTempo } = studio;
+  const { song, scenes, audioTracks, songAutomation, synths, songPosition, globalTempo } = studio;
   const lengthOf = sceneLengthIn(studio.sceneInfo), signatureOf = sceneSignatureIn(studio.sceneInfo), tempoOf = sceneTempoIn(studio.sceneInfo);
   const secondsOf = (tick: number) => songSecondsAt(song, tick, lengthOf, signatureOf, globalTempo, tempoOf);
   const tickAt = (time: number) => songTickAt(song, time, lengthOf, signatureOf, globalTempo, tempoOf);
@@ -34,6 +41,7 @@ export default function TrackTimeline({ studio }: { studio: Studio }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [chosenTrack, setChosenTrack] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AudioTrack | null>(null);
+  const [removingEnvelope, setRemovingEnvelope] = useState<SongEnvelope | null>(null);
   const [preview, setPreview] = useState<Preview>(null);
   const [zoom, setZoom] = useState(1);
   const PX = ZOOMS[zoom];
@@ -55,7 +63,8 @@ export default function TrackTimeline({ studio }: { studio: Studio }) {
   const songTicks = cursor;
   const endOf = (clip: AudioClip) => Math.max(clip.at + 1, tickAt(secondsOf(clip.at) + clip.length));
   const lastEnd = audioTracks.reduce((end, track) => track.clips.reduce((latest, clip) => Math.max(latest, endOf(clip)), end), 0);
-  const width = (Math.max(songTicks, lastEnd) + 4 * 32) * PX;
+  const lastPoint = songAutomation.reduce((end, envelope) => Math.max(end, envelope.points[envelope.points.length - 1]?.tick ?? 0), 0);
+  const width = (Math.max(songTicks, lastEnd, lastPoint) + 4 * 32) * PX;
 
   // Bars counted from the song's start, each with its first tick; past the song, bars of 4/4.
   const barStart = (bar: number) => {
@@ -182,6 +191,24 @@ export default function TrackTimeline({ studio }: { studio: Studio }) {
     }
     return own.map(({ clip }) => ({ clip: preview?.clipId === clip.id ? { ...clip, ...preview.patch } : clip, track }));
   };
+  // The envelopes' names and what can still be given one: a lane's parameters, then the effects' knobs, each only once.
+  const names = Object.fromEntries(synths.map(lane => [lane.id, lane.name]));
+  const used = new Set(songAutomation.map(envelope => envelope.target));
+  const targetGroups = [
+    ...[...synths].sort((a, b) => a.id - b.id).map(lane => ({
+      label: laneName(lane.id, lane.name),
+      items: AUTOMATABLE.map(key => ({ id: laneTarget(lane.id, key), label: LANE_PARAMS[key].label })).filter(item => !used.has(item.id)),
+    })),
+    { label: 'Effects', items: FX_AUTOMATABLE.map(key => ({ id: fxTarget(key), label: FX_PARAMS[key].label })).filter(item => !used.has(item.id)) },
+  ].filter(group => group.items.length > 0);
+  const barText = (tick: number) => { const { bar, beat } = barOf(tick); return beat === 0 ? `bar ${bar + 1}` : `bar ${bar + 1} beat ${beat + 1}`; };
+  const refocusPoint = useRef<string | null>(null);
+  useEffect(() => {
+    const wanted = refocusPoint.current;
+    if (!wanted) return;
+    refocusPoint.current = null;
+    gridRef.current?.querySelector<HTMLElement>(`[data-point="${wanted}"]`)?.focus();
+  }, [songAutomation]);
   const where = (tick: number) => { const { bar, beat } = barOf(tick); return `bar ${bar + 1} beat ${beat + 1}`; };
   const chosen = clipOf(selected), chosenOn = trackOf(selected);
 
@@ -197,6 +224,9 @@ export default function TrackTimeline({ studio }: { studio: Studio }) {
           <input type="number" min={1} max={9999} value={barOf(place).bar + 1} aria-label="Bar new recordings go in at" onChange={(event) => { const bar = Math.max(1, Math.floor(Number(event.target.value) || 1)); setPlace(barStart(bar - 1)); }} />
         </label>
         {target && <span className="rack-hint">On {target.name}</span>}
+        {songAutomation.length >= MAX_ENVELOPES || targetGroups.length === 0
+          ? <button className="rack-btn" disabled title={`A song can hold ${MAX_ENVELOPES} automations`}>Add Automation</button>
+          : <NestedMenu label="Automation target" text="Add Automation" title="Automate a synth's knob or an effect along the song, in Song mode" search="Search automation targets" groups={targetGroups} onSelect={(target) => { studio.handleAddSongAutomation(target); }} />}
         <div className="rack-grow" />
         <span className="timeline-zoom" role="group" aria-label="Timeline zoom">
           <button className="rack-btn" aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)} title="Show more of the song">−</button>
@@ -266,8 +296,24 @@ export default function TrackTimeline({ studio }: { studio: Studio }) {
               </div>
             </div>
           ))}
+          {songAutomation.map(envelope => (
+            <EnvelopeRow
+              key={envelope.id}
+              envelope={envelope}
+              label={targetLabel(envelope.target, names)}
+              px={PX}
+              width={width}
+              barText={barText}
+              onChange={(points, run, focus) => {
+                refocusPoint.current = focus === undefined ? null : `${envelope.id}:${focus}`;
+                studio.handleSongAutomationChange(envelope.id, { points }, run);
+              }}
+              onRemove={() => (envelope.points.length ? setRemovingEnvelope(envelope) : studio.handleRemoveSongAutomation(envelope.id))}
+            />
+          ))}
         </div>
       </div>
+      {songAutomation.length > 0 && <p className="rack-hint">Automation along the song plays in Song mode only. It takes its knob over from the scenes' own automation of it and from the knob's setting, which are left as they are.</p>}
       {audioTracks.length === 0 && <p className="rack-hint">No audio tracks yet. Add Recording puts a file on a new track at the mark; the song plays it in Song mode.</p>}
       {chosen && chosenOn && (
         <div className="timeline-clip-tools" role="group" aria-label={`Clip ${chosen.name || 'Clip'}`}>
@@ -285,6 +331,16 @@ export default function TrackTimeline({ studio }: { studio: Studio }) {
           <NumberField label="Fade out" unit="s" value={chosen.fadeOut ?? 0} min={0} max={chosen.length} onCommit={(fadeOut) => studio.handleClipChange(chosen.id, { fadeOut })} />
           <button className="rack-btn danger" onClick={() => studio.handleClipRemove(chosen.id)}>Remove Clip</button>
         </div>
+      )}
+      {removingEnvelope && (
+        <ConfirmDialog
+          title="Remove this automation?"
+          confirmLabel="Remove"
+          onCancel={() => setRemovingEnvelope(null)}
+          onConfirm={() => { studio.handleRemoveSongAutomation(removingEnvelope.id); setRemovingEnvelope(null); }}
+        >
+          Remove the automation of {targetLabel(removingEnvelope.target, names)} along the song and its {removingEnvelope.points.length === 1 ? 'point' : `${removingEnvelope.points.length} points`}? Undo puts it back.
+        </ConfirmDialog>
       )}
       {removing && (
         <ConfirmDialog

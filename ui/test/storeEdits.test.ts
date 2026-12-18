@@ -1044,6 +1044,31 @@ const cases: Case[] = [
   }, ['audioTracksChanged']),
   { type: 'clip.remove', title: 'a clip that does not exist cannot be removed', body: { clipId: NO_GUEST }, status: 404, error: 'Clip not found' },
 
+  // --- Automation laid along the song
+  changed('an envelope is added with no points, and the project holds envelopes from then on', {
+    type: 'songAutomation.add', body: () => ({ id: fresh(), target: 'fx:delay.mix' }),
+    check: (result, service) => {
+      assert.deepEqual(keys(result.data), ['songAutomation']);
+      assert.deepEqual({ ...result.data.songAutomation[0], id: 0 }, { id: 0, target: 'fx:delay.mix', points: [] });
+      assert.deepEqual(service.snapshot().songAutomation, result.data.songAutomation);
+    },
+  }, ['songAutomationChanged']),
+  { type: 'songAutomation.add', title: 'a target that cannot be automated is refused', body: () => ({ id: fresh(), target: 'tempo' }), status: 400, error: 'That is not something an envelope can automate.' },
+  { type: 'songAutomation.add', title: 'an id that is not one is refused', body: { id: 'abc', target: 'fx:delay.mix' }, status: 400, error: 'That is not an id an envelope can have.' },
+  { type: 'songAutomation.add', title: 'a target that is already there is refused', arrange: service => ok(service.addSongAutomation('fx:delay.mix')), body: () => ({ id: fresh(), target: 'fx:delay.mix' }), status: 409, error: 'That is already automated along the song.' },
+  changed('an envelope\'s points are sorted, one to a tick and held to the range, and the lane\'s parameter is rounded where it is whole', {
+    type: 'songAutomation.patch', arrange: service => ok(service.addSongAutomation('lane:1:detune')).songAutomation[0].id,
+    body: (id: string) => ({ id, points: [{ tick: 40, value: 12.6 }, { tick: 8, value: -500 }, { tick: 8, value: 3 }] }),
+    check: result => assert.deepEqual(result.data.songAutomation[0].points, [{ tick: 8, value: 3 }, { tick: 40, value: 13 }]),
+  }, ['songAutomationChanged']),
+  { type: 'songAutomation.patch', title: 'an envelope that does not exist cannot be changed', body: { id: NO_GUEST, points: [] }, status: 404, error: 'Envelope not found' },
+  changed('removing an envelope leaves the others', {
+    type: 'songAutomation.remove', arrange: service => { const first = ok(service.addSongAutomation('fx:delay.mix')).songAutomation[0].id; ok(service.addSongAutomation('fx:reverb.mix')); return first; },
+    body: (id: string) => ({ id }),
+    check: result => assert.deepEqual(result.data.songAutomation.map((envelope: any) => envelope.target), ['fx:reverb.mix']),
+  }, ['songAutomationChanged']),
+  { type: 'songAutomation.remove', title: 'an envelope that does not exist cannot be removed', body: { id: NO_GUEST }, status: 404, error: 'Envelope not found' },
+
   // --- Drums: levels, effects, length
   ...([
     ['drum.masterVolume', 'drumMasterVolume', 'volume', 'drumMasterVolume', 1, .6],

@@ -171,8 +171,11 @@ directly, with no builder.
     the value that plays while it plays, not verified in a browser on this
     machine. The tempo inside a scene (stage 5) is built the same day, after the
     owner said to build it: a scene's tempo can move to a To tempo by its end, live,
-    in WAV and in MIDI; not verified by ear. Effects and drum knobs following the
-    automation, and automation along the song, are not built.
+    in WAV and in MIDI; not verified by ear. Automation laid along the song (stage 6)
+    is built the same day: up to eight envelopes on the song's Timeline, each for a
+    lane parameter or an effects knob, played in Song mode and in a Song WAV and Song
+    MIDI; not verified by ear or in a browser on this machine. Effects and drum knobs
+    following the automation are not built.
 29. **Pattern lengths that are not whole bars, and a part shared between
     scenes** (features 4).
 
