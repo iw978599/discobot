@@ -5,7 +5,8 @@ description: How to write, change and mix Discobot's sample songs (the songs off
 
 # The sample songs
 
-The songs are data: `SAMPLE_SONGS` in `ui/src/services/sampleSongs.ts`, each a
+The songs are data: `SAMPLE_SONGS` in `ui/src/services/sampleSongs.ts` (most in a file of their
+own under `ui/src/services/songs/`, with shared helpers in `helpers.ts`), each a
 `SampleSong` (types in `ui/src/services/sampleSong.ts`). `buildSampleSong` turns
 one into a project file from the open project's file, and the app opens it as a
 new project. The strip on an empty project lists them all (`StarterUnit.tsx`).
@@ -51,7 +52,7 @@ new project. The strip on an empty project lists them all (`StarterUnit.tsx`).
   it. A guest's tempo is the song's, and it counts quarter-note beats, so one that keeps its own
   bar (Logic Rhythm) suits 4/4 only. Guests are not measured, and are loaded only once the
   listener allows the site. A guest may take one of Discobot's voices through its own settings
-  (Axis Stack's `source: { mode: 'discobot', id: 'drums' }` in Fracture Line): then the voice leaves
+  (Axis Stack's `source: { mode: 'discobot', id: 'drums' }` in Glass Arithmetic, `songs/axisStack.ts`): then the voice leaves
   Discobot's mix and returns through the guest, so name the guest in every scene that has that voice
   playing (a scene that does not is muted, and the voice goes silent), and keep its `volume` so the
   voice is as loud as it was. A guest's gesture loop in beats is timed by the host's beat count, which

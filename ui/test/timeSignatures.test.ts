@@ -516,7 +516,9 @@ test('a starting beat in a shorter bar takes as much as fits, and a sample song 
 
   const built = buildSampleSong(fresh().exportProject(), createBuiltInPresets(), SAMPLE_SONGS[0]) as any;
   assert.ok(built.project.scenes.length > 1);
-  for (const scene of built.project.scenes) assert.equal('signature' in scene, false, 'Neon Drive is in 4/4, which is stored as nothing');
-  const market = buildSampleSong(fresh().exportProject(), createBuiltInPresets(), SAMPLE_SONGS.find(song => song.id === 'market-day')!) as any;
-  for (const scene of market.project.scenes) assert.equal(scene.signature, '12/8');
+  for (const scene of built.project.scenes) assert.equal('signature' in scene, false, 'Halcyon Gate is in 4/4, which is stored as nothing');
+  const twelve = buildSampleSong(fresh().exportProject(), createBuiltInPresets(), { ...SAMPLE_SONGS[0], envelopes: undefined, order: [['twelve', 1]],
+    scenes: [{ id: 'twelve', name: 'Twelve', color: 'blue', signature: '12/8', bars: 1, lanes: { 1: [[[0, 'A1', 6], [18, 'E2', 6]]] }, drums: [{ kick: [0, 12] }] }] }) as any;
+  assert.equal(twelve.project.scenes[0].signature, '12/8');
+  assert.equal(twelve.project.scenes[0].drums.kick.steps.length, 24);
 });

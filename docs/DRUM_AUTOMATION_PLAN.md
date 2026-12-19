@@ -61,7 +61,8 @@ phrase, a percussion row panning, a kick sagging as the tape slows. Levels were 
 song's loudest section is still 0.51 to 0.54. Where a kit plays recordings (Recorded), the songs
 automate only volume, pan and the sends, since it is not known that a recording answers tone or the second knob.
 
-Fracture Line plays Axis Stack (`AXIS_GUEST`, id `c0000000-0000-4000-8000-000000000003`, a send of 0.2 to
+(Fracture Line was retired on 2026-12-19; Glass Arithmetic now plays its drums through Axis Stack the same
+way, `ui/src/services/songs/axisStack.ts`.) Fracture Line played Axis Stack (`AXIS_GUEST`, id `c0000000-0000-4000-8000-000000000003`, a send of 0.2 to
 the reverb to stand in for the drums' own) on its Grit set (`cur: 1`), source `{ mode: 'discobot', id:
 'drums' }`, written in Axis Stack's own state shape with its four default sets, and a gesture loop in
 beats on Grit (`axisGrit`): a faint swell in the Intro, two-bar risers in the Build, a crunch on each

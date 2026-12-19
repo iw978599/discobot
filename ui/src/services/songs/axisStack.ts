@@ -1,9 +1,18 @@
 import type { SongGuest } from '../sampleSong';
 import { featured } from './helpers';
 
-// Axis Stack, a guest XY effects pad, holding Discobot's drums on its Grit set: across is a bit crusher and a
-// downsampler, up is a drive and a high-pass. What it is and how its gesture loops keep time is told in
-// sampleSongs.ts, beside Fracture Line. A scene with drums must name it, or the drums go silent there.
+// Axis Stack, a guest XY effects pad: each axis of its pad drives a stack of effects, and it keeps four
+// sets of them. Its settings are its own (read from its page's source) and are written here in its
+// own shape: the second set, Grit (a bit crusher and a downsampler across, a drive and a high-pass up),
+// with Discobot's drums as its source. It takes the whole drum kit through the pad, so the drums leave
+// Discobot's own mix (and its reverb send, hence `sends`) and come back through it; the four sets are
+// the ones it comes with, since it needs all four.
+//
+// The pad is played by a gesture loop in beats ('beat' unit), which follows Discobot's tempo and
+// the beat count it keeps. The beat counts on through every scene, and a 7/8 bar is three and a half
+// beats, so in a song that changes metre a loop must be one beat long to land wherever
+// a scene begins; in plain 4/4 a bar (4 beats) or two (8) do. A scene that holds no drums does not name
+// the guest, which mutes it.
 export const AXIS_GUEST: SongGuest = { id: 'c0000000-0000-4000-8000-000000000003', url: featured('Axis Stack'), name: 'Axis Stack', sends: { reverb: 0.2 } };
 const axisFx = (type: string, param: string, lo: number, hi: number, curve: string, fixed: Record<string, number> = {}, opts: Record<string, string> = {}) => ({ type, param, lo, hi, curve, on: true, fixed, opts });
 interface AxisLoop { len: number; pts: Array<[time: number, x: number, y: number]> }

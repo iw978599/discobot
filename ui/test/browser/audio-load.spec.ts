@@ -121,15 +121,17 @@ const addGuest = async (page: Page, testInfo: TestInfo, voiceLabel: 'Drums' | 'N
 // Each condition on a page of its own, so nothing one leaves behind is counted against the next, and
 // its rounds one after another on that page, so a page that gets slower as it plays shows as rounds
 // that climb.
+// Until 2026-12-19 these were Fracture Line and Edge of the Room, since retired: figures from before then are of
+// other songs and cannot be compared with these.
 const CONDITIONS: Array<{ name: string; song: string; scene: string; set: (page: Page, testInfo: TestInfo) => Promise<void> }> = [
-  { name: 'fracture: guest holds the drums', song: 'Fracture Line', scene: 'Drop', set: (page, info) => addGuest(page, info, 'Drums') },
-  { name: 'fracture: no guest', song: 'Fracture Line', scene: 'Drop', set: async () => {} },
-  { name: 'fracture: no guest, effects off', song: 'Fracture Line', scene: 'Drop', set: page => setEffects(page, false) },
+  { name: 'jungle: guest holds the drums', song: 'Concrete Canopy', scene: 'Break', set: (page, info) => addGuest(page, info, 'Drums') },
+  { name: 'jungle: no guest', song: 'Concrete Canopy', scene: 'Break', set: async () => {} },
+  { name: 'jungle: no guest, effects off', song: 'Concrete Canopy', scene: 'Break', set: page => setEffects(page, false) },
   // One effect off was as bad as all of them (2026-12-17): its level glided to nothing, and stuck
   // among the denormal numbers. Kept to show that it stays fixed (`glide` in browserAudio.ts).
-  { name: 'fracture: no guest, only the reverb off', song: 'Fracture Line', scene: 'Drop', set: page => setSwitch(page, 'Reverb enabled', false) },
-  { name: 'fracture: no guest, only the delay off', song: 'Fracture Line', scene: 'Drop', set: page => setSwitch(page, 'Delay enabled', false) },
-  { name: 'edge: as it is', song: 'Edge of the Room', scene: 'Stabs', set: async () => {} },
+  { name: 'jungle: no guest, only the reverb off', song: 'Concrete Canopy', scene: 'Break', set: page => setSwitch(page, 'Reverb enabled', false) },
+  { name: 'jungle: no guest, only the delay off', song: 'Concrete Canopy', scene: 'Break', set: page => setSwitch(page, 'Delay enabled', false) },
+  { name: 'trance: as it is', song: 'Halcyon Gate', scene: 'Climax', set: async () => {} },
 ];
 
 for (const condition of CONDITIONS) {
