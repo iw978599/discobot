@@ -456,6 +456,7 @@ test('on a phone the walkthrough turns to the unit each stop is about', async ({
     ['A lane\'s steps', '.synth-module[aria-label="Synth 1 module"] .step-row', 'Show Synth 1'],
     ['The sound editor', '.synth-controls-panel', 'Show Synth 1'],
     ['The drum grid', '.drum-grid', 'Show Drums'],
+    ['The mixer', '.mixer-unit', 'Show Mixer'],
     ['Effects', '.effects-unit', 'Show Effects'],
     // What this stop is about is in the sheet, so it lights the button that raises the sheet.
     ['Project and Export', '.transport .more-button', 'Show Effects'],

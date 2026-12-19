@@ -362,7 +362,7 @@ function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView
           <h4>Reverb</h4>
           <div className="effects-row-head">
             <Toggle label="Reverb enabled" checked={effectsLoop.reverb.enabled} onChange={(on) => onChange({ reverb: { ...effectsLoop.reverb, enabled: on } })}>On</Toggle>
-            <label className="effects-toggle" title="Room is close and grainy; Hall is a smoother, denser tail">
+            <label className="effects-toggle" title="Room is close and grainy; Hall is a smoother, denser tail; Spring is a guitar amplifier's">
               <span>Kind</span>
               <select
                 aria-label="Reverb kind"

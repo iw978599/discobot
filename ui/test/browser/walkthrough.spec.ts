@@ -18,13 +18,14 @@ const more = async (page: Page) => {
 // Each stop's title, and the first thing it lights up. On a phone the last three are about
 // things in the sheet, and light the button that raises it.
 const MORE = '.transport .more-button';
-const stopsOn = (page: Page) => STOPS.map(([title, target], index) => [title, onPhone(page) && index >= 6 ? MORE : target] as const);
+const stopsOn = (page: Page) => STOPS.map(([title, target], index) => [title, onPhone(page) && index >= 7 ? MORE : target] as const);
 const STOPS = [
   ['Play and tempo', '.tempo-display-group'],
   ['Scenes and song', '.song-module'],
   ['A lane\'s steps', '.synth-module[aria-label="Synth 1 module"] .step-row'],
   ['The sound editor', '.synth-controls-panel'],
   ['The drum grid', '.drum-grid'],
+  ['The mixer', '.mixer-unit'],
   ['Effects', '.effects-unit'],
   ['Project and Export', '.transport .rack-menu'],
   ['Your account', '.account-button'],
@@ -176,4 +177,35 @@ test('someone with no account can have the walkthrough from Help, and it says an
   await tour.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(tour).toHaveCount(0);
   expect(asked, 'the tour asks nothing of the accounts API').toEqual([]);
+});
+
+// In the desk layout the units are in a dock that shows one at a time, or on a phone in a sheet.
+test('in the desk layout the walkthrough opens each part in the dock, and puts back what was there', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('discobot_layout_v1', 'desk'));
+  await page.reload();
+  await expect(page.getByRole('navigation', { name: 'Tracks', exact: true })).toBeVisible();
+  const tour = tourCard(page), spot = page.locator('.tour-spot'), phone = onPhone(page), view = page.viewportSize()!;
+  if (!phone) await page.getByRole('tab', { name: 'Mixer', exact: true }).click();
+  await more(page);
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await page.getByRole('dialog', { name: 'How to use Discobot', exact: true }).getByRole('button', { name: 'Show the Walkthrough', exact: true }).click();
+
+  const top = [['Play and tempo', '.tempo-display-group'], ['Scenes and song', '.song-module'], ['The tracks', '.desk-tracks']] as const;
+  const stops = [...top, ...(phone ? [] : STOPS.slice(2, 7))];
+  for (const [title, target] of stops) {
+    await expect(tour.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    const part = page.locator(target).first();
+    await expect(part, `${title}: its part is on the page`).toBeVisible();
+    await expect(part, `${title}: and in sight`).toBeInViewport();
+    await expect.poll(async () => Math.abs((await spot.boundingBox())!.x - (await part.boundingBox())!.x), `${title}: the light is on its part`).toBeLessThan(8);
+    const lit = (await spot.boundingBox())!;
+    expect(lit.height, `${title}: something is lit`).toBeGreaterThan(8);
+    expect(lit.y, title).toBeLessThan(view.height);
+    await expect(tour.getByRole('button', { name: 'Next', exact: true })).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+  }
+  await expect(tour.getByRole('heading', { name: 'Project and Export', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tour).toHaveCount(0);
+  if (!phone) await expect(page.locator('[data-unit="mixer"]'), 'the dock is on the mixer again').toBeVisible();
 });

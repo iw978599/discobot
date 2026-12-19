@@ -106,19 +106,20 @@ export default function Rack({ studio }: { studio: Studio }) {
   useEffect(() => {
     if (!helpOpen) setHelpAt(null);
   }, [helpOpen]);
-  // Where the walkthrough started from, to be put back when it ends: on a narrow screen it
-  // turns to other units and opens other lanes as it goes.
-  const tourFrom = useRef<{ unit: RackUnit; lane: number } | null>(null);
+  // Where the walkthrough started from, to be put back when it ends: on a narrow screen, and in the
+  // desk's dock, it turns to other units and opens other lanes as it goes.
+  const tourFrom = useRef<{ unit: RackUnit; lane: number; dock: DeskDock } | null>(null);
   const endTour = () => {
     setTourOpen(false);
     const from = tourFrom.current;
     tourFrom.current = null;
-    if (!from || !narrow) return;
-    setUnit(from.unit);
+    if (!from || !(narrow || desk)) return;
+    if (desk) { setDock(from.dock); storeDock(from.dock); } else setUnit(from.unit);
     if (studio.synths.some(synth => synth.id === from.lane)) studio.setSelectedSynthId(from.lane);
   };
   const startTour = () => {
-    tourFrom.current = { unit, lane: studio.selectedSynthId };
+    tourFrom.current = { unit, lane: studio.selectedSynthId, dock };
+    setSheetOpen(false);
     setAccountOpen(false);
     studio.setHelpOpen(false);
     markWalkthroughSeen();
@@ -221,6 +222,10 @@ export default function Rack({ studio }: { studio: Studio }) {
       setSheetOpen(true);
     }
   };
+  const tourUnit = (next: RackUnit) => {
+    if (next === 'mixer' || next === 'effects') showDock({ tab: next });
+    else if (next !== 'song' && next !== 'all') showTrack(next);
+  };
   const deskHeight = clampDockHeight(dockHeight, viewport);
   const sheetPx = sheetLive ?? sheetHeight(sheetSize, viewport);
   // The sheet takes focus when it is raised, and gives it back to the header that raised it when it is put
@@ -230,7 +235,8 @@ export default function Rack({ studio }: { studio: Studio }) {
     const was = sheetWas.current;
     sheetWas.current = sheetOpen;
     const page = pageRef.current;
-    if (!page || was === sheetOpen) return;
+    // The walkthrough puts the sheet away as it starts, and has the keyboard.
+    if (!page || was === sheetOpen || tourOpen) return;
     if (sheetOpen) {
       const from = sheetFrom.current;
       if (from?.isConnected) {
@@ -585,7 +591,7 @@ export default function Rack({ studio }: { studio: Studio }) {
       {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
       {liveOpen && <LiveSessionDialog key={studio.projectId} studio={studio} onClose={() => setLiveOpen(false)} onSignIn={openAccount} />}
       {accountOpen && <AccountDialog onClose={() => setAccountOpen(false)} onWalkthrough={startTour} />}
-      {tourOpen && <Walkthrough onClose={endTour} signedIn={user !== null} narrow={narrow} unit={paged ? shown : undefined} onUnit={paged ? setUnit : undefined} />}
+      {tourOpen && <Walkthrough onClose={endTour} signedIn={user !== null} narrow={narrow} desk={desk} unit={paged ? shown : deskWide ? dockShown : undefined} onUnit={paged ? setUnit : deskWide ? tourUnit : undefined} />}
       {guestOpen && <AddGuestDialog studio={studio} onClose={() => setGuestOpen(false)} onAdded={() => setUnit(current => (current === 'all' ? current : 'guests'))} />}
       {versionsOpen && <VersionsDialog studio={studio} onClose={() => setVersionsOpen(false)} />}
       {studio.presetImportReport && (

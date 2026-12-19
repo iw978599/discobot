@@ -14,7 +14,8 @@ const more = async (page: Page) => {
 const PROJECT_KEY = 'discobot_browser_project_v1';
 const stored = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key) || '{}'), PROJECT_KEY);
 
-const HEADINGS = ['Quick start', 'Top row', 'Scenes and song', 'Synth lanes', 'Drums', 'Mixer', 'Effects', 'Guest instruments', 'Keys'];
+const HEADINGS = ['Quick start', 'How do I…', 'Top row', 'Scenes and song', 'Synth lanes', 'Notes and patterns', 'Automation', 'Drums', 'Mixer', 'Effects',
+  'Projects and sharing', 'Exporting', 'Guest instruments', 'MIDI', 'Layout and colours', 'When something is wrong', 'Keys'];
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -66,21 +67,26 @@ test('a search leaves only the sections that match, says when nothing does, and 
   await expect(clear, 'nothing to clear yet').toBeDisabled();
 
   await search.fill('kick');
-  await expect(shown).toHaveText(['Synth lanes', 'Drums']);
-  await expect(contents.getByRole('button')).toHaveText(['Synth lanes', 'Drums']);
-  await expect(count).toHaveText('2 of 9 sections match.');
+  await expect(shown).toHaveText(['How do I…', 'Drums']);
+  await expect(contents.getByRole('button')).toHaveText(['How do I…', 'Drums']);
+  await expect(count).toHaveText(`2 of ${HEADINGS.length} sections match.`);
   await expect(help.getByRole('heading', { name: 'Keys', exact: true })).toHaveCount(0);
 
   // Capitals do not matter, and every word typed has to be in the section.
   await search.fill('UNISON');
   await expect(shown).toHaveText(['Synth lanes']);
-  await expect(count).toHaveText('1 of 9 sections matches.');
+  await expect(count).toHaveText(`1 of ${HEADINGS.length} sections matches.`);
   await search.fill('kick import');
   await expect(shown).toHaveText(['Drums']);
 
   // A heading in the narrowed list still goes to its section.
   await contents.getByRole('button', { name: 'Drums', exact: true }).click();
   await expect(help.getByRole('heading', { name: 'Drums', exact: true })).toBeFocused();
+
+  // Only the entries that answer are left, not the whole of a long section.
+  await search.fill('slow tempo');
+  await expect(shown).toHaveText(['How do I…', 'Scenes and song']);
+  await expect(help.locator('.help-entry')).toHaveText(['Slow down or speed up during a scene', 'Tempo and To']);
 
   await search.fill('zebra');
   await expect(shown).toHaveCount(0);
