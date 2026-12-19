@@ -12,4 +12,5 @@
 }
 .dropouts-figure[data-dropouts] { color: var(--danger-word); }
 .dropouts-gaps { color: var(--text-faint); }
+.dropouts-tails { font-family: var(--sentence-font); font-size: var(--type-caption); color: var(--text-plain); }
 .dropouts .rack-btn { font-size: var(--type-caption); padding: 2px 8px; }

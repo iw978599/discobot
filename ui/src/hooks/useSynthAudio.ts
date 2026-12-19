@@ -8,6 +8,7 @@ import { surgeStatus } from '../services/surgeStatus';
 import { guestInputs } from '../services/guestInput';
 import { guestNotes } from '../services/guestNotes';
 import { wallAtContextTime, wallNow } from '../services/guests';
+import { shortTails } from '../services/audioHealth';
 import { automationChange } from '../services/automation';
 import { audioEngine, type AudioEngine, glide, SEND_GLIDE } from './browserAudio';
 
@@ -182,6 +183,7 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
         numberOfInputs: 0, numberOfOutputs: MAX_LANES, outputChannelCount: Array.from({ length: MAX_LANES }, () => 2),
       });
       node.port.onmessage = ({ data }: MessageEvent<LanesWorkletEvent>) => {
+        if (data.type === 'tails') { shortTails.set(data.short); return; }
         surgeStatus.heard(data, [...lanesRef.current.values()].filter(lane => lane.parameters?.engine === 'surge').map(lane => lane.id));
       };
       host.node = node;

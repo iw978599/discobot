@@ -104,6 +104,8 @@ const MOD_SOURCES = ['lfo1', 'lfo2', 'ampEnv', 'filterEnv', 'velocity', 'key', '
 const MOD_DESTINATIONS = ['pitch', 'osc2Pitch', 'filter', 'amp', 'pulseWidth', 'pan', 'fmIndex'];
 const MOD_ROUTES = 8;
 const BEND_SEMITONES = 2;
+// How long a note's end takes, in seconds, when it is cut short to save work: long enough not to click.
+const TAIL_FADE = 0.06;
 
 // The one synth voice implementation. The AudioWorklet runs it block by block for live
 // playback and the WAV exporter runs it offline, so both produce the same audio.
@@ -146,12 +148,15 @@ export class SynthCore {
   // fast holds more than the output can, and the rest comes back as tones that were never in it.
   private sampleCopies = new WeakMap<Float32Array, Float32Array[]>();
   private age = 0;
+  private tailLimit = Infinity;
   private lastFrequency = 440;
   private readonly smoothing: number;
+  private readonly tailFade: number;
   private readonly transitionLength: number;
 
   constructor(readonly sampleRate: number, voiceCount = 8) {
     this.smoothing = approachCoefficient(0.01, sampleRate, 1);
+    this.tailFade = approachCoefficient(TAIL_FADE, sampleRate, 6.9);
     this.inserts = new InsertChain(sampleRate);
     this.transitionLength = Math.ceil(sampleRate * 0.005);
     this.voices = Array.from({ length: voiceCount }, () => ({
@@ -435,6 +440,29 @@ export class SynthCore {
     voice.filterEnv.gateOff();
   }
 
+  // How many notes may sound at once before the ends of let-go ones are cut short: what the watchdog
+  // (LaneHost) asks for while this computer cannot keep up. No limit, as in an export, is the sound as it is.
+  setTailLimit(limit: number): void { this.tailLimit = limit; }
+
+  // The voices at work, but for those already fading quickly.
+  get sounding(): number {
+    let count = 0;
+    for (const voice of this.voices) if (voice.active && !(voice.amp.stage === 'release' && voice.releaseOverride)) count++;
+    return count;
+  }
+
+  // Past the limit, the quietest notes already let go are faded out over TAIL_FADE. A held note is never touched.
+  private trimTails(): void {
+    for (let over = this.sounding - this.tailLimit; over > 0; over--) {
+      let quietest: Voice | null = null;
+      for (const voice of this.voices) {
+        if (voice.active && voice.amp.stage === 'release' && !voice.releaseOverride && (!quietest || voice.amp.level < quietest.amp.level)) quietest = voice;
+      }
+      if (!quietest) return;
+      quietest.releaseOverride = this.tailFade;
+    }
+  }
+
   // Puts a change with a time still to come in its place among those waiting, and says so.
   private later(time: number | undefined, change: { update?: ParamUpdate; sample?: SynthSample | null; keep?: boolean }): boolean {
     if (!Number.isFinite(time) || time! * this.sampleRate <= this.frame) return false;
@@ -488,6 +516,7 @@ export class SynthCore {
       this.frame += left.length;
       return;
     }
+    if (this.tailLimit < this.voices.length) this.trimTails();
     const p = this.params, s = this.smoothed, d = this.derived, sr = this.sampleRate, k = this.smoothing;
     const maxCutoff = Math.min(20000, sr * 0.45);
     const fm = p.engine === 'fm';
