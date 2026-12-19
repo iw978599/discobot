@@ -1545,6 +1545,11 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
+V25. **A manual.** Done (asked for 2026-12-19): Help is now one, as data in
+   `services/manual.ts`, with "How do I…" answers, sections for notes, automation,
+   projects, exporting, MIDI, layouts and faults, and a search that shows only the
+   entries that match. The walkthrough was brought up to date with it: the mixer,
+   scene tempos, and the desk layout, where it had described units out of sight.
 V21. **Pattern generation.** Done for the drums: Spread puts so many hits along a
     drum's bar as evenly as it allows (Euclidean rhythms). Not built: the same
     for a synth lane, which would need a note for each hit.

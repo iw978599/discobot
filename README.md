@@ -120,11 +120,12 @@ up, so you can see how the parts sit against each other.
 5. **Build a song.** Add scenes with + Copy or + Empty, add them to the song
    in order, and set how many times each repeats. The Scene / Song switch
    chooses whether Play loops the open scene or plays the song through.
-   Sounds, tempo and effects are shared by every scene; notes, drum hits and
-   mutes belong to each scene.
+   Notes, drum hits, mutes and automation belong to each scene, and a scene can
+   have its own time signature, its own tempo (which can slow down or speed up as
+   it plays) and another sound for a lane. The rest is shared by every scene.
 6. **Undo** and **Redo** cover notes, drums, sounds, tempo and effects.
 
-The **?** button has a fuller guide and a walkthrough of the rack.
+The **?** button has the manual, with a search, and a walkthrough of the rack.
 
 ## The synth voice
 
