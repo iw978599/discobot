@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDefaultSynthParameters } from '@discobot/engine';
-import { buildSampleSong, songEntryTick, type Placed, type SampleSong } from '../src/services/sampleSong.ts';
+import { buildSampleSong, songEntryTick, withShares, type Placed, type SampleSong } from '../src/services/sampleSong.ts';
 import { SAMPLE_SONGS } from '../src/services/sampleSongs.ts';
 import { auxBuses } from '../src/services/auxSettings.ts';
 import { STARTERS, starterDrums, starterPattern } from '../src/services/starters.ts';
@@ -92,7 +92,7 @@ test('every sample song opens sound and whole: its time signatures, sounds, swin
     assert.equal(state.drumSwing, song.drumSwing ?? 0);
     assert.equal(state.selectedDrumKitId, song.kit);
     assert.deepEqual(scenes.map(scene => scene.id), song.scenes.map(scene => scene.id));
-    for (const [index, spec] of song.scenes.entries()) {
+    for (const [index, spec] of withShares(song.scenes).entries()) {
       const scene = scenes[index], per = barSteps(spec.signature), length = spec.bars * per;
       assert.equal(scene.signature ?? '4/4', spec.signature ?? '4/4', `${song.name}: ${spec.name}`);
       assert.equal(sceneBars(scene), spec.bars, `${song.name}: ${spec.name} bars`);

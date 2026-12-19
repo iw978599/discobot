@@ -2,6 +2,10 @@ import type { Automation } from '../types';
 import { transposeNote } from '../utils/midiExport';
 import type { Hits, Placed, SampleSong, SongGuest } from './sampleSong';
 import { FEATURED_GUESTS } from './guests';
+import { HALCYON_GATE } from './songs/halcyonGate';
+import { VELVET_FILTER } from './songs/velvetFilter';
+import { HARBOUR_STATIC } from './songs/harbourStatic';
+import { PAPER_CLICKS } from './songs/paperClicks';
 
 // The songs offered on an empty project, each in another style and each showing off other parts of
 // the app: time signatures, the recorded instruments, strummed and inverted chords, swing, the
@@ -1208,4 +1212,4 @@ const EDGE_OF_THE_ROOM: SampleSong = {
   ],
 };
 
-export const SAMPLE_SONGS: SampleSong[] = [NIGHT_CIRCUIT, DOWNTOWN_WAH, LATE_STUDY, FRACTURE_LINE, MARKET_DAY, CATHEDRAL, LANTERNS, SILVER_SATELLITE, LONG_ASCENT, EDGE_OF_THE_ROOM];
+export const SAMPLE_SONGS: SampleSong[] = [NIGHT_CIRCUIT, DOWNTOWN_WAH, LATE_STUDY, FRACTURE_LINE, MARKET_DAY, CATHEDRAL, LANTERNS, SILVER_SATELLITE, LONG_ASCENT, EDGE_OF_THE_ROOM, HALCYON_GATE, VELVET_FILTER, HARBOUR_STATIC, PAPER_CLICKS];

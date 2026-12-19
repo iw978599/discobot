@@ -1443,6 +1443,12 @@ V6. **A second sample song, and more starting beats.** (S each) One song in
    static playing the songs; not yet reproduced (see the questions). Then the
    electronic song became drum and bass (Fracture Line) and the jazz acid jazz
    after On the Corner (Downtown Wah): done, not verified by ear.
+   On 2026-12-18 the owner asked for all the songs to be rewritten using every
+   feature, choosing trance, French house, math rock, jungle, dub techno,
+   microhouse and IDM. The song format holds every feature (#327), and four are
+   written: Halcyon Gate (trance), Velvet Filter (French house), Harbour Static
+   (dub techno) and Paper Clicks (microhouse), not verified by ear. Still to
+   write: math rock, jungle and IDM; then the ten older songs go.
 
 ### Playing and writing
 
