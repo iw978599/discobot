@@ -187,7 +187,7 @@ const scaled = (automation: Record<number, Automation>, level: number): Record<n
 
 // The scenes with every shared part written out: a scene that names a part for a lane takes it from the first
 // scene that names it.
-function withShares(scenes: SongScene[]): SongScene[] {
+export function withShares(scenes: SongScene[]): SongScene[] {
   const first = new Map<string, SongScene>();
   return scenes.map(scene => {
     let out = scene;

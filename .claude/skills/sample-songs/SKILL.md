@@ -91,7 +91,9 @@ before any effect. Every part was fine alone; together they were not.
 2. Each song's **loudest section should peak near 0.5**, which leaves room for
    the reverb, echoes and drive on top. Set the song's `level` (scales every
    lane's level and every automated level, so swells keep their shape) and
-   `drumVolume`; change single lanes' `gain` only to balance parts.
+   `drumVolume`; change single lanes' `gain` only to balance parts. A `gain` in a
+   lane's `sound` replaces the preset's own, it does not multiply it: look the
+   preset's up before raising one.
 3. Measure again after any change to a song's notes, sounds or levels.
 
 ## Tests
