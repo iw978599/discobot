@@ -5,6 +5,7 @@ import { MAX_LANES } from '../services/lanes';
 import { SURGE_PATCHES } from '../services/surgePatches';
 import { SURGE_WORKLET_URL, surgePatchBytes, surgeWasm } from '../services/surgeEngine';
 import { surgeStatus } from '../services/surgeStatus';
+import { shortTails } from '../services/audioHealth';
 import { automationChange } from '../services/automation';
 import { audioEngine, type AudioEngine } from './browserAudio';
 
@@ -161,6 +162,7 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
         numberOfInputs: 0, numberOfOutputs: MAX_LANES, outputChannelCount: Array.from({ length: MAX_LANES }, () => 2),
       });
       node.port.onmessage = ({ data }: MessageEvent<LanesWorkletEvent>) => {
+        if (data.type === 'tails') { shortTails.set(data.short); return; }
         surgeStatus.heard(data, [...lanesRef.current.values()].filter(lane => lane.parameters?.engine === 'surge').map(lane => lane.id));
       };
       host.node = node;

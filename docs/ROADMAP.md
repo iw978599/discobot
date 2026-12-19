@@ -1252,6 +1252,11 @@ for new accounts.
   cut from the graph once it has faded, so it is not worked out at all
   (`park` in browserAudio.ts); measured on GitHub in that pull request's
   audio-load run. Worth the owner reading Dropouts with an effect off.
+  On 2026-12-19 the owner heard crackling on a Pixel 9 during songs. Timed with
+  `scripts/cost-songs.mts`, Velvet Filter's busiest scenes are the heaviest (47 to
+  49% of a core here before effects), nearly all of it chords whose ends overlap.
+  A device that falls behind now cuts the quietest ends short, and the mixer says
+  so. Not tried on the phone, nor verified by ear.
 - **A cover of Opus** (sample songs, 2026-10-26). Opus's tune is Eric
   Prydz's, and a song bundled with the app must be ours to redistribute, so
   Long Ascent is built the way Opus is built on a figure and chords of its

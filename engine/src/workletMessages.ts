@@ -29,10 +29,12 @@ export type LanesWorkletMessage = { lane: number; message: SynthWorkletMessage }
 // Surge's compiled module (a WebAssembly.Module), sent once, the first time a lane plays Surge.
 export type SurgeModuleMessage = { type: 'surgeModule'; module: unknown };
 
-// What the lanes processor tells the page about Surge. `surgeShed`: those lanes were held to fewer
+// What the lanes processor tells the page. `tails`: whether the ends of notes are being cut short to keep
+// up. The rest is about Surge. `surgeShed`: those lanes were held to fewer
 // notes to keep up; `surgeMuted`: that lane still could not, and was silenced; `surgeRefused`: two
 // lanes already play Surge; `surgeFailed`: Surge could not be made or loaded.
 export type LanesWorkletEvent =
+  | { type: 'tails'; short: boolean }
   | { type: 'surgeReady' }
   | { type: 'surgeShed'; lanes: number[] }
   | { type: 'surgeMuted' | 'surgeRefused' | 'surgeFailed'; lane: number };
