@@ -2,7 +2,8 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
 // A lane's notes played by a guest (the optional "notes" feature of the guest protocol). The example
 // guest plays them when its address carries ?notes=1, as a plain sine here: a tone with no second
-// harmonic, which Discobot's own voice for the lane has plenty of, so an export says whose voice it is.
+// harmonic, which Discobot's own voice for the lane has plenty of once it is a sawtooth (a new lane is a
+// sine too), so an export says whose voice it is.
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'the sound and the messages are the same at both widths');
@@ -86,6 +87,9 @@ test('a lane played by a guest is heard through it once, on the beat, at the lan
   page.on('pageerror', error => errors.push(error.message));
   await tempo(page, '120');
   await putNote(page);
+  await lane(page).getByRole('tab', { name: 'Sound', exact: true }).click();
+  await lane(page).getByRole('tab', { name: 'Osc', exact: true }).click();
+  await lane(page).getByLabel('Oscillator waveform', { exact: true }).selectOption('sawtooth');
   await expect(page.getByRole('button', { name: 'Play Synth 1 with', exact: true }), 'nothing is offered without a guest that takes notes').toHaveCount(0);
   const own = await exportWav(page, testInfo, 'own.wav');
 
