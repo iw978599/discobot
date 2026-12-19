@@ -76,17 +76,17 @@ test('a sample song opens as a new project, ready to play as a song', async ({ p
   page.on('pageerror', error => errors.push(error.message));
   const stored = () => page.evaluate(() => (window.dispatchEvent(new Event('pagehide')), JSON.parse(localStorage.getItem('discobot_browser_project_v1') || '{}')));
   const first = (await stored()).projectId;
-  await pick(page, 'A song to hear', 'Night Circuit');
+  await pick(page, 'A song to hear', 'Halcyon Gate');
 
-  await expect(tempo(page)).toHaveText('104');
-  await expect.poll(async () => (await stored()).name).toBe('Night Circuit');
+  await expect(tempo(page)).toHaveText('138');
+  await expect.poll(async () => (await stored()).name).toBe('Halcyon Gate');
   const project = await stored();
   expect(project.projectId, 'the empty project it was started from is left alone').not.toBe(first);
-  expect(project.scenes.map((scene: { name: string }) => scene.name)).toEqual(['Ignition', 'Pulse', 'Run', 'Undertow', 'Overdrive', 'Shutdown']);
+  expect(project.scenes.map((scene: { name: string }) => scene.name)).toEqual(['Intro', 'Groove', 'Lift', 'Breakdown', 'Build', 'Climax', 'Outro']);
   expect(project.song.entries).toHaveLength(7);
   expect(project.synths).toHaveLength(5);
   await expect(offer(page), 'a project with a song in it is not offered a beat').toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Kick step 1', exact: true }), 'the intro opens, and has no kick yet').toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('button', { name: 'Kick step 1', exact: true }), 'the intro opens, on its kick').toHaveAttribute('aria-pressed', 'true');
 
   await page.getByRole('button', { name: /Play All/ }).click();
   await page.waitForTimeout(1200);
@@ -102,22 +102,22 @@ test('the songs on offer are in many styles, and one in another time signature o
   await page.keyboard.press('Escape');
   await offer(page).getByRole('button', { name: 'A song to hear', exact: true }).click();
   const songs = menu(page, 'A song to hear').getByRole('menuitem');
-  await expect(songs).toHaveText([/Night Circuit/, /Downtown Wah/, /Late Study/, /Fracture Line/, /Market Day/, /Cathedral/, /Lanterns Over Dark Water/, /Silver Satellite/, /Long Ascent/, /Edge of the Room/, /Halcyon Gate/, /Velvet Filter/, /Harbour Static/, /Paper Clicks/, /Seven Corners/, /Concrete Canopy/, /Glass Arithmetic/]);
+  await expect(songs).toHaveText([/Halcyon Gate/, /Velvet Filter/, /Harbour Static/, /Paper Clicks/, /Seven Corners/, /Concrete Canopy/, /Glass Arithmetic/, /Cathedral/, /Silver Satellite/]);
 
   const stored = () => page.evaluate(() => (window.dispatchEvent(new Event('pagehide')), JSON.parse(localStorage.getItem('discobot_browser_project_v1') || '{}')));
-  await songs.filter({ hasText: 'Fracture Line' }).click();
-  await expect.poll(async () => (await stored()).name).toBe('Fracture Line');
+  await songs.filter({ hasText: 'Seven Corners' }).click();
+  await expect.poll(async () => (await stored()).name).toBe('Seven Corners');
   const project = await stored();
-  expect(project.scenes.map((scene: { signature?: string }) => scene.signature)).toEqual([undefined, undefined, undefined, undefined, '7/8', undefined, undefined]);
-  expect(project.synths[1].pattern.steps.length, 'it opens on eight bars of 4/4').toBe(128);
-  expect(project.scenes[4].lanes['1'].length, 'and its Meltdown is eight bars of fourteen').toBe(112);
+  expect(project.scenes.map((scene: { signature?: string }) => scene.signature)).toEqual(['7/8', '7/8', '5/4', '7/8', undefined, '7/8']);
+  expect(project.synths[0].pattern.steps.length, 'it opens on eight bars of fourteen').toBe(112);
+  expect(project.scenes[2].lanes['1'].length, 'and its Five is eight bars of twenty').toBe(160);
   await page.getByRole('button', { name: /Play All/ }).click();
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: /Stop All/ }).click();
   expect(errors).toEqual([]);
 });
 
-// docs/SCENE_SOUNDS_PLAN.md: two songs play a guest instrument offered by name. Like any guest that
+// docs/SCENE_SOUNDS_PLAN.md: three songs play a guest instrument offered by name. Like any guest that
 // arrives in a project, it is not loaded until its site is allowed.
 test('a song with a guest instrument asks before loading it, and fetches nothing from its site', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'the guest unit is on the rack beside the others on the desktop');

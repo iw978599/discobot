@@ -44,43 +44,42 @@ const played = (steps: SequencerStep[]) => steps.flatMap(step => stepNotes(step)
 
 const build = (made: LocalProjectService, song: SampleSong) => buildSampleSong(made.exportProject(), createBuiltInPresets(), song);
 
-const NIGHT = SAMPLE_SONGS[0];
+const FIRST = SAMPLE_SONGS[0];
 
-test('Night Circuit opens as a new project of its own: dark synthwave in F minor on five named lanes', async () => {
+test('Halcyon Gate opens as a new project of its own: trance in A minor on five named lanes, with its loop, tempos and envelopes', async () => {
   const made = await service();
   const before = made.snapshot().projectId;
-  const file = build(made, NIGHT);
+  const file = build(made, FIRST);
   assert.ok(file);
   const opened = await made.importProject(file);
   assert.deepEqual([opened.ok, opened.ok && opened.repaired], [true, false], 'it is a sound project: nothing in it had to be repaired');
   const state = made.snapshot();
   assert.notEqual(state.projectId, before, 'the project that was open is left as it was');
-  assert.equal(state.name, 'Night Circuit');
-  assert.equal(state.tempo, 104);
-  assert.deepEqual(state.synths.map(lane => lane.name), ['Pulse Bass', 'Arp', 'Night Pad', 'Screamer', 'Brass Stabs']);
+  assert.equal(state.name, 'Halcyon Gate');
+  assert.equal(state.tempo, 138);
+  assert.deepEqual(state.synths.map(lane => lane.name), ['Rolling Bass', 'Twelve Pluck', 'Gate Pad', 'Supersaw Theme', 'Riser']);
 
   const scenes = made.getScenes().scenes as Scene[];
-  assert.deepEqual(scenes.map(scene => scene.name), ['Ignition', 'Pulse', 'Run', 'Undertow', 'Overdrive', 'Shutdown']);
-  // F harmonic minor, sharps for flats: everything but the bridge keeps to its seven notes.
-  const F_MINOR = new Set(['F', 'G', 'G#', 'A#', 'C', 'C#', 'D#', 'E']);
-  for (const scene of scenes.filter(entry => entry.name !== 'Undertow')) {
+  const named = (name: string) => scenes.find(scene => scene.name === name)!;
+  assert.deepEqual(scenes.map(scene => scene.name), ['Intro', 'Groove', 'Lift', 'Breakdown', 'Build', 'Climax', 'Outro']);
+  const A_MINOR = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+  for (const scene of scenes) {
     const notes = [1, 2, 3, 4, 5].flatMap(lane => played(scene.lanes[lane] ?? []));
-    assert.ok(notes.length > 0 && notes.every(note => F_MINOR.has(note.replace(/\d+$/, ''))), `${scene.name} is in F minor`);
+    assert.ok(notes.length > 0 && notes.every(note => A_MINOR.has(note.replace(/\d+$/, ''))), `${scene.name} is in A minor`);
   }
-  const bridge = [1, 2, 3, 4, 5].flatMap(lane => played(scenes.find(scene => scene.name === 'Undertow')!.lanes[lane] ?? []));
-  assert.ok(bridge.some(note => note.startsWith('F#')) && bridge.some(note => note.startsWith('E')), 'the bridge turns to G flat and C major');
-
-  const [bass, arp, , lead] = state.synths;
+  const [bass, , , lead] = state.synths;
   assert.ok(bass.synthParams.duck! > 0, 'the bass is pushed down by every kick');
-  assert.equal(arp.synthParams.arpeggiator.enabled, true, 'the chords run through the arpeggiator');
-  assert.ok(lead.synthParams.fxSends.drive > 0 && state.effectsLoop.drive.kind === 'overdrive', 'the lead screams through the overdrive');
-  assert.equal(scenes[0].drums.kick.steps.some(Boolean), false, 'it opens without a kick');
+  assert.equal(lead.synthParams.engine, 'surge', 'the theme is played by Surge');
+  for (const name of ['Intro', 'Groove', 'Climax']) assert.equal(named(name).laneLoops?.[2], 12, `${name}: the pluck goes round every twelve steps`);
+  assert.deepEqual([named('Build').tempo, named('Build').tempoTo], [138, 140], 'the build speeds up');
+  assert.equal(named('Breakdown').drums.kick.steps.some(Boolean), false, 'and the breakdown has no kick');
+  assert.deepEqual(state.songAutomation?.map(envelope => envelope.target), ['lane:4:cutoff', 'fx:chorus.mix']);
 });
 
 test('every sample song opens sound and whole: its time signatures, sounds, swing, effects, percussion and automation all kept', async () => {
   const sounds = createBuiltInPresets();
   assert.ok(SAMPLE_SONGS.length >= 5 && new Set(SAMPLE_SONGS.map(song => song.id)).size === SAMPLE_SONGS.length);
-  assert.ok(new Set(SAMPLE_SONGS.flatMap(song => song.scenes.map(scene => scene.signature ?? '4/4'))).size >= 5, 'they are in many time signatures');
+  assert.ok(new Set(SAMPLE_SONGS.flatMap(song => song.scenes.map(scene => scene.signature ?? '4/4'))).size >= 4, 'they are in many time signatures');
   for (const song of SAMPLE_SONGS) {
     const made = await service();
     const opened = await made.importProject(build(made, song));
@@ -184,10 +183,10 @@ test('every sample song moves a drum by automation in at least one scene, and th
   }
 });
 
-test('four songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
+test('three songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
   const { FEATURED_GUESTS } = await import('../src/services/guests.ts');
   const withGuests = SAMPLE_SONGS.filter(song => song.guests?.length);
-  assert.deepEqual(withGuests.map(song => song.id), ['fracture-line', 'cathedral', 'silver-satellite', 'glass-arithmetic']);
+  assert.deepEqual(withGuests.map(song => song.id), ['glass-arithmetic', 'cathedral', 'silver-satellite']);
   for (const song of withGuests) {
     const made = await service();
     assert.deepEqual((await made.importProject(build(made, song))).ok, true);
@@ -219,39 +218,29 @@ test('every sample song plays all five lanes and lasts at least two minutes', as
   }
 });
 
-test('the acid jazz song vamps on one chord over busy drums: ghost notes, congas and a fill every other bar', async () => {
-  const song = SAMPLE_SONGS.find(entry => entry.id === 'downtown-wah')!;
+test('the jungle song chops its break: repeats, ghost notes left to chance, and snares pitched by automation', async () => {
+  const song = SAMPLE_SONGS.find(entry => entry.id === 'concrete-canopy')!;
   const made = await service();
   await made.importProject(build(made, song));
-  const state = made.snapshot(), scenes = made.getScenes().scenes as Scene[];
-  const byId = (id: string) => scenes.find(scene => scene.id === id)!;
-  assert.deepEqual(state.synths.map(lane => lane.name), ['Electric Bass', 'Rhodes', 'Wah Guitar', 'Wah Trumpet', 'Hammond']);
-  assert.ok([1, 2, 3].every(lane => state.synths[lane].synthParams.lfo1.enabled && state.synths[lane].synthParams.lfo1.target === 'filter'), 'the keys, guitar and trumpet go through wahs');
-  const drums = byId('wah-trumpet').drums, bar = (steps: boolean[], index: number) => steps.slice(index * 16, index * 16 + 16).filter(Boolean).length;
-  assert.ok(drums.snare.stepProbabilities?.some(chance => chance < 1), 'the ghost notes come and go');
-  assert.ok([1, 3, 5, 7].every(index => bar(drums.snare.steps, index) > bar(drums.snare.steps, index - 1) || bar(drums.ride.steps, index) > 0), 'a fill every other bar');
-  assert.ok([3, 7].every(index => bar(drums.snare2.steps, index) >= 3 && bar(drums.ride.steps, index) >= 3), 'and down the bongos and congas every fourth');
-  assert.deepEqual([state.drumState.snare2.settings.percType, state.drumState.ride.settings.percType, state.drumState.clap.settings.percType], ['conga', 'bongo', 'tambourine']);
-  assert.equal(byId('wah-congas').signature, '6/8');
+  const { snare } = (made.getScenes().scenes as Scene[]).find(scene => scene.id === 'canopy-roots')!.drums;
+  const bar = (index: number) => JSON.stringify(snare.steps.slice(index * 16, index * 16 + 16));
+  assert.ok(new Set([0, 1, 2, 3, 4, 5, 6, 7].map(bar)).size >= 4, 'the bars are cut differently');
+  assert.ok(snare.stepRatchets?.some(count => count === 4), 'some hits rush into repeats');
+  assert.ok(snare.stepProbabilities?.some(chance => chance < 1), 'the ghost notes come and go');
+  assert.ok(new Set(snare.stepAutomation?.tune?.filter(value => value !== null)).size >= 4, 'the snares move in pitch');
 });
 
-test('the drum and bass song is at 174 BPM, and in its Meltdown the drums go mad in 7/8', async () => {
-  const song = SAMPLE_SONGS.find(entry => entry.id === 'fracture-line')!;
+test('the math rock song loops its guitars at lengths the bar does not divide by', async () => {
+  const song = SAMPLE_SONGS.find(entry => entry.id === 'seven-corners')!;
   const made = await service();
   await made.importProject(build(made, song));
-  const state = made.snapshot(), scenes = made.getScenes().scenes as Scene[];
-  assert.equal(state.tempo, 174);
-  const meltdown = scenes.find(scene => scene.id === 'fracture-meltdown')!;
-  assert.equal(meltdown.signature, '7/8');
-  const repeats = (instrument: 'snare' | 'ride' | 'snare2') => (meltdown.drums[instrument].stepRatchets ?? []).filter(count => count >= 3).length;
-  assert.ok(repeats('snare') >= 20 && repeats('ride') >= 8, 'every drum in repeats of three and four');
-  const hits = (bar: number) => meltdown.drums.snare.steps.slice(bar * 14, bar * 14 + 14).filter(Boolean).length;
-  assert.ok(hits(6) > hits(0) && hits(7) === 14, 'more of them every bar, and a snare rolled on every step at the end');
-  assert.equal(scenes.find(scene => scene.id === 'fracture-breakdown')!.drums.snare.steps.some(Boolean), false, 'and a breakdown without drums');
+  const scenes = made.getScenes().scenes as Scene[];
+  assert.deepEqual(scenes.map(scene => scene.signature), ['7/8', '7/8', '5/4', '7/8', undefined, '7/8']);
+  assert.deepEqual(scenes[1].laneLoops, { 2: 10, 3: 12 }, 'ten and twelve against a bar of fourteen');
 });
 
-test('the drum and bass song gives its drums to Axis Stack on its Grit set, with a gesture loop in beats in each scene that holds drums', async () => {
-  const song = SAMPLE_SONGS.find(entry => entry.id === 'fracture-line')!;
+test('the IDM song gives its drums to Axis Stack on its Grit set, with a gesture loop in beats in each scene that holds drums', async () => {
+  const song = SAMPLE_SONGS.find(entry => entry.id === 'glass-arithmetic')!;
   const made = await service();
   assert.equal((await made.importProject(build(made, song))).ok, true);
   const { guests } = made.snapshot(), scenes = made.getScenes().scenes as Scene[];
@@ -278,35 +267,6 @@ test('the drum and bass song gives its drums to Axis Stack on its Grit set, with
   }
   assert.ok(scenes.filter(scene => !scene.guestMix![axis].muted).length >= 5);
   assert.equal(guests[0].state !== undefined && (guests[0].state as { cur: number }).cur, 1, 'and the first scene sets it on the guest');
-});
-
-test('the long build plays one figure that gains notes and opens its filter, section by section', async () => {
-  const song = SAMPLE_SONGS.find(entry => entry.id === 'long-ascent')!;
-  const made = await service();
-  await made.importProject(build(made, song));
-  const scenes = made.getScenes().scenes as Scene[];
-  const byId = (id: string) => scenes.find(scene => scene.id === id)!;
-  const notes = ['ascent-seed', 'ascent-sprout', 'ascent-pulse'].map(id => played(byId(id).lanes[2]).length);
-  assert.deepEqual(notes, [32, 64, 128], 'four notes a bar, then eight, then sixteen');
-  const cutoffs = ['ascent-seed', 'ascent-sprout', 'ascent-pulse', 'ascent-growth', 'ascent-canopy'].map(id => byId(id).laneAutomation![2].cutoff);
-  cutoffs.forEach((cutoff, index) => assert.ok(cutoff.at(-1)! > cutoff[0]! && (index === 0 || cutoff[0]! >= cutoffs[index - 1].at(-1)!), 'each section opens the filter further'));
-  assert.equal(byId('ascent-seed').drums.kick.steps.some(Boolean), false, 'it begins without the kick');
-  assert.ok(played(byId('ascent-summit').lanes[4]).length > 0, 'and the supersaw takes the chords at the summit');
-});
-
-test('the post-rock song is seven minutes long on all five lanes, and builds by its automation', async () => {
-  const song = SAMPLE_SONGS.find(entry => entry.id === 'lanterns')!;
-  const made = await service();
-  await made.importProject(build(made, song));
-  const state = made.snapshot(), scenes = made.getScenes().scenes as Scene[];
-  assert.equal(state.synths.length, 5);
-  const seconds = songBars(state.song, scenes).length * 4 * 60 / song.tempo;
-  assert.ok(seconds >= 6.5 * 60 && seconds <= 7.5 * 60, `about seven minutes: ${seconds} seconds`);
-  const rise = scenes.find(scene => scene.id === 'lanterns-rise')!.laneAutomation![4];
-  assert.ok(rise.level[0]! < 0.05 && rise.level.at(-1)! > rise.level[0]! * 10, 'the wall climbs out of nothing');
-  assert.ok(rise.cutoff.at(-1)! > rise.cutoff[0]! * 5 && rise.drive.at(-1)! > rise.drive[0]!, 'and brightens and dirties as it does');
-  const fall = scenes.find(scene => scene.id === 'lanterns-fall')!.laneAutomation![4];
-  assert.equal(fall.level.at(-1), 0, 'and dies away again in the Fall');
 });
 
 test('the space disco song is five minutes long, counting its slower countdown, and shows off scene tempos, mutes, chance and a shorter lane', async () => {
@@ -382,12 +342,12 @@ test('a sample song is made from whatever project is open, and from nothing if t
   made.removeLane(3);
   made.removeLane(2);
   made.setDrumMix('kick', { muted: true });
-  const opened = await made.importProject(build(made, NIGHT));
+  const opened = await made.importProject(build(made, FIRST));
   assert.equal(opened.ok, true);
   assert.equal(made.snapshot().synths.length, 5, 'a project with one lane still gives a song of all its lanes');
   assert.equal(made.snapshot().drumState.kick.muted, false);
-  for (const nothing of [null, {}, { project: {} }, { project: { synths: [] } }]) assert.equal(buildSampleSong(nothing, createBuiltInPresets(), NIGHT), null);
-  assert.equal(buildSampleSong(made.exportProject(), [], NIGHT), null, 'and from nothing if a sound it needs is missing');
+  for (const nothing of [null, {}, { project: {} }, { project: { synths: [] } }]) assert.equal(buildSampleSong(nothing, createBuiltInPresets(), FIRST), null);
+  assert.equal(buildSampleSong(made.exportProject(), [], FIRST), null, 'and from nothing if a sound it needs is missing');
 });
 
 test('a starting beat has hits of different strengths, and the bass its own', () => {

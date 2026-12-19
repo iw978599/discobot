@@ -4,7 +4,7 @@
 // effects have room (AGENTS.md, Sample songs). Guest instruments are not measured: they are another
 // site's sound, heard only in the browser. Run by hand:
 //   node --import tsx scripts/measure-songs.mts            every song
-//   node --import tsx scripts/measure-songs.mts lanterns   one song, by its id
+//   node --import tsx scripts/measure-songs.mts cathedral   one song, by its id
 import { readFileSync } from 'node:fs';
 import { SAMPLE_SONGS } from '../ui/src/services/sampleSongs.ts';
 import { buildSampleSong } from '../ui/src/services/sampleSong.ts';

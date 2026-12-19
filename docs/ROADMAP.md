@@ -1449,7 +1449,8 @@ V6. **A second sample song, and more starting beats.** (S each) One song in
    are written, not verified by ear: Halcyon Gate (trance), Velvet Filter
    (French house), Harbour Static (dub techno), Paper Clicks (microhouse),
    Seven Corners (math rock), Concrete Canopy (jungle) and Glass Arithmetic
-   (IDM). Open, for the owner: whether the ten older songs go, or some stay.
+   (IDM). On 2026-12-19 the owner kept Cathedral and Silver Satellite; the other
+   eight older songs are removed.
 
 ### Playing and writing
 
