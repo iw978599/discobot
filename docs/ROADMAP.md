@@ -1445,10 +1445,11 @@ V6. **A second sample song, and more starting beats.** (S each) One song in
    after On the Corner (Downtown Wah): done, not verified by ear.
    On 2026-12-18 the owner asked for all the songs to be rewritten using every
    feature, choosing trance, French house, math rock, jungle, dub techno,
-   microhouse and IDM. The song format holds every feature (#327), and four are
-   written: Halcyon Gate (trance), Velvet Filter (French house), Harbour Static
-   (dub techno) and Paper Clicks (microhouse), not verified by ear. Still to
-   write: math rock, jungle and IDM; then the ten older songs go.
+   microhouse and IDM. The song format holds every feature (#327), and all seven
+   are written, not verified by ear: Halcyon Gate (trance), Velvet Filter
+   (French house), Harbour Static (dub techno), Paper Clicks (microhouse),
+   Seven Corners (math rock), Concrete Canopy (jungle) and Glass Arithmetic
+   (IDM). Open, for the owner: whether the ten older songs go, or some stay.
 
 ### Playing and writing
 

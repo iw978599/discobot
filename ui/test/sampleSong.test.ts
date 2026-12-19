@@ -184,10 +184,10 @@ test('every sample song moves a drum by automation in at least one scene, and th
   }
 });
 
-test('three songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
+test('four songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
   const { FEATURED_GUESTS } = await import('../src/services/guests.ts');
   const withGuests = SAMPLE_SONGS.filter(song => song.guests?.length);
-  assert.deepEqual(withGuests.map(song => song.id), ['fracture-line', 'cathedral', 'silver-satellite']);
+  assert.deepEqual(withGuests.map(song => song.id), ['fracture-line', 'cathedral', 'silver-satellite', 'glass-arithmetic']);
   for (const song of withGuests) {
     const made = await service();
     assert.deepEqual((await made.importProject(build(made, song))).ok, true);
