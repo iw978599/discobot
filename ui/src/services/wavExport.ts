@@ -19,6 +19,7 @@ import { type FxTimeline, fxTimeline } from './fxAutomation';
 import { type SongAutomation, type SongLane, songFxOf, songLaneOf } from './songAutomation';
 import { swingSteps, type SwingGrid } from './grooves';
 import { createZip } from '../utils/zip';
+import { panFrame } from './trackRender';
 import { FX_GLIDE, MASTER_LEVEL, SEND_GLIDE, chorusSweep, fxGraphValue, glide, createWow, delayColorHz, configureLimiter, createAuxEffect, createChorus, createBuiltReverb, createMasterEq, driveCurve, eqGains, reverbImpulse, reverbLevel, safetyCurve, scheduleDuck } from '../hooks/browserAudio';
 import type { DrumRow, DrumSettings } from '../types';
 
@@ -55,6 +56,9 @@ export interface ExportArrangement {
   // take is exactly one pass of the pattern, recorded once it had already been round once.
   // In a song `gains` is the guest's level in each bar, and is used instead of `gain`.
   guestTakes?: Array<{ left: Float32Array; right: Float32Array; gain: number; gains?: number[]; name?: string; sends?: FxSendLevels }>;
+  // What a guest playing a lane's notes sent back for it (services/guestNotes), by lane id, recorded as
+  // `guestTakes` are. It is mixed as the lane's own sound: at its level, pan, ducking and sends.
+  laneTakes?: Record<number, { left: Float32Array; right: Float32Array }>;
   // The audio tracks of a song, each laid out as one take (trackRender.ts) and mixed as a guest's
   // is. Only a Song WAV has them: a clip belongs to the song, not to a scene.
   trackTakes?: Array<{ left: Float32Array; right: Float32Array; gain: number; name?: string; sends?: FxSendLevels }>;
@@ -432,6 +436,42 @@ export function sendTimeline(bars: SequencerStep[][], params: SynthParameters, a
   });
 }
 
+// The lane's level and pan at the start of each step, its automation's included, for the sound a guest
+// playing its notes sent back (`laneTakes`): the voice applies them to its own. A bar whose steps were
+// taken away is one the lane is muted in, and is silent.
+export type LevelTimeline = Array<{ time: number; gain: number; pan: number }>;
+export function levelTimeline(bars: SequencerStep[][], params: SynthParameters, automation: Array<Automation | undefined>, times: BarTime[], sounds: Array<{ params: SynthParameters } | undefined> = [], ramps: Array<readonly string[] | undefined> = [], song?: SongLane): LevelTimeline {
+  return bars.flatMap((steps, bar) => {
+    const { start, duration } = times[bar], sound = sounds[bar]?.params ?? params;
+    if (steps.length === 0) return [{ time: start, gain: 0, pan: sound.pan ?? 0 }];
+    const at = (step: number) => (times[bar].ticks ? timeInBar(times[bar], step / steps.length) : start + step * duration / steps.length);
+    const subs = rampSubs(ramps[bar], automation[bar]);
+    return steps.flatMap((_, index) => [0, ...subs].map(sub => {
+      const held = song ? song.at(bar, index, steps.length) : {};
+      const voice = { ...toVoiceParams(sound, 120), ...stepVoiceParams(sound, automation[bar], index, 120, held, rampAt(ramps[bar], steps.length, sub)) };
+      return { time: at(index + sub / RAMP_POINTS), gain: Math.max(0, Math.min(2, voice.gain)), pan: voice.pan };
+    }));
+  });
+}
+
+// A lane's own sound with a guest's take added at the lane's level and pan. The level moves as quickly
+// as it does live, so a change does not click. A loop's take is one pass, laid end to end.
+export function mixLaneTake([left, right]: Stereo, take: { left: Float32Array; right: Float32Array }, timeline: LevelTimeline, sampleRate: number, looping: boolean): Stereo {
+  const out: Stereo = [left.slice(), right.slice()], length = take.left.length, toward = 1 - Math.exp(-1 / (SEND_GLIDE * sampleRate));
+  if (length === 0 || timeline.length === 0) return out;
+  let next = 0, { gain, pan } = timeline[0], wanted = timeline[0];
+  for (let frame = 0; frame < left.length; frame++) {
+    if (!looping && frame >= length) break;
+    while (next < timeline.length && timeline[next].time * sampleRate <= frame) wanted = timeline[next++];
+    gain += (wanted.gain - gain) * toward;
+    pan += (wanted.pan - pan) * toward;
+    const [l, r] = panFrame(take.left[frame % length], take.right[frame % length], pan);
+    out[0][frame] += l * gain;
+    out[1][frame] += r * gain;
+  }
+  return out;
+}
+
 // How long the effects that something is sent to, and the delays on the lanes, go on ringing after
 // the last note: an aux bus counts only when a lane, the drums or a guest sends to it.
 export function effectsTail(arrangement: ExportArrangement): number {
@@ -574,7 +614,9 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
     const sounds = barSounds(song, lane.id, lane.synthParams, arrangement), params = lane.synthParams, songLane = songLaneOf(envelopes, lane.id, signatures);
     // A scene's own sound has a duck of its own: the amount is the one of the bar the kick is in.
     const duck = sounds.length ? (time: number) => (sounds[barAt(times, time)]?.params ?? params).duck ?? 0 : params.duck ?? 0;
-    play(renderSynthBars(laneBars, params, arrangement.tempo, frames, sampleRate, barDuration, arrangement.synthSamples?.[lane.id], times, laneAutomation, lane.swing ? arrangement.drumSwing : 0, arrangement.drumSwingGrid, sounds, kit && { kit, lane: lane.id }, laneRamps, songLane),
+    const voice = renderSynthBars(laneBars, params, arrangement.tempo, frames, sampleRate, barDuration, arrangement.synthSamples?.[lane.id], times, laneAutomation, lane.swing ? arrangement.drumSwing : 0, arrangement.drumSwingGrid, sounds, kit && { kit, lane: lane.id }, laneRamps, songLane);
+    const take = arrangement.laneTakes?.[lane.id];
+    play(take ? mixLaneTake(voice, take, levelTimeline(laneBars, params, laneAutomation, times, sounds, laneRamps, songLane), sampleRate, looping) : voice,
       params.fxSends, params.fxReturn, 'synth', duck, {}, sendTimeline(laneBars, params, laneAutomation, times, sounds, laneRamps, songLane));
     await partDone();
   }
@@ -636,7 +678,7 @@ export async function renderArrangementWav(arrangement: ExportArrangement, optio
 // The parts worth exporting on their own: lanes with notes, and the drums if any step is on.
 export function stemParts(arrangement: ExportArrangement): Array<{ only: StemPart; name: string }> {
   const parts: Array<{ only: StemPart; name: string }> = arrangement.synths
-    .filter(lane => lane.synthParams && lane.pattern?.steps.some(step => step.active && step.note))
+    .filter(lane => lane.synthParams && (arrangement.laneTakes?.[lane.id] || lane.pattern?.steps.some(step => step.active && step.note)))
     .map(lane => ({ only: lane.id, name: `synth-${lane.id}.wav` }));
   if (drumRowsOf(arrangement.drumState).some(instrument => arrangement.drumState[instrument]!.steps.some(Boolean))) {
     parts.push({ only: 'drums', name: 'drums.wav' });

@@ -18,6 +18,8 @@
 <label>Note <select id="note" aria-label="Note"></select></label>
 <label>Sound <select id="wave" aria-label="Sound"><option>triangle</option><option>sine</option><option>square</option></select></label>
 <label id="voice-control" hidden>Voice <select id="voice" aria-label="Voice"><option value="">None</option></select></label>
+<span id="lane-control" hidden><label>Lane <select id="lane" aria-label="Lane"><option value="">None</option></select></label>
+<label><input id="listen" type="checkbox"> Only listen</label></span>
 <button id="keep" hidden>Keep a Recording</button>
 <button id="start">Start</button>
 <button id="send-sound" hidden>Send a Sound</button>
@@ -32,6 +34,9 @@
   // ?input=1 makes this a guest that takes one of the host's voices (the optional "input" feature)
   // and plays it back, as an effect would after doing something to it. It then rings no bell.
   var TAKES_INPUT = new URLSearchParams(location.search).get('input') === '1';
+  // ?notes=1 makes this a guest that plays a lane's notes (the optional "notes" feature): a plain tone for
+  // each note, sent back as that lane's sound. With "Only listen" it counts them and plays nothing. It rings no bell.
+  var TAKES_NOTES = new URLSearchParams(location.search).get('notes') === '1';
   // ?files=1 makes this a guest that keeps a file with the host's project (the optional "files"
   // feature): a short recording, made by a button, whose id is kept in the settings.
   var KEEPS_FILES = new URLSearchParams(location.search).get('files') === '1';
@@ -44,6 +49,7 @@
   var state = { note: 'C4', wave: 'triangle' };
   if (TAKES_INPUT) state.input = null;
   if (KEEPS_FILES) state.recording = null;
+  if (TAKES_NOTES) state.notes = [];
   var ctx = null, output = null, monitor = null;
   var transport = { playing: false };   // { playing, bpm, anchorWall, anchorBeat }
   var nextBeat = 0, scheduled = 0, timer = null;
@@ -97,7 +103,7 @@
     var horizon = wallNow() + 150;
     while (wallOfBeat(nextBeat) - latencyMs < horizon) {
       var time = ctxAtWall(wallOfBeat(nextBeat) - latencyMs);
-      if (time > ctx.currentTime && !TAKES_INPUT) ring(time);
+      if (time > ctx.currentTime && !TAKES_INPUT && !TAKES_NOTES) ring(time);
       nextBeat += 1;
     }
     show();
@@ -126,6 +132,22 @@
     ' return true; } }' +
     'registerProcessor("guest-tap", Tap);';
   var tapReady = null, tap = null;
+  function sendBlocks(node, source) {
+    var made = new AudioWorkletNode(ctx, 'guest-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+    made.port.onmessage = function (event) {
+      // `wall` is when the first sample of this block would have been heard on this page.
+      var message = { type: 'audio', wall: wallAtCtx(event.data.frame / ctx.sampleRate), sampleRate: ctx.sampleRate, left: event.data.l, right: event.data.r };
+      // A block with a `source` is the sound of that lane, whose notes this guest plays.
+      if (source) message.source = source;
+      var transfer = [event.data.l.buffer, event.data.r.buffer];
+      // For testing a slow path between the frame and the host: ?delay=200 holds every block back 200 ms.
+      if (SEND_DELAY_MS > 0) setTimeout(function () { send(message, transfer); }, SEND_DELAY_MS); else send(message, transfer);
+      blocksSent += 1;
+    };
+    node.connect(made);
+    made.connect(ctx.destination);   // the tap outputs silence; this only keeps it running
+    return made;
+  }
   function startStreaming() {
     streaming = true;
     if (!ctx) return;
@@ -134,24 +156,83 @@
     tapReady = tapReady || ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], { type: 'application/javascript' })));
     tapReady.then(function () {
       if (tap || !streaming) return;
-      tap = new AudioWorkletNode(ctx, 'guest-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
-      tap.port.onmessage = function (event) {
-        // `wall` is when the first sample of this block would have been heard on this page.
-        var message = { type: 'audio', wall: wallAtCtx(event.data.frame / ctx.sampleRate), sampleRate: ctx.sampleRate, left: event.data.l, right: event.data.r };
-        var transfer = [event.data.l.buffer, event.data.r.buffer];
-        // For testing a slow path between the frame and the host: ?delay=200 holds every block back 200 ms.
-        if (SEND_DELAY_MS > 0) setTimeout(function () { send(message, transfer); }, SEND_DELAY_MS); else send(message, transfer);
-        blocksSent += 1;
-      };
-      output.connect(tap);
-      tap.connect(ctx.destination);   // the tap outputs silence; this only keeps it running
+      tap = sendBlocks(output);
+      openLanes();
     });
   }
   function stopStreaming() {
     streaming = false;
     if (monitor) monitor.gain.value = 1;
     if (tap) { try { output.disconnect(tap); tap.disconnect(); } catch (e) {} tap = null; }
+    Object.keys(lanes).forEach(closeLane);
   }
+
+  // ---- a lane's notes, played here: each lane has an output of its own, sent back as that lane's sound.
+  // A note says when it is to be heard; like everything else it is played `latencyMs` before that.
+  var held = [], lanes = {}, voices = [], notesHeard = 0, lastNote = '', furthest = 0, notesLateRun = 0, notesWorst = 0;
+  function holding(source, mode) { return held.some(function (hold) { return hold.id === source && hold.mode === mode; }); }
+  function closeLane(source) { var lane = lanes[source]; delete lanes[source]; try { lane.out.disconnect(); lane.tap.disconnect(); } catch (e) {} }
+  // An output for each lane held to play, and none for the rest. Silence is sent too, so tails come through.
+  function openLanes() {
+    if (!TAKES_NOTES || !ctx || !tap) return;
+    held.forEach(function (hold) {
+      if (hold.mode !== 'play' || lanes[hold.id]) return;
+      var out = ctx.createGain();
+      lanes[hold.id] = { out: out, tap: sendBlocks(out, hold.id) };
+    });
+    Object.keys(lanes).forEach(function (source) { if (!holding(source, 'play')) closeLane(source); });
+  }
+  function letGo(voice, time) {
+    time = Math.max(time, ctx.currentTime);
+    if (voice.start >= time) { try { voice.osc.stop(); } catch (e) {} voice.ended = true; return; }
+    voice.amp.gain.cancelScheduledValues(time);
+    voice.amp.gain.setTargetAtTime(0, time, 0.01);
+    voice.osc.stop(time + 0.08);
+  }
+  function tone(source, event) {
+    var lane = lanes[source];
+    if (!lane) return;
+    var when = ctxAtWall(event.wall - latencyMs), start = Math.max(when, ctx.currentTime);
+    // A live key cannot come early. A whole note can, and one that did not is said to be late.
+    if (event.kind === 'note' && when < ctx.currentTime) {
+      notesLateRun += 1; notesWorst = Math.max(notesWorst, (ctx.currentTime - when) * 1000);
+      if (notesLateRun >= 4) { send({ type: 'notesLate', ms: Math.round(notesWorst) }); notesLateRun = 0; notesWorst = 0; }
+    } else { notesLateRun = 0; notesWorst = 0; }
+    var osc = ctx.createOscillator(), amp = ctx.createGain(), voice = { id: event.id, source: source, osc: osc, amp: amp, start: start, ended: false };
+    osc.type = state.wave;
+    osc.frequency.value = 440 * Math.pow(2, (event.note - 69) / 12);
+    amp.gain.setValueAtTime(0, start);
+    amp.gain.linearRampToValueAtTime(0.5 * event.velocity, start + 0.005);
+    osc.connect(amp).connect(lane.out);
+    osc.onended = function () { voice.ended = true; amp.disconnect(); voices = voices.filter(function (other) { return other !== voice; }); show(); };
+    osc.start(start);
+    voices.push(voice);
+    if (event.kind === 'note') letGo(voice, start + Math.max(0.01, event.durationMs / 1000));
+  }
+  function takeNotes(source, events) {
+    events.forEach(function (event) {
+      if (!event || typeof event.id !== 'number' || typeof event.wall !== 'number' || !isFinite(event.wall)) return;
+      if (event.kind === 'off') { voices.forEach(function (voice) { if (voice.id === event.id && ctx) letGo(voice, ctxAtWall(event.wall - latencyMs)); }); return; }
+      notesHeard += 1;
+      lastNote = event.kind === 'drum' ? String(event.drum) : event.kind + ' ' + event.note;
+      if (event.kind === 'note' && transport.playing) { var beat = beatAtWall(event.wall); furthest = Math.max(furthest, Math.abs(beat - Math.round(beat)) * 60000 / transport.bpm); }
+      if (event.kind !== 'drum' && holding(source, 'play')) { ensureAudio(); openLanes(); tone(source, event); }
+    });
+  }
+  function stopNotes(source, wall) {
+    if (ctx) voices.slice().forEach(function (voice) { if (source === null || voice.source === source) letGo(voice, ctxAtWall(wall - latencyMs)); });
+  }
+  var laneSelect = document.getElementById('lane'), listenBox = document.getElementById('listen');
+  function showLanes() {
+    laneSelect.innerHTML = '<option value="">None</option>';
+    sources.forEach(function (source) { var option = document.createElement('option'); option.value = source.id; option.textContent = source.name; laneSelect.appendChild(option); });
+    laneSelect.value = state.notes[0] ? state.notes[0].id : '';
+    listenBox.checked = Boolean(state.notes[0] && state.notes[0].mode === 'listen');
+  }
+  function askForNotes() { send({ type: 'selectNotes', sources: state.notes }); }
+  function chooseNotes() { state.notes = laneSelect.value ? [{ id: laneSelect.value, mode: listenBox.checked ? 'listen' : 'play' }] : []; askForNotes(); send({ type: 'stateChanged' }); }
+  laneSelect.addEventListener('change', chooseNotes);
+  listenBox.addEventListener('change', chooseNotes);
 
   // ---- a voice of the host's, played back: each block where it falls, `latencyMs` early like
   // everything else, so that the host, holding this page's sound back by as much, hears it on time.
@@ -251,6 +332,22 @@
     else if (m.type === 'getState') send({ type: 'state', id: m.id, state: state });
     else if (m.type === 'setState') applyState(m.state);
     else if (m.type === 'audio') { if (m.on) startStreaming(); else stopStreaming(); }
+    else if (TAKES_NOTES && m.type === 'sources' && Array.isArray(m.sources)) {
+      sources = m.sources.filter(function (s) { return s && typeof s.id === 'string' && typeof s.name === 'string'; });
+      showLanes();
+      // What these settings name is asked for again: after a reload, or a lane that has come back.
+      if (JSON.stringify(state.notes) !== JSON.stringify(held)) askForNotes();
+    }
+    else if (TAKES_NOTES && m.type === 'offerNotes' && typeof m.source === 'string') { state.notes = [{ id: m.source, mode: 'play' }]; askForNotes(); send({ type: 'stateChanged' }); }
+    else if (TAKES_NOTES && m.type === 'notesSelected' && Array.isArray(m.sources)) {
+      held = m.sources;
+      // Taken back, or someone else's: the settings say what is so.
+      state.notes = held.slice();
+      openLanes();
+      showLanes();
+    }
+    else if (TAKES_NOTES && m.type === 'notes' && typeof m.source === 'string' && Array.isArray(m.events)) takeNotes(m.source, m.events);
+    else if (TAKES_NOTES && m.type === 'notesStop') stopNotes(typeof m.source === 'string' ? m.source : null, Number(m.wall));
     else if (TAKES_INPUT && m.type === 'sources' && Array.isArray(m.sources)) {
       sources = m.sources.filter(function (s) { return s && typeof s.id === 'string' && typeof s.name === 'string'; });
       showSources();
@@ -280,6 +377,10 @@
       var recording = typeof next.recording === 'string' ? next.recording : null;
       if (recording !== state.recording || (recording && !recordingBytes)) { state.recording = recording; fetchRecording(); }
     }
+    if (TAKES_NOTES) {
+      var notes = Array.isArray(next.notes) ? next.notes.filter(function (hold) { return hold && typeof hold.id === 'string' && (hold.mode === 'play' || hold.mode === 'listen'); }) : [];
+      if (JSON.stringify(notes) !== JSON.stringify(state.notes)) { state.notes = notes; showLanes(); if (sources.length) askForNotes(); }
+    }
     if (TAKES_INPUT) {
       var wanted = typeof next.input === 'string' ? next.input : null;
       if (wanted !== state.input) { state.input = wanted; showSources(); if (sources.length) send({ type: 'selectInput', source: wanted }); }
@@ -304,14 +405,16 @@
       '\nBeats played: ' + scheduled +
       '\nAudio blocks sent: ' + blocksSent +
       (TAKES_INPUT ? '\nVoice: ' + (selected || 'none') + ', blocks received: ' + inputBlocks : '') +
+      (TAKES_NOTES ? '\nHolding: ' + (held.map(function (hold) { return hold.id + ' ' + hold.mode; }).join(', ') || 'nothing') + '\nNotes heard: ' + notesHeard + (lastNote ? ', last: ' + lastNote : '') + '\nSounding: ' + voices.filter(function (voice) { return !voice.ended; }).length + '\nFurthest from a beat: ' + furthest.toFixed(1) + ' ms' : '') +
       (KEEPS_FILES ? '\nRecording: ' + recordingNote + (recordingBytes ? ', ' + recordingBytes + ' bytes' : '') : '') +
       (ctx && ctx.state !== 'running' ? '\nAudio is waiting for a click on this page' : '');
   }
   show();
   document.getElementById('voice-control').hidden = !TAKES_INPUT;
+  document.getElementById('lane-control').hidden = !TAKES_NOTES;
   // Kept only while hosted: a page on its own has nowhere to keep a file.
   document.getElementById('keep').hidden = !KEEPS_FILES || !hosted;
-  send({ type: 'ready', name: 'Beat Bell', features: ['transport', 'state', 'audio'].concat(TAKES_INPUT ? ['input'] : [], KEEPS_FILES ? ['files'] : []) });
+  send({ type: 'ready', name: 'Beat Bell', features: ['transport', 'state', 'audio'].concat(TAKES_INPUT ? ['input'] : [], TAKES_NOTES ? ['notes'] : [], KEEPS_FILES ? ['files'] : []) });
 })();
 </script>
 </body>

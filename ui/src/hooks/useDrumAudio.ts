@@ -3,6 +3,9 @@ import type { DrumRow, DrumSettings, DrumKitId, EffectsLoopState, FxSendLevels }
 import type { DrumRecordings, DrumSample } from '../../../engine/src/drums/DrumCore';
 import type { DrumWorkletMessage } from '@discobot/engine';
 import { audioEngine, type AudioEngine } from './browserAudio';
+import { guestInputs } from '../services/guestInput';
+import { guestNotes } from '../services/guestNotes';
+import { wallAtContextTime, wallNow } from '../services/guests';
 
 const send = (node: AudioWorkletNode | null, message: DrumWorkletMessage) => node?.port.postMessage(message);
 // The effects each drum has a send of its own to, in the order the drum processor's extra outputs are in.
@@ -95,6 +98,9 @@ export function useDrumAudio(engine: AudioEngine = audioEngine) {
     }
 
     async function playDrumHit(instrument: DrumRow, settings: DrumSettings, mutedOrVelocity: boolean | number = false, scheduledTime?: number) {
+      // A guest listening to this drum, or to the kit, hears of the hit (services/guestNotes), with this browser muted or not.
+      const lead = guestInputs.leadSeconds('drums') || guestInputs.leadSeconds(`drum:${instrument}`);
+      guestNotes.drum(instrument, typeof mutedOrVelocity === 'number' ? mutedOrVelocity : 1, Number.isFinite(scheduledTime) ? wallAtContextTime(engine.getContext(), scheduledTime! + lead) : wallNow());
       if (mutedOrVelocity === true) return;
       const generation = generationRef.current;
       try {

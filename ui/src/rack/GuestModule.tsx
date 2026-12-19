@@ -4,6 +4,7 @@ import { tracked } from '../studio/tracked';
 import { createGuestPlayer, createGuestTap, type GuestPlayer } from '../hooks/guestAudio';
 import { getAudioContext } from '../hooks/browserAudio';
 import { guestInputs } from '../services/guestInput';
+import { guestNotes, laneReturns } from '../services/guestNotes';
 import { browserGuestFiles, guestFileIds, isGuestFileId, storeGuestFile } from '../services/guestFiles';
 import { localService } from '../services/localService';
 import { importMessage, soundInbox } from '../services/receiveSounds';
@@ -86,12 +87,14 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
 
     // A guest that lists 'input' may take one of Discobot's voices (services/guestInput). It is
     // told which there are, and told whenever the voice it has is no longer its own.
-    let takesInput = false, toldSources = '', toldSelection: string | null = null;
+    // One that lists 'notes' is told of the same voices, and may play a lane's notes (services/guestNotes).
+    let takesInput = false, takesNotes = false, toldSources = '', toldSelection: string | null = null;
     let tap: ReturnType<typeof createGuestTap> | null = null;
     const tellInput = () => {
-      if (!ready || !takesInput) return;
+      if (!ready || !(takesInput || takesNotes)) return;
       const sources = guestInputs.sources(), text = JSON.stringify(sources);
       if (text !== toldSources) { toldSources = text; send({ type: 'sources', sources }); }
+      if (!takesInput) return;
       const now = guestInputs.current(id);
       if (now !== toldSelection) { toldSelection = now; send({ type: 'inputSelected', source: now }); }
     };
@@ -106,6 +109,27 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
       target.postMessage({ discobotGuest: GUEST_PROTOCOL, type: 'input', source, wall, sampleRate: context.sampleRate, left, right }, origin, [left.buffer, right.buffer]);
     };
     const stopInput = guestInputs.subscribe(tellInput);
+    // Every player of this guest's shares one latency: whichever finds its sound late, all are held back
+    // by the new one, and the guest, its voices and its notes are told to be that much earlier.
+    const lanePlayers = new Map<string, GuestPlayer>();
+    const players = () => [...(playerRef.current ? [playerRef.current] : []), ...lanePlayers.values()];
+    const raiseLatency = (next: number) => {
+      const by = next - latencyMs;
+      guestInputs.latencyRaised(id, by);
+      guestNotes.latencyRaised(id, by);
+      latencyMs = next;
+      players().forEach(player => player.setLatency(next));
+      hello();
+    };
+    // A lane no longer played by this guest takes no more of its sound; what is on its way rings out.
+    const stopNotes = guestNotes.subscribe(() => {
+      for (const [source, player] of lanePlayers) {
+        if (guestNotes.plays(id, source)) continue;
+        lanePlayers.delete(source);
+        setTimeout(() => player.dispose(), latencyMs + 200);
+      }
+    });
+    const blocksHeard = () => players().reduce((sum, player) => sum + player.stats.blocks, 0);
 
     // A guest that lists 'files' may keep files with the project (services/guestFiles). It may
     // have back only a file its own settings in this project name, or one it stored since it loaded.
@@ -137,8 +161,10 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
       if (data.type === 'ready') {
         // A guest that loads again starts with none of Discobot's voices.
         guestInputs.release(id);
+        guestNotes.leave(id);
         toldSources = ''; toldSelection = null;
         takesInput = Array.isArray(data.features) && data.features.includes('input');
+        takesNotes = Array.isArray(data.features) && data.features.includes('notes');
         keepsFiles = Array.isArray(data.features) && data.features.includes('files');
         ready = true;
         link.current = { ready: true, send };
@@ -147,11 +173,16 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
         setReported(told);
         // Until the guest says what it is called, it goes by its site's name.
         if (told && guestRef.current.name === new URL(guestRef.current.url).hostname) void studio.handleGuestChange(id, { name: told });
+        if (takesNotes) guestNotes.join(id, told || guestRef.current.name || 'Guest', latencyMs, send);
         hello();
         if (guestRef.current.state !== undefined) send({ type: 'setState', state: guestRef.current.state });
         send({ type: 'audio', on: true });
         sendTransport(guestLink.transport());
         tellInput();
+      } else if (data.type === 'selectNotes') {
+        if (takesNotes) guestNotes.select(id, data.sources);
+      } else if (data.type === 'notesLate') {
+        if (takesNotes) guestNotes.late(id, data.ms);
       } else if (data.type === 'selectInput') {
         if (!takesInput) return;
         const name = guestRef.current.name || guestOrigin(guestRef.current.url) || 'Guest';
@@ -186,10 +217,17 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
         void studio.handleGuestChange(id, { state: data.state }).then(() => done?.(), () => done?.());
       } else if (data.type === 'stateChanged') {
         send({ type: 'getState', id: `ask:${epoch.current}` });
+      } else if (data.type === 'audio' && data.source !== undefined) {
+        // The sound of a lane whose notes this guest plays, and of no other: it comes in through the lane.
+        if (!guestNotes.plays(id, data.source)) return;
+        const source = data.source as string;
+        let player = lanePlayers.get(source);
+        if (!player) lanePlayers.set(source, player = createGuestPlayer(raiseLatency, latencyMs, undefined, laneReturns.for(source)));
+        if (player.push(data.wall, data.sampleRate, data.left, data.right)) guestCapture.feed(source, data.wall as number, data.sampleRate as number, data.left as Float32Array, data.right as Float32Array, latencyMs);
       } else if (data.type === 'audio') {
         if (!playerRef.current) {
           // A voice handed to this guest is played earlier by as much as the guest is told to be.
-          playerRef.current = createGuestPlayer((next) => { guestInputs.latencyRaised(id, next - latencyMs); latencyMs = next; hello(); }, latencyMs);
+          playerRef.current = createGuestPlayer(raiseLatency, latencyMs);
           playerRef.current.setVolume(guestRef.current.muted ? 0 : guestRef.current.volume);
           playerRef.current.setSends(guestRef.current.sends);
         }
@@ -203,13 +241,13 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
     window.addEventListener('message', onMessage);
     const noteTransport = (transport: GuestTransport) => {
       playingSince = transport.playing ? Date.now() : 0;
-      blocksAtStart = playerRef.current?.stats.blocks ?? 0;
+      blocksAtStart = blocksHeard();
     };
     noteTransport(guestLink.transport());
     const stopTransport = guestLink.subscribe((transport) => {
       noteTransport(transport);
       if (!ready) return;
-      if (!transport.playing) playerRef.current?.clear();
+      if (!transport.playing) players().forEach(player => player.clear());
       sendTransport(transport);
     });
     // The guest cannot tell Discobot every time a knob moves, so its settings are asked for now and then.
@@ -229,9 +267,9 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
     // What is shown about the sound is refreshed a couple of times a second, not per block.
     const show = setInterval(() => {
       const stats = playerRef.current?.stats;
-      const blocks = stats?.blocks ?? 0;
+      const blocks = blocksHeard();
       setReadout({
-        blocks, late: stats?.late ?? 0, latencyMs: stats?.latencyMs ?? latencyMs, failed: stats?.failed ?? false,
+        blocks, late: players().reduce((sum, player) => sum + player.stats.late, 0), latencyMs, failed: stats?.failed ?? false,
         silentFor: playingSince > 0 && blocks === blocksAtStart ? Date.now() - playingSince : 0,
       });
     }, READOUT_MS);
@@ -241,6 +279,11 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
       stopInput();
       guestInputs.release(id);
       guestInputs.setTap(id, null);
+      // And every lane it played, which Discobot's own voice plays from the next note.
+      stopNotes();
+      guestNotes.leave(id);
+      lanePlayers.forEach(player => player.dispose());
+      lanePlayers.clear();
       tap?.dispose();
       stopTransport();
       clearInterval(poll);
@@ -353,8 +396,8 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
             hidden={!open}
             title={`${name} (guest instrument)`}
             src={guest.url}
-            // The page is always from another site (see guestUrl), so it keeps its own storage
-            // and scripts without gaining any access to Discobot's.
+            // The page is from another site (see guestUrl), so it keeps its own storage and scripts without
+            // gaining any access to Discobot's. The one exception is FIRST_PARTY_GUESTS, which this does not keep apart.
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
             allow="autoplay"
             referrerPolicy="no-referrer"

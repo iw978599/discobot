@@ -5,8 +5,11 @@ import { MAX_LANES } from '../services/lanes';
 import { SURGE_PATCHES } from '../services/surgePatches';
 import { SURGE_WORKLET_URL, surgePatchBytes, surgeWasm } from '../services/surgeEngine';
 import { surgeStatus } from '../services/surgeStatus';
+import { guestInputs } from '../services/guestInput';
+import { guestNotes } from '../services/guestNotes';
+import { wallAtContextTime, wallNow } from '../services/guests';
 import { automationChange } from '../services/automation';
-import { audioEngine, type AudioEngine } from './browserAudio';
+import { audioEngine, type AudioEngine, glide, SEND_GLIDE } from './browserAudio';
 
 interface SynthLane {
   id: number;
@@ -32,6 +35,11 @@ interface SynthLane {
   surgePatch?: string;
   // Where the lane is handed to a guest (services/guestInput), for audio that does not exist yet.
   handedTo?: AudioNode | null;
+  // Where the sound of a guest playing this lane's notes comes in (services/guestNotes): the lane's level
+  // and pan, which the voice otherwise applies itself, and then its channel. Made when first wanted.
+  back?: { level: GainNode; pan: StereoPannerNode };
+  // Whether a mute or a solo silences the lane, for that sound: the voice is simply sent no notes.
+  silenced?: boolean;
   bpm: number;
   generation: number;
   // Note-ons still waiting on audio resume or worklet loading, keyed by note name.
@@ -95,6 +103,14 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     }
     return lane;
   }
+  // The returned sound at the lane's level and pan as they are, its automation's included: from `time`, or now.
+  function setBack(lane: SynthLane, time?: number) {
+    if (!lane.back || !lane.parameters) return;
+    const { gain, pan } = { ...toVoiceParams(lane.parameters, lane.bpm), ...lane.automated };
+    const at = Math.max(engine.getContext().currentTime, time ?? 0);
+    glide(lane.back.level.gain, lane.silenced ? 0 : Math.max(0, Math.min(2, gain)), at, SEND_GLIDE);
+    glide(lane.back.pan.pan, Math.max(-1, Math.min(1, pan)), at, SEND_GLIDE);
+  }
   // A sound the lane has already, or has been sent for a time still to come (changeSound), is not sent again.
   const updateParameters = useCallback((parameters: SynthParameters, bpm = 120, loop?: EffectsLoopState, synthId = 1) => {
     const lane = laneFor(synthId);
@@ -105,6 +121,7 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     lane.sent = sent;
     lane.bpm = bpm;
     send(lane, { type: 'params', params: soundFor(lane) });
+    setBack(lane);
     followSurge(lane);
     if (!lane.automatedSends) lane.audio?.setSends(parameters.fxSends, parameters.fxReturn);
   }, []);
@@ -118,6 +135,7 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     lane.parameters = parameters;
     lane.bpm = bpm;
     send(lane, { type: 'params', params: soundFor(lane), time, keep: true });
+    setBack(lane, time);
     followSurge(lane, time);
     if (!lane.automatedSends) lane.audio?.setSends(parameters.fxSends, parameters.fxReturn, time);
   }, []);
@@ -135,6 +153,7 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     if (!step && !lane.automated) return;
     const change = automationChange(lane.automated ?? null, step, toVoiceParams(lane.parameters, lane.bpm));
     lane.automated = step;
+    if (change && ('gain' in change || 'pan' in change)) setBack(lane, time);
     // Made now, it is a knob being recorded: what was waiting for the steps already scheduled is older than it.
     if (time === undefined) send(lane, { type: 'unschedule' });
     if (change) send(lane, { type: 'params', params: change, time });
@@ -149,6 +168,8 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
       }
       if (!lane.automated) return;
       lane.automated = null;
+      for (const param of lane.back ? [lane.back.level.gain, lane.back.pan.pan] : []) param.cancelScheduledValues(engine.getContext().currentTime);
+      setBack(lane);
       if (lane.parameters) send(lane, { type: 'params', params: toVoiceParams(lane.parameters, lane.bpm) });
     });
   }, []);
@@ -200,6 +221,15 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     note: string, parameters: SynthParameters | null, duration?: number,
     velocity = 1, muted = false, loop?: EffectsLoopState, bpm = 120, synthId = 1, scheduledTime?: number,
   ) => {
+    // Every note of a lane comes through here, whatever played it, with its swing, chance and arpeggio
+    // worked out: this is where a guest has it (services/guestNotes). Muting this browser's sound does not stop that.
+    const source = `synth:${synthId}`;
+    guestNotes.note(source, note, velocity, scheduledTime === undefined ? wallNow() : wallAtContextTime(engine.getContext(), scheduledTime + guestInputs.leadSeconds(source)), duration === undefined ? undefined : duration * 1000);
+    if (guestNotes.player(source)) {
+      // The guest plays it, and Discobot's own voice does not. The lane's sound is kept up to date for what comes back.
+      if (parameters) updateParameters(parameters, bpm, loop, synthId);
+      return;
+    }
     if (muted) return;
     const lane = laneFor(synthId), generation = lane.generation, id = ++sequenceRef.current;
     let starting = lane.starting.get(note);
@@ -224,17 +254,45 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
   }, [updateParameters]);
 
   const stopNote = useCallback((note: string, _parameters?: SynthParameters | null, synthId = 1) => {
+    // Let go in a guest and here: the lane may have changed hands while the key was down.
+    guestNotes.release(`synth:${synthId}`, note, wallNow());
     const lane = lanesRef.current.get(synthId);
     if (!lane) return;
     lane.starting.delete(note);
     send(lane, { type: 'noteOff', note });
   }, []);
-  const stopSynth = useCallback((synthId: number, release = 0.03) => {
+  const endLane = (synthId: number, release = 0.03) => {
     const lane = lanesRef.current.get(synthId);
     if (!lane) return;
     lane.generation++;
     lane.starting.clear();
     send(lane, { type: 'allNotesOff', release });
+  };
+  const stopSynth = useCallback((synthId: number, release = 0.03) => {
+    guestNotes.stop(`synth:${synthId}`, wallNow());
+    endLane(synthId, release);
+  }, []);
+  // Where a guest playing this lane's notes is heard: the lane's level and pan, then its own channel.
+  const returnInto = useCallback(async (synthId: number): Promise<AudioNode> => {
+    const lane = laneFor(synthId);
+    await getNode(lane);
+    if (!lane.back) {
+      const context = engine.getContext(), level = context.createGain(), pan = context.createStereoPanner();
+      level.gain.value = 0;
+      level.connect(pan).connect(lane.audio!.input);
+      lane.back = { level, pan };
+      setBack(lane);
+    }
+    return lane.back.level;
+  }, []);
+  // The lanes that are heard, which is what a mute or a solo does to the sound a guest sends back.
+  const setHeard = useCallback((heard: Set<number>, ids: number[]) => {
+    for (const id of ids) {
+      const lane = laneFor(id), silenced = !heard.has(id);
+      if (Boolean(lane.silenced) === silenced) continue;
+      lane.silenced = silenced;
+      setBack(lane);
+    }
   }, []);
   // A lane's recording for its sample engine, or null for none, from `time` if it is given. The
   // worklet gets its own copy, once: the recording it has, or will have, is not sent again.
@@ -261,11 +319,12 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
   }, []);
   // Stopping lets go of the bend, as the wheel springs back; the mod wheel stays where the hand left it.
   const stopAllNotes = useCallback((release = 0.03) => {
+    guestNotes.stop(null, wallNow());
     lanesRef.current.forEach((lane, id) => {
-      stopSynth(id, release);
+      endLane(id, release);
       if (lane.live?.bend) setLive(id, { bend: 0 });
     });
-  }, [stopSynth, setLive]);
+  }, [setLive]);
   const setVolume = useCallback((volume: number) => {
     volumeRef.current = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 0;
     lanesRef.current.forEach(lane => lane.audio?.setVolume(volumeRef.current));
@@ -279,13 +338,13 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     hostRef.current = {};
     setTimeout(() => {
       host.node?.disconnect(); host.node?.port.close();
-      previous.forEach(lane => lane.audio?.dispose());
+      previous.forEach(lane => { lane.back?.level.disconnect(); lane.back?.pan.disconnect(); lane.audio?.dispose(); });
     }, 50);
   }, [stopAllNotes]);
   useEffect(() => dispose, [dispose]);
   // The same object on every render, so effects and callbacks that depend on it do not re-run.
   return useMemo(() => ({
     ensureAudioReady: () => engine.ensureReady(), tryResume: () => { void engine.ensureReady(); },
-    playNote, stopNote, stopSynth, stopAllNotes, updateParameters, changeSound, automate, endAutomation, setEffectsLoop: (state: EffectsLoopState) => engine.setEffectsLoop(state), setVolume, setSample, setLive, duck, handOver, analyser, dispose,
-  }), [playNote, stopNote, stopSynth, stopAllNotes, updateParameters, changeSound, automate, endAutomation, setVolume, setSample, setLive, duck, handOver, analyser, dispose]);
+    playNote, stopNote, stopSynth, stopAllNotes, updateParameters, changeSound, automate, endAutomation, setEffectsLoop: (state: EffectsLoopState) => engine.setEffectsLoop(state), setVolume, setSample, setLive, duck, handOver, returnInto, setHeard, analyser, dispose,
+  }), [playNote, stopNote, stopSynth, stopAllNotes, updateParameters, changeSound, automate, endAutomation, setVolume, setSample, setLive, duck, handOver, returnInto, setHeard, analyser, dispose]);
 }

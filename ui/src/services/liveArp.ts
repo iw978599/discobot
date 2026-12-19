@@ -16,6 +16,8 @@ export interface LiveArpLane {
   play: (note: string, time: number, duration: number, velocity: number) => void;
   // Whether the lane's Hold is on, read as often as the beat. Absent: off.
   latch?: () => boolean;
+  // How many seconds before it sounds a pulse must be handed on, when that is more than usual: a guest playing the lane needs longer.
+  ahead?: () => number;
 }
 
 const AHEAD = 0.1;
@@ -86,7 +88,7 @@ export class LiveArp {
   }
 
   tick() {
-    const until = this.now() + AHEAD;
+    const now = this.now();
     // Hold switched off: what no key holds is let go, as if its key had come up now.
     for (const [id, held] of [...this.held]) {
       if (held.lane.latch?.() || held.notes.length === held.down.length) continue;
@@ -97,6 +99,7 @@ export class LiveArp {
       return;
     }
     for (const held of this.held.values()) {
+      const until = now + Math.max(AHEAD, held.lane.ahead?.() ?? 0);
       for (;;) {
         while (held.queue.length > 0 && held.queue[0].time <= until) {
           const pulse = held.queue.shift()!;

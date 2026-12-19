@@ -29,6 +29,7 @@ import { sameSound } from '../services/sceneSounds';
 import { noteNameToMidi } from '../utils/midiExport';
 import { DEFAULT_SYNTH_MODEL_ID, createDefaultSynthModelParams, getSynthModelDefinition, normalizeSynthModelId, normalizeSynthModelParams } from '../synthModels';
 import { guestInputs, inputSources } from '../services/guestInput';
+import { guestNotes, laneReturns } from '../services/guestNotes';
 import { shownDrumRows } from '../services/drumKits';
 import { DEFAULT_PARAMS, DEFAULT_DRUM_FX, DEFAULT_EFFECTS_LOOP, createDefaultDrumState, parseUserPresets, normalizeSynthParams, normalizeDrumFx, normalizeEffectsLoop, midiTime } from './studioState';
 import { useStudioCore } from './useStudioCore';
@@ -309,6 +310,10 @@ export function useStudio(engine?: AudioEngine) {
     route();
     return guestInputs.subscribe(route);
   }, [synthAudio, drumAudio]);
+  // A lane whose notes a guest plays takes the guest's sound back into its own channel (services/guestNotes).
+  useEffect(() => { laneReturns.set(synthAudio.returnInto); return () => laneReturns.set(null); }, [synthAudio]);
+  const heardKey = [...audibleLanes(null, synths)].join(',');
+  useEffect(() => { synthAudio.setHeard(audibleLanes(null, synthsRef.current), synthsRef.current.map(synth => synth.id)); }, [synthAudio, heardKey, synths.length]);
   useEffect(() => {
     drumAudio.setVolume(drumMasterVolume);
     drumAudio.setKit(selectedDrumKitId);
@@ -449,6 +454,7 @@ export function useStudio(engine?: AudioEngine) {
       const arp = synthsRef.current.find(s => s.id === synthId)?.synthParams?.arpeggiator;
       return Boolean(arp?.enabled && arp.hold);
     },
+    ahead: () => (guestNotes.player(`synth:${synthId}`) ? guestNotes.reachSeconds() : 0),
   });
 
   // One step of a pattern: its whole chord, for its whole length.

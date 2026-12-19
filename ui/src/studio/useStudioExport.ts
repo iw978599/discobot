@@ -12,6 +12,7 @@ import { songSecondsAt } from '../services/clipTiming';
 import { renderTrackTakes } from '../services/trackRender';
 import { downloadMidiFile } from '../utils/midiExport';
 import { guestInputs, leaveOutHanded } from '../services/guestInput';
+import { guestNotes } from '../services/guestNotes';
 import { clonePattern, cloneDrumState } from './studioState';
 import type { StudioCore } from './useStudioCore';
 
@@ -81,8 +82,11 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
     const audible = guestsRef.current.filter(guest => songGains ? songGains.get(guest.id)!.some(gain => gain > 0) : !guest.muted && guest.volume > 0);
     // A voice with a guest is heard through the guest, in the take, and left out of the render.
     // Without a play-through it is with a guest that is silent, as it is when playing.
-    handedByBarRef.current = [guestInputs.all().map(entry => entry.source)];
-    if (audible.length > 0 && !guestCapture.active()) {
+    handedByBarRef.current = [[...guestInputs.all().map(entry => entry.source), ...guestNotes.played()]];
+    // A guest that plays a lane's notes is heard through the lane, so it is recorded whatever its own strip
+    // says; in a song it may take one in a scene that is not open.
+    const playsLanes = wholeSong ? guestNotes.guests().length > 0 : guestNotes.played().length > 0;
+    if ((audible.length > 0 || playsLanes) && !guestCapture.active()) {
       // How long what is exported lasts: its bars, each as long as its scene's time signature makes it.
       const wholes = arrangementWholes(arrangement);
       const passFrames = loopPass(globalTempoRef.current, 44100, wholes).frames;
@@ -110,12 +114,17 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
         // A moment for the last of the guests' audio to arrive.
         await sleep(600);
         const takes = guestCapture.stop();
+        const pass = (channel: Float32Array) => (loop ? channel.slice(passFrames, passFrames * 2) : channel);
+        const played = new Set(handedByBarRef.current.flat());
+        const laneTakes = Object.fromEntries([...takes].filter(([id]) => id.startsWith('synth:') && played.has(id))
+          .map(([id, take]) => [Number(id.slice('synth:'.length)), { left: pass(take.left), right: pass(take.right) }]));
         arrangement = {
           ...arrangement,
+          ...(Object.keys(laneTakes).length > 0 ? { laneTakes } : {}),
           guestTakes: audible.flatMap(guest => {
             const take = takes.get(guest.id);
             if (!take) return [];
-            const [left, right] = [take.left, take.right].map(channel => (loop ? channel.slice(passFrames, passFrames * 2) : channel));
+            const left = pass(take.left), right = pass(take.right);
             return [{ left, right, gain: guest.volume, ...(songGains ? { gains: songGains.get(guest.id) } : {}), name: guest.name, ...(guest.sends ? { sends: guest.sends } : {}) }];
           }),
         };

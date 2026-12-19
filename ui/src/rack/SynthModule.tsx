@@ -3,6 +3,7 @@ import { laneEnvelopeKeys, laneEnvelopeValues } from '../services/songAutomation
 import { BAR_CHOICES, barSteps, laneBars } from '../services/patternLength';
 import CopyToScene from './CopyToScene';
 import SharePart from './SharePart';
+import PlayWith from './PlayWith';
 import CopyBar from './CopyBar';
 import TransposeTool from './TransposeTool';
 import RandomizeTool from './RandomizeTool';
@@ -413,6 +414,7 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
                   onShare={sceneId => void studio.handleLinkPart(synthId, sceneId)}
                   onStop={() => void studio.handleUnlinkPart(synthId)}
                 />
+                <PlayWith synthId={synthId} />
                 <label className="lane-loop" title="Start the lane again after this many steps, so it can loop against the others: 12 steps against bars of 16 come back together every three bars. Empty plays all its steps">
                   Loop
                   <input

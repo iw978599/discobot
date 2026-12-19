@@ -25,6 +25,7 @@ import { recordingNow } from '../services/clipRecordings';
 import { clipsSounding, clipsStarting, songSecondsAt } from '../services/clipTiming';
 import { drumRowNote } from '../utils/midiExport';
 import { guestInputs } from '../services/guestInput';
+import { guestNotes } from '../services/guestNotes';
 import { STEP_LIGHT_AHEAD, midiTime, normalizeSynthParams, resetMidiClock } from './studioState';
 import { sampleKey, soundIn } from '../services/sceneSounds';
 import type { PlayMode } from './studioState';
@@ -120,7 +121,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       step = (tick - from.tick) % from.perBar;
     }
     // An export's play-through notes which voices are with a guest in each bar, to leave them out of its render.
-    if (exportingRef.current && step === 0) handedByBarRef.current.push(guestInputs.all().map(entry => entry.source));
+    if (exportingRef.current && step === 0) handedByBarRef.current.push([...guestInputs.all().map(entry => entry.source), ...guestNotes.played()]);
     if (metronomeRef.current.click && !exportingRef.current) {
       const kind = clickAt(step, signature);
       if (kind) engine.scheduleClick(time, kind === 'bar', clickLevel(metronomeRef.current) / CLICK_LEVEL);
@@ -265,7 +266,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       () => engine.getContext().currentTime,
       tick => tempoAt(tick),
       tick => scheduleTickRef.current(tick),
-      () => guestInputs.reachSeconds(),
+      () => Math.max(guestInputs.reachSeconds(), guestNotes.reachSeconds()),
     );
     const transport = transportRef.current, context = engine.getContext();
     // Guests are told where the beats fall on the computer's clock, which they share with this page.
@@ -295,7 +296,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     announceRef.current = 0;
     const lead = remote
       ? contextTimeAtWall(context, remote.wall) - context.currentTime
-      : Math.max(guestLink.startLead(), announce && liveTransport.shared() ? LIVE_LEAD_SECONDS : 0);
+      : Math.max(guestLink.startLead(), guestNotes.reachSeconds(), announce && liveTransport.shared() ? LIVE_LEAD_SECONDS : 0);
     transport.start(lead || undefined);
     guestLink.announce({
       playing: true, bpm: globalTempoRef.current, anchorBeat: 0,
