@@ -6,6 +6,10 @@ import { HALCYON_GATE } from './songs/halcyonGate';
 import { VELVET_FILTER } from './songs/velvetFilter';
 import { HARBOUR_STATIC } from './songs/harbourStatic';
 import { PAPER_CLICKS } from './songs/paperClicks';
+import { SEVEN_CORNERS } from './songs/sevenCorners';
+import { CONCRETE_CANOPY } from './songs/concreteCanopy';
+import { GLASS_ARITHMETIC } from './songs/glassArithmetic';
+import { AXIS_GUEST, axisGrit } from './songs/axisStack';
 
 // The songs offered on an empty project, each in another style and each showing off other parts of
 // the app: time signatures, the recorded instruments, strummed and inverted chords, swing, the
@@ -429,26 +433,7 @@ const DNB_TAIL = tail(8, 16, [4, 7, 9, 12, 15], 4, 0.25);
 // loops here are one bar (4 beats) or two (8) long so they land on the bar wherever the scene begins
 // (the Meltdown's is one beat long, so it needs no landing). A scene that holds no drums does not name
 // the guest, which mutes it.
-const AXIS_GUEST: SongGuest = { id: 'c0000000-0000-4000-8000-000000000003', url: featured('Axis Stack'), name: 'Axis Stack', sends: { reverb: 0.2 } };
-const axisFx = (type: string, param: string, lo: number, hi: number, curve: string, fixed: Record<string, number> = {}, opts: Record<string, string> = {}) => ({ type, param, lo, hi, curve, on: true, fixed, opts });
-interface AxisLoop { len: number; pts: Array<[time: number, x: number, y: number]> }
-const axisSet = (name: string, restX: number, restY: number, x: ReturnType<typeof axisFx>[], y: ReturnType<typeof axisFx>[], loop?: AxisLoop) => ({
-  name, route: 'xy', restX, restY, x, y, loopOn: Boolean(loop),
-  loop: loop ? { unit: 'beat', len: loop.len, start: 0, pts: loop.pts.map(([time, px, py]) => [time, px, py, 1]) } : null,
-});
-const axisGrit = (restX: number, restY: number, loop?: AxisLoop) => ({
-  v: 1, cur: 1, sample: 0, source: { mode: 'discobot', id: 'drums', name: 'Drums' }, gate: 'latch', loopSync: true, hold: false,
-  sets: [
-    axisSet('Bend', 0, 0.5, [axisFx('delay', 'mix', 0, 0.6, 'lin', { time: 0.375, feedback: 0.45 }), axisFx('reverb', 'mix', 0, 0.35, 'in', {}, { size: 'hall' })],
-      [axisFx('pitch', 'semi', -12, 12, 'lin'), axisFx('filter', 'cutoff', 600, 16000, 'fold', { q: 5 }, { type: 'lowpass' })]),
-    axisSet('Grit', restX, restY, [axisFx('crush', 'bits', 16, 3, 'out', { rate: 1 }), axisFx('crush', 'rate', 1, 24, 'in', { bits: 16 })],
-      [axisFx('drive', 'amount', 0, 1, 'lin', { mix: 1 }), axisFx('filter', 'cutoff', 25, 1400, 'in', { q: 2 }, { type: 'highpass' })], loop),
-    axisSet('Space', 0, 0, [axisFx('flanger', 'mix', 0, 0.8, 'in', { rate: 0.25, feedback: 0.7 }), axisFx('pan', 'pan', -0.8, 0.8, 's')],
-      [axisFx('delay', 'mix', 0, 0.7, 'lin', { time: 0.5, feedback: 0.6 }), axisFx('reverb', 'mix', 0, 0.75, 'out', {}, { size: 'cave' })]),
-    axisSet('Chop', 0, 0, [axisFx('chop', 'depth', 0, 1, 'out', { rate: 8 }, { shape: 'square' }), axisFx('filter', 'cutoff', 25, 900, 'in', { q: 3 }, { type: 'highpass' })],
-      [axisFx('ring', 'mix', 0, 0.7, 'lin', { freq: 330 }), axisFx('flanger', 'mix', 0, 0.6, 'in', { rate: 2, feedback: 0.75 })]),
-  ],
-});
+// Its shape is written out in songs/axisStack.ts, which another song shares.
 // A bar of grit that swells on the half bar and settles; the intro's.
 const GRIT_FAINT = axisGrit(0.04, 0, { len: 4, pts: [[0, 0.06, 0.05], [2, 0.2, 0.12], [3.9, 0.06, 0.05]] });
 // Two bars that rise: a crushed, driven and high-passed sweep that thins the break into the drop.
@@ -1212,4 +1197,4 @@ const EDGE_OF_THE_ROOM: SampleSong = {
   ],
 };
 
-export const SAMPLE_SONGS: SampleSong[] = [NIGHT_CIRCUIT, DOWNTOWN_WAH, LATE_STUDY, FRACTURE_LINE, MARKET_DAY, CATHEDRAL, LANTERNS, SILVER_SATELLITE, LONG_ASCENT, EDGE_OF_THE_ROOM, HALCYON_GATE, VELVET_FILTER, HARBOUR_STATIC, PAPER_CLICKS];
+export const SAMPLE_SONGS: SampleSong[] = [NIGHT_CIRCUIT, DOWNTOWN_WAH, LATE_STUDY, FRACTURE_LINE, MARKET_DAY, CATHEDRAL, LANTERNS, SILVER_SATELLITE, LONG_ASCENT, EDGE_OF_THE_ROOM, HALCYON_GATE, VELVET_FILTER, HARBOUR_STATIC, PAPER_CLICKS, SEVEN_CORNERS, CONCRETE_CANOPY, GLASS_ARITHMETIC];
