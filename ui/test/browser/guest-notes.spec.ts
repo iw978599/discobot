@@ -90,6 +90,8 @@ test('a lane played by a guest is heard through it once, on the beat, at the lan
   await lane(page).getByRole('tab', { name: 'Sound', exact: true }).click();
   await lane(page).getByRole('tab', { name: 'Osc', exact: true }).click();
   await lane(page).getByLabel('Oscillator waveform', { exact: true }).selectOption('sawtooth');
+  // Play With is on the lane's Notes level.
+  await lane(page).getByRole('tab', { name: 'Notes', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Play Synth 1 with', exact: true }), 'nothing is offered without a guest that takes notes').toHaveCount(0);
   const own = await exportWav(page, testInfo, 'own.wav');
 
