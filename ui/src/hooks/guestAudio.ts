@@ -26,26 +26,29 @@ export interface GuestPlayerStats { blocks: number; late: number; latencyMs: num
 const send = (node: AudioWorkletNode | null, message: GuestPlayerMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer);
 const own = (block: Float32Array, given: Float32Array) => (block === given ? block.slice() : block);
 
-// `engine` is the app's unless another is given (a test's, say).
-export function createGuestPlayer(onLatency: (latencyMs: number) => void, initialLatencyMs = GUEST_LATENCY_MS, engine: AudioEngine = audioEngine) {
+// `engine` is the app's unless another is given (a test's, say). `into` is where the sound goes when it
+// is a lane's the guest plays (services/guestNotes): the lane's own channel, and not one of the guest's.
+export function createGuestPlayer(onLatency: (latencyMs: number) => void, initialLatencyMs = GUEST_LATENCY_MS, engine: AudioEngine = audioEngine, into?: Promise<AudioNode>) {
   const context = engine.getContext();
-  const lane = engine.createLane('synth');
+  const lane = into ? null : engine.createLane('synth');
   let node: AudioWorkletNode | null = null;
   let expected: number | null = null;
   let disposed = false;
   let lateRun = 0, worstLate = 0;
   const stats: GuestPlayerStats = { blocks: 0, late: 0, latencyMs: initialLatencyMs, failed: false };
 
-  void engine.loadWorklet().then(() => {
+  void Promise.all([engine.loadWorklet(), into]).then(([, channel]) => {
     if (disposed) return;
     node = new AudioWorkletNode(context, 'guest-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
-    node.connect(lane.input);
+    node.connect(channel ?? lane!.input);
   }).catch(() => { stats.failed = true; });
 
   return {
     stats,
-    setVolume(volume: number) { lane.setVolume(volume); },
-    setSends(sends: FxSendLevels | undefined) { lane.setSends(sends ?? NO_SENDS); },
+    setVolume(volume: number) { lane?.setVolume(volume); },
+    setSends(sends: FxSendLevels | undefined) { lane?.setSends(sends ?? NO_SENDS); },
+    // All of a guest's players share one latency: another of them was late, and it was raised for all.
+    setLatency(latencyMs: number) { stats.latencyMs = latencyMs; lateRun = 0; worstLate = 0; },
     // Returns false for anything that is not a sane block of audio.
     push(wall: unknown, sampleRate: unknown, left: unknown, right: unknown): boolean {
       if (!(left instanceof Float32Array) || !(right instanceof Float32Array) || left.length !== right.length) return false;
@@ -80,7 +83,7 @@ export function createGuestPlayer(onLatency: (latencyMs: number) => void, initia
     dispose() {
       disposed = true;
       node?.disconnect();
-      lane.dispose();
+      lane?.dispose();
     },
   };
 }

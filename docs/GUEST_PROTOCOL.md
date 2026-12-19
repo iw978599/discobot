@@ -38,7 +38,7 @@ with `discobotGuest: 1` and a `type`. Ignore anything else.
 
 | `type` | Fields | When |
 |---|---|---|
-| `ready` | `name` (string), `features` (array of `'transport'`, `'state'`, `'audio'`, and optionally `'input'` and `'files'`) | Once, when the page has loaded. |
+| `ready` | `name` (string), `features` (array of `'transport'`, `'state'`, `'audio'`, and optionally `'input'`, `'notes'` and `'files'`) | Once, when the page has loaded. |
 | `state` | `id` (echoed), `state` (any JSON, up to 100,000 characters) | In answer to `getState`. |
 | `stateChanged` | none | Optional. After the user changes a setting, so the host asks sooner. Do not send it for every step of a drag. |
 | `audio` | `wall` (number), `sampleRate` (number), `left`, `right` (`Float32Array`, same length, at most 16,384 frames) | Continuously, while audio is on. Pass both buffers in the transfer list. |
@@ -186,6 +186,74 @@ the lead.
 leaves the handed voice out of Discobot's own render, so it is heard once. In a song, a voice is
 left out in the bars it was handed over.
 
+## Notes (optional): a lane's notes, played by the guest
+
+A guest that lists `'notes'` in `ready.features` can play a synth lane of Discobot's: the lane's
+steps, chords, arpeggiator and live keys then go to the guest, Discobot's own voice for that lane is
+silent, and the sound the guest sends back comes in through the lane. It can also only listen to a
+lane or a drum, which goes on sounding as it did. This is the counterpart of `input`, which hands
+over a voice's sound. A guest that does not list `notes` sees none of this.
+
+**Guest to host**
+
+| `type` | Fields | Meaning |
+|---|---|---|
+| `selectNotes` | `sources`: array of `{ id, mode }` | The complete list the guest now wants, replacing the last one. `id` is from `sources`. `mode` is `'play'` (take the lane over) or `'listen'` (a copy of its notes). An empty array gives everything back. |
+| `notesLate` | `ms` (number) | Notes are arriving too late to play on time, by about this much. |
+| `audio` | the usual fields, plus optional `source` | With `source`, this block is the sound of that lane, which the guest must hold in `'play'` mode. Without it, the block goes to the guest's own strip, as always. |
+
+**Host to guest**
+
+| `type` | Fields | Meaning |
+|---|---|---|
+| `sources` | as under Input | Also sent to guests that list `notes`. |
+| `notesSelected` | `sources`: array of `{ id, mode }` | What the guest now has. In answer to every `selectNotes`, and unasked whenever it changes. |
+| `offerNotes` | `source` (id) | The user chose "Play With" and this guest on the lane. Accept by sending `selectNotes` with that lane included. |
+| `notes` | `source` (id), `events` (array, below) | Notes to play. |
+| `notesStop` | `source` (id, or `null` for all), `wall` | At `wall`, let go of held notes and drop any that start at or after it. |
+
+```js
+{ kind: 'note', id, note, velocity, wall, durationMs }  // a whole note whose length is known
+{ kind: 'on',   id, note, velocity, wall }              // a live key pressed
+{ kind: 'off',  id, wall }                              // that key released
+{ kind: 'drum', id, drum, velocity, wall }              // a drum hit; drum is 'kick', 'snare' and so on
+```
+
+- `id` is a number, unique while the guest is loaded. An `off` carries the `id` of its `on`.
+- `note` is a MIDI note number (60 is C4). `velocity` is above 0 and at most 1.
+- A chord is several events with the same `wall`, sent in one message.
+- Swing, late steps, chance, repeats, strum and the arpeggiator are already worked out: these are the
+  notes the lane would really have played.
+
+**Timing.** `wall` is when the note is to be **heard in Discobot's mix**. Play it at
+`ctxAtWall(wall - latencyMs)`, as you do beats. Notes from the sequencer are sent at least
+`latencyMs + 120` ms before `wall`, and earlier still after a `notesLate` (by `ms + 20` each time, up to
+1,000 ms in all). Live keys cannot be early: they come with `wall` as now, and are heard late by about
+the latency. The first notes of a live arpeggio are the same, so do not count those as late.
+
+**Who has what.** `'play'` is for synth lanes only; asked for on a drum or the kit it becomes
+`'listen'`. One guest at a time plays a lane, and a lane handed over with `input` cannot also be
+played, nor the reverse: whoever has it keeps it, and it is left out of the answer. Any number of
+guests may listen. Keep the choice in your own `state`, which is per scene, and ask again with
+`selectNotes` after `setState`: Discobot stores nothing about it.
+
+**The sound.** Send a block with `source` continuously for each lane you play, silence included, each
+stamped with `wall` as usual. It is heard at that lane's level, pan, mute, solo, ducking and effect
+sends, its automation of them included. **The lane's inserts do not apply**: they are inside
+Discobot's own voice. A block for a lane you do not play is dropped. If any of a guest's sound keeps
+arriving late, the latency is raised for all of it and `hello` is sent again.
+
+**Silence and ending.** A muted lane, or one silenced by another's solo, sends no notes; muting
+Discobot's own sound in the browser does not stop them. `notesStop` comes with `null` on Stop, and with
+the lane's id when the lane is muted, removed or taken back. When a lane changes hands, notes already
+sent may finish. If the guest is removed or loads again, the lane is Discobot's own from its next note.
+
+**Export.** The music is played through and recorded as for any guest. A lane the guest played is left
+out of Discobot's own render in the bars that was so, and what came back with its `source` is mixed as
+that lane's sound, in its stem too. MIDI export and MIDI out are unchanged.
+
+The example guest does all of this with `?notes=1`.
+
 ## Files (optional): recordings kept with the project
 
 A guest that lists `'files'` in `ready.features` can hand Discobot files to keep with the project:
@@ -295,8 +363,8 @@ browser may still slow a page it judges to be out of sight.
   recorded audio. A guest that holds audio of its own (loaded samples, tape loops) keeps it as
   files (see Files, above), which stay in the browser and travel only in project files.
 - **Key and scale.** Discobot has no key setting to send.
-- **Notes.** The host does not send notes to a guest; a guest makes its own
-  music in time with the host. (A voice handed over with `input` is audio, not notes.)
+- **Notes of a generative guest.** A guest can be sent a lane's notes (see Notes, above), but cannot send
+  notes of its own to a lane.
 
 ## Trying it
 

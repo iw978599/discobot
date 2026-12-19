@@ -202,6 +202,7 @@ export const MANUAL: ManualSection[] = [
       { title: 'Its controls', text: 'M mutes it and Level sets how loud it is. **Sends** shows its sends to the shared effects, **Hide** folds its page away, **Reload** loads the page again and **Remove** takes it out of the project.' },
       { title: 'Per scene', text: 'Its settings, its level and its mute are kept with each scene, like a lane\'s notes.' },
       { title: 'Exports', text: 'A guest cannot be made into a file directly, so an audio export first plays the music through to record it. Guests are not in a MIDI export.' },
+      { title: 'Playing a guest from a lane', text: 'Some guests can play a synth lane\'s notes. **Play With**, on the lane\'s Notes level, hands the lane to one: its steps, chords, arpeggiator and live keys then play the guest, which is heard through the lane\'s own level, pan, mute and sends (but not its inserts). → and the guest\'s name show on the lane and its mixer strip. Choose **Its Own Sound** to take it back. A key you play live is heard a little late. Audio exports have it in the lane\'s place.' },
       { title: 'Giving a guest one of your voices', text: 'Some guests, effects pads among them, can take a synth lane, the whole drum kit or one drum and play it through themselves. You choose which inside the guest. The voice then leaves the mix and is heard through the guest, and its strip and name plate say where it has gone (→ and the guest\'s name). Muting it here still silences it. Notes you play live on that voice come back a little late.' },
     ],
   },

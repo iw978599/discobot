@@ -56,16 +56,23 @@ export function latencyAfterLateBlocks(current: number, lateSeconds: number): nu
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
+// Guests by the writer of Discobot that are served from its own site, each by its exact address. Such a
+// page is of the same origin as this one, so the frame's sandbox does not keep it apart: it could read
+// Discobot's storage, the signed-in session included, and reach into the page. That is accepted only
+// because the same person writes both. Never add a page by anyone else here, and never loosen the match:
+// every other address on this site, and the bare site itself, must go on being refused.
+export const FIRST_PARTY_GUESTS: readonly string[] = ['https://iw978599.github.io/discobot-rack/'];
+
 // Returns the address in a normal form, or null if it is not one a guest may be loaded from.
-// `ownOrigin` is refused: a page from Discobot's own address would not be kept apart from it.
+// `ownOrigin` is refused, but for FIRST_PARTY_GUESTS: a page from Discobot's own address would not be kept apart from it.
 export function guestUrl(value: unknown, ownOrigin?: string): string | null {
   if (typeof value !== 'string' || value.length > 300) return null;
   let url: URL;
   try { url = new URL(value.trim()); } catch { return null; }
   if (url.username || url.password) return null;
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && LOCAL_HOSTS.has(url.hostname))) return null;
-  if (ownOrigin && url.origin === ownOrigin) return null;
   url.hash = '';
+  if (ownOrigin && url.origin === ownOrigin && !FIRST_PARTY_GUESTS.includes(url.toString())) return null;
   return url.toString();
 }
 

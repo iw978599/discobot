@@ -1550,6 +1550,11 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
+V26. **A lane's notes played by a guest.** Built (asked for 2026-12-19, to the contract in the
+   `discobot-rack` repository): the guest protocol's `notes`. A lane's steps, chords, arpeggiator
+   and live keys play a guest, heard through the lane's own level, pan and sends, or a guest only
+   listens. One address on Discobot's own site is let in for it, the rack's. Open: trying it with
+   the rack itself once it is published, by ear, and then whether to feature it.
 V25. **A manual.** Done (asked for 2026-12-19): Help is now one, as data in
    `services/manual.ts`, with "How do I…" answers, sections for notes, automation,
    projects, exporting, MIDI, layouts and faults, and a search that shows only the

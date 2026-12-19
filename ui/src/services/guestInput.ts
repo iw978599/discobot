@@ -1,4 +1,4 @@
-import type { DrumRow, Scene } from '../types';
+import type { DrumRow, Scene, SequencerStep } from '../types';
 import type { ExportArrangement } from './wavExport';
 import { DRUM_ROWS, DRUM_ROW_NAMES } from './drumKits';
 
@@ -36,11 +36,14 @@ export const leadAfterLate = (leadMs: number, lateMs: number) =>
 // An export plays the song through to record the guests, and a guest with a voice records it put
 // through itself. The render then leaves that voice out, or it would be heard twice: in each bar
 // of a song, the voices that were handed over when that bar was played (`byBar`, one list a bar,
-// the last carrying on); in a scene, any voice handed over while it played.
+// the last carrying on); in a scene, any voice handed over while it played. A lane whose notes a guest
+// played (services/guestNotes) is left out the same way, but its steps are only silenced and the lane
+// itself kept, to carry the guest's take (`laneTakes`) at its own level, pan and sends.
 export function leaveOutHanded(arrangement: ExportArrangement, byBar: string[][]): ExportArrangement {
   const all = [...new Set(byBar.flat())];
   if (all.length === 0) return arrangement;
   const laneOut = (handed: string[], id: number) => handed.includes(`synth:${id}`);
+  const silent = (steps: SequencerStep[]) => steps.map(step => ({ ...step, active: false }));
   const drumOut = (handed: string[], drum: string) => handed.includes('drums') || handed.includes(`drum:${drum}`);
   const silentDrums = <T extends Partial<Record<string, { steps: boolean[] }>>>(drums: T, handed: string[]): T => Object.fromEntries(Object.entries(drums).map(([drum, track]) =>
     [drum, track && drumOut(handed, drum) ? { ...track, steps: track.steps.map(() => false) } : track])) as T;
@@ -49,7 +52,7 @@ export function leaveOutHanded(arrangement: ExportArrangement, byBar: string[][]
       const handed = byBar[Math.min(index, byBar.length - 1)] ?? [];
       return {
         ...bar,
-        lanes: Object.fromEntries(Object.entries(bar.lanes).map(([id, steps]) => [id, laneOut(handed, Number(id)) ? [] : steps])),
+        lanes: Object.fromEntries(Object.entries(bar.lanes).map(([id, steps]) => [id, !laneOut(handed, Number(id)) ? steps : arrangement.laneTakes?.[Number(id)] ? silent(steps) : []])),
         drums: silentDrums(bar.drums, handed),
       };
     });
@@ -57,7 +60,8 @@ export function leaveOutHanded(arrangement: ExportArrangement, byBar: string[][]
   }
   return {
     ...arrangement,
-    synths: arrangement.synths.map(lane => (laneOut(all, lane.id) ? { ...lane, muted: true } : lane)),
+    synths: arrangement.synths.map(lane => (!laneOut(all, lane.id) ? lane
+      : arrangement.laneTakes?.[lane.id] && lane.pattern ? { ...lane, pattern: { ...lane.pattern, steps: silent(lane.pattern.steps) } } : { ...lane, muted: true })),
     drumState: silentDrums(arrangement.drumState, all),
   };
 }
@@ -70,9 +74,12 @@ export function createGuestInputs() {
   // Each guest's tap, where a voice it has is sent: an audio node, which this file does not touch.
   const taps = new Map<string, unknown>();
   const listeners = new Set<Listener>();
+  // Whether something else has a voice: a guest playing the lane's notes (services/guestNotes).
+  let taken: (source: string) => boolean = () => false;
   const notify = () => listeners.forEach(listener => listener());
   return {
     sources: () => sources,
+    setTaken(next: (source: string) => boolean) { taken = next; },
     // The voices there are now. A hand-over whose voice has gone is ended; the answer names
     // the guests that lost theirs, which must be told.
     setSources(next: InputSource[]): string[] {
@@ -90,7 +97,7 @@ export function createGuestInputs() {
     select(guestId: string, guestName: string, source: unknown, latencyMs: number): string | null {
       const wanted = typeof source === 'string' && sources.some(candidate => candidate.id === source) ? source : null;
       const holder = wanted ? handed.get(wanted) : undefined;
-      if (holder && holder.guestId !== guestId) return this.current(guestId);
+      if (holder ? holder.guestId !== guestId : wanted !== null && taken(wanted)) return this.current(guestId);
       const before = this.current(guestId);
       if (before === wanted) return wanted;
       if (before) handed.delete(before);
