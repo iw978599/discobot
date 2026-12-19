@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createDefaultSynthParameters } from '@discobot/engine';
-import { buildSampleSong, type SampleSong } from '../src/services/sampleSong.ts';
+import { buildSampleSong, songEntryTick, type Placed, type SampleSong } from '../src/services/sampleSong.ts';
 import { SAMPLE_SONGS } from '../src/services/sampleSongs.ts';
 import { auxBuses } from '../src/services/auxSettings.ts';
 import { STARTERS, starterDrums, starterPattern } from '../src/services/starters.ts';
@@ -326,6 +326,55 @@ test('the space disco song is five minutes long, counting its slower countdown, 
   assert.equal(byId('satellite-orbit').mutes?.lanes?.[1]?.muted, false, 'and the next scene unmutes them');
   assert.equal(starfield.laneBars?.[4], 2, 'the lead goes round in two bars under eight');
   assert.ok(byId('satellite-orbit').drums.closedHH.stepProbabilities?.some(chance => chance < 1), 'hats left to chance');
+});
+
+// The newer features a song can be written with, each kept by the store exactly as written: a lane loop, a part
+// shared between scenes, ramps, effects automation, an added drum row and envelopes along the song.
+test('a song can loop a lane, share a part, ramp its automation, move the effects, add a drum row and lay envelopes along the song', async () => {
+  const bar = (notes: string): Placed[][] => [[[0, notes, 4, 0.8], [8, notes, 4, 0.7]]];
+  const song: SampleSong = {
+    id: 'format', name: 'Format', genre: 'Test', hint: 'Test', tempo: 120, kit: SAMPLE_SONGS[0].kit, lanes: SAMPLE_SONGS[0].lanes, level: 0.5,
+    rows: { extra1: { percType: 'shaker', volume: 0.6 } },
+    envelopes: [{ target: 'fx:delay.mix', points: [[0, 0, 0.1], [1, 1, 0.6], [2, 0, 0.2]] }, { target: 'lane:2:level', points: [[0, 0, 1], [2, 0, 0.5]] }],
+    scenes: [
+      { id: 'one', name: 'One', color: 'red', bars: 1, loops: { 1: 12 }, shares: { 2: 'hook' },
+        lanes: { 1: bar('C2'), 2: bar('E4'), 3: bar('G4'), 4: bar('C5'), 5: bar('C3') },
+        automation: { 2: { cutoff: [...Array(8).fill(800), ...Array(8).fill(4000)] } }, ramps: { 2: ['cutoff'] },
+        fx: { 'delay.mix': Array.from({ length: 16 }, (_, step) => (step % 4 ? null : step / 16)) }, fxRamps: ['delay.mix'],
+        drumAutomation: { kick: { volume: Array.from({ length: 16 }, (_, step) => (step === 0 ? 1 : step === 15 ? 0.4 : null)) } }, drumRamps: { kick: ['volume'] },
+        drums: [{ kick: [0, 8], extra1: [2, 6, [10, 0.5], 14] }] },
+      { id: 'two', name: 'Two', color: 'blue', bars: 2, shares: { 2: 'hook' }, lanes: { 1: [...bar('D2'), ...bar('D2')] }, mutes: { drums: ['extra1'] },
+        drums: [{ extra1: [0] }, { kick: [0] }] },
+    ],
+    order: [['one', 2], ['two', 1]],
+  };
+  const made = await service();
+  assert.equal((await made.importProject(build(made, song))).ok, true);
+  const state = made.snapshot(), scenes = made.getScenes().scenes as Scene[];
+  const [one, two] = scenes;
+  assert.equal(state.synths[0].pattern.loop, 12, 'the open scene\'s lane loops after twelve steps');
+  assert.deepEqual(one.laneLoops, { 1: 12 });
+  assert.deepEqual(state.synths[1].pattern.automationRamps, ['cutoff']);
+  assert.deepEqual(one.fxAutomation?.['delay.mix'], song.scenes[0].fx!['delay.mix']);
+  assert.deepEqual(one.fxAutomationRamps, ['delay.mix']);
+  assert.deepEqual(state.drumState.kick.stepAutomationRamps, ['volume']);
+  // The second scene takes the shared part from the first: its notes, length, automation and ramps.
+  assert.equal(one.links?.[2], two.links?.[2]);
+  assert.deepEqual(two.lanes[2], one.lanes[2]);
+  assert.deepEqual(two.laneAutomation?.[2], one.laneAutomation?.[2]);
+  assert.deepEqual(two.laneAutomationRamps?.[2], ['cutoff']);
+  assert.equal(two.lanes[1].length, 32, 'a part not shared is its own');
+  // The added row plays the shaker, in both scenes, muted in the second.
+  assert.equal(state.drumState.extra1?.settings.percType, 'shaker');
+  assert.deepEqual(state.drumState.extra1?.steps.map((on, step) => (on ? step : -1)).filter(step => step >= 0), [2, 6, 10, 14]);
+  assert.equal(state.drumState.extra1?.stepVelocities?.[10], 0.5);
+  assert.equal(two.drums.extra1?.steps[0], true);
+  assert.equal(two.mutes?.drums?.extra1?.muted, true);
+  // Envelopes are placed by entry and bar: the second entry begins after two passes of a one-bar scene.
+  const envelopes = made.snapshot().songAutomation!;
+  assert.deepEqual(envelopes[0].points, [{ tick: 0, value: 0.1 }, { tick: 96, value: 0.6 }, { tick: 128, value: 0.2 }]);
+  assert.deepEqual(envelopes[1].points.map(point => point.value), [0.5, 0.25], 'a lane\'s level is at the song\'s level');
+  assert.equal(songEntryTick(song, 3), 128, 'one past the last entry is the end');
 });
 
 test('a sample song is made from whatever project is open, and from nothing if that is not a project', async () => {
