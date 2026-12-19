@@ -190,7 +190,8 @@ test('in the desk layout the walkthrough opens each part in the dock, and puts b
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await page.getByRole('dialog', { name: 'How to use Discobot', exact: true }).getByRole('button', { name: 'Show the Walkthrough', exact: true }).click();
 
-  const top = [['Play and tempo', '.tempo-display-group'], ['Scenes and song', '.song-module'], ['The tracks', '.desk-tracks']] as const;
+  // The wide desk's top bar has Play All before the tempo, and the light is over both.
+  const top = [['Play and tempo', phone ? '.tempo-display-group' : '.play-all-button'], ['Scenes and song', '.song-module'], ['The tracks', '.desk-tracks']] as const;
   const stops = [...top, ...(phone ? [] : STOPS.slice(2, 7))];
   for (const [title, target] of stops) {
     await expect(tour.getByRole('heading', { name: title, exact: true })).toBeVisible();
