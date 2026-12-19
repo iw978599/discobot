@@ -871,7 +871,7 @@ on the owner's laptop.
 | `menu-project`, `menu-export` | The two menus open |
 | `dialog-help` | Help |
 | `dialog-help-search`, `dialog-help-search-nothing` | Help with a search that leaves two sections, and one that matches nothing |
-| `walkthrough-step-1`, `-4`, `-9` | The walkthrough at its first, fourth and last stop |
+| `walkthrough-step-1`, `-4`, `-6`, `-10` | The walkthrough at its first stop, the sound editor, the mixer and its last |
 | `dialog-midi-samples` | MIDI and samples, with no MIDI available |
 | `dialog-midi-devices`, `dialog-midi-pads` | MIDI and samples with two controllers connected: each device sent somewhere of its own, and the pads' notes with one drum waiting for a pad |
 | `unit-song-timeline` | The song as a timeline, with one empty audio track |
