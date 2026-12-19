@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { gapText, playbackSupported, since, type PlaybackReading } from '../services/audioHealth';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { gapText, playbackSupported, shortTails, since, type PlaybackReading } from '../services/audioHealth';
 import './DropoutCount.css';
 
 interface DropoutCountProps {
@@ -32,7 +32,10 @@ export default function DropoutCount({ read }: DropoutCountProps) {
     return () => window.clearInterval(timer);
   }, [read, supported]);
 
-  if (!supported) return null;
+  const short = useSyncExternalStore(shortTails.subscribe, shortTails.get);
+  const keepingUp = short && <span className="dropouts-tails" role="status" title="This device was falling behind, so the quietest ends of notes are cut short. They ring in full again once it keeps up, and always do in an export">Shortening note tails to keep up</span>;
+
+  if (!supported) return keepingUp || null;
   const clear = () => {
     mark.current = read();
     setShown({ count: 0, gaps: 'none' });
@@ -48,6 +51,7 @@ export default function DropoutCount({ read }: DropoutCountProps) {
       <output className="dropouts-figure" aria-label="Mixer dropouts count" data-dropouts={shown.count > 0 ? 'some' : undefined}>{shown.count}</output>
       <span className="dropouts-gaps">Gaps: {shown.gaps}</span>
       <button type="button" className="rack-btn" aria-label="Mixer clear dropouts" onClick={clear}>Clear</button>
+      {keepingUp}
     </div>
   );
 }

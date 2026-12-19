@@ -8,6 +8,15 @@ export const MAX_SURGE_LANES = 2;
 // Of the time a second of audio may take, the share past which the watchdog acts.
 const WATCH_LIMIT = 0.7;
 const SHED_TO = 2;
+// Before that, and for every other engine: past TAILS_AT of the time, the ends of let-go notes are cut short,
+// the quietest first, so that no lane has more than so many notes sounding (a held note is never cut). The
+// lanes are only part of the audio thread's work, so this acts well before they alone would be late. Once a
+// second has taken less than TAILS_BACK for a while, they are let ring a step longer; each time that proves too
+// soon the while is doubled, so a song that needs it does not swing between the two.
+const TAILS_AT = 0.5, TAILS_BACK = 0.35;
+// Six saved next to nothing on a lane of strings; three took a quarter to a third off the heaviest lanes.
+const TAIL_LIMITS = [Infinity, 5, 3];
+const CALM_SECONDS = 8, MOST_CALM_SECONDS = 64;
 
 interface Lane {
   core: SynthCore;
@@ -30,6 +39,10 @@ export class LaneHost {
   private surgeOrder: number[] = [];
   private spent = 0;
   private allowed = 0;
+  private tails = 0;
+  private mostSounding = 0;
+  private calm = 0;
+  private calmNeeded = CALM_SECONDS;
   private scratchLeft = new Float32Array(128);
   private scratchRight = new Float32Array(128);
 
@@ -44,7 +57,10 @@ export class LaneHost {
   receive({ lane: id, message }: LanesWorkletMessage): void {
     if (!Number.isInteger(id) || id < 1 || id > this.count) return;
     let lane = this.lanes.get(id);
-    if (!lane) this.lanes.set(id, lane = { core: new SynthCore(this.sampleRate) });
+    if (!lane) {
+      this.lanes.set(id, lane = { core: new SynthCore(this.sampleRate) });
+      lane.core.setTailLimit(TAIL_LIMITS[this.tails]);
+    }
     const { core } = lane;
     if (message.type === 'surgePatch') {
       lane.patch = message.bytes;
@@ -80,6 +96,7 @@ export class LaneHost {
       const left = output[0], right = output[1] || output[0];
       lane.core.frame = frame;
       lane.core.process(left, right);
+      this.mostSounding = Math.max(this.mostSounding, lane.core.sounding);
       const surge = lane.surge;
       if (!surge) return;
       if (this.scratchLeft.length !== left.length) { this.scratchLeft = new Float32Array(left.length); this.scratchRight = new Float32Array(left.length); }
@@ -91,16 +108,17 @@ export class LaneHost {
   }
 
   // How long the last block took to make, in milliseconds, against the `frames` it was. Over each
-  // second: past WATCH_LIMIT of the time, every Surge lane is held to fewer notes; once they are
+  // second: the ends of notes are cut short first (`watchTails`). Past WATCH_LIMIT of the time, every Surge lane is held to fewer notes; once they are
   // at the fewest, the newest Surge lane is muted and the page told, so one lane running late
   // does not make every lane stutter.
   watch(milliseconds: number, frames: number): void {
     this.spent += Math.max(0, milliseconds);
     this.allowed += frames / this.sampleRate * 1000;
     if (this.allowed < 1000 - 1e-6) return;
-    const late = this.spent > this.allowed * WATCH_LIMIT;
+    const share = this.spent / this.allowed, late = share > WATCH_LIMIT;
     this.spent = 0;
     this.allowed = 0;
+    if (this.watchTails(share)) return;
     const playing = this.surgeOrder.map(id => ({ id, surge: this.lanes.get(id)?.surge })).filter(entry => entry.surge?.playing);
     if (!late || playing.length === 0) return;
     const crowded = playing.filter(entry => entry.surge!.voiceLimit > SHED_TO);
@@ -113,6 +131,33 @@ export class LaneHost {
     newest.surge!.allNotesOff();
     newest.surge!.muted = true;
     this.notify({ type: 'surgeMuted', lane: newest.id });
+  }
+
+  // Whether this second was answered by cutting the ends of notes shorter. Not when no lane has enough notes
+  // sounding for it to save anything: then it is Surge's turn.
+  private watchTails(share: number): boolean {
+    const most = this.mostSounding;
+    this.mostSounding = 0;
+    if (share > TAILS_AT) {
+      this.calm = 0;
+      if (this.tails + 1 >= TAIL_LIMITS.length || most <= TAIL_LIMITS[this.tails + 1]) return false;
+      this.setTails(this.tails + 1);
+      return true;
+    }
+    if (this.tails === 0) return false;
+    this.calm = share < TAILS_BACK ? this.calm + 1 : 0;
+    if (this.calm >= this.calmNeeded) {
+      this.calm = 0;
+      this.calmNeeded = Math.min(MOST_CALM_SECONDS, this.calmNeeded * 2);
+      this.setTails(this.tails - 1);
+    }
+    return false;
+  }
+
+  private setTails(step: number): void {
+    this.tails = step;
+    this.lanes.forEach(lane => lane.core.setTailLimit(TAIL_LIMITS[step]));
+    this.notify({ type: 'tails', short: step > 0 });
   }
 
   private makeSurge(id: number, lane: Lane): void {

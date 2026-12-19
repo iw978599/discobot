@@ -49,3 +49,13 @@ export function gapText(seconds: number): string {
   if (ms < 1000) return `${Math.round(ms)} ms`;
   return `${(ms / 1000).toFixed(1)} s`;
 }
+
+// Whether the ends of notes are being cut short because this computer cannot keep up (the watchdog in
+// engine/src/synth/LaneHost.ts says so), for the mixer to show. Outside React, like the playhead.
+let short = false;
+const listeners = new Set<() => void>();
+export const shortTails = {
+  set(value: boolean) { if (short !== value) { short = value; listeners.forEach(listener => listener()); } },
+  get: () => short,
+  subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
+};

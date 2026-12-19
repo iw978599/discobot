@@ -153,7 +153,7 @@ export const MANUAL: ManualSection[] = [
       { title: 'Order', text: 'A synth lane\'s strip can be dragged by its name to another lane\'s place, which moves that lane on the rack as well.' },
       { title: 'Picture', text: 'Beside the main volume, the whole mix drawn as a **Wave** or a **Spectrum** (how loud each pitch is, low on the left). It shows the shape of the sound, not a level to mix by.' },
       { title: 'Visualizer', text: 'Opens the mix as moving pictures in a window of its own. Click it or press the arrow keys for the next picture (Kaleidoscope, Plasma, Tunnel, Warp Speed, Vortex, Rainbow Bars, Liquid Scope), double-click for full screen. It never flashes, and moves gently if your device asks for reduced motion.' },
-      { title: 'Dropouts and Steadier', text: '**Dropouts** counts how many times this browser\'s audio fell behind and played a gap, heard as a click or crackle (Chrome and Edge only). **Steadier** asks for a larger audio buffer, so there are fewer; a key is then heard a little later. It is used from the next time the page is opened (**Reload** does that).' },
+      { title: 'Dropouts and Steadier', text: '**Dropouts** counts how many times this browser\'s audio fell behind and played a gap, heard as a click or crackle (Chrome and Edge only). **Steadier** asks for a larger audio buffer, so there are fewer; a key is then heard a little later. It is used from the next time the page is opened (**Reload** does that). When this device falls behind, the quietest ends of notes are cut short until it keeps up, and the mixer says so; an export always has them whole.' },
     ],
   },
   {

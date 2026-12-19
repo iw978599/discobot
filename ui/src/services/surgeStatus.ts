@@ -13,7 +13,7 @@ export const surgeStatus = {
   set(lane: number, state: SurgeState) { if (states.get(lane) !== state) { states.set(lane, state); tell(); } },
   get: (lane: number): SurgeState | undefined => states.get(lane),
   // An event from the processor. Lane 0 is all of them: Surge's module could not be made.
-  heard(event: LanesWorkletEvent, lanes: number[]) {
+  heard(event: Exclude<LanesWorkletEvent, { type: 'tails' }>, lanes: number[]) {
     if (event.type === 'surgeReady') lanes.forEach(lane => states.get(lane) === 'loading' && states.set(lane, 'ready'));
     else if (event.type === 'surgeShed') event.lanes.forEach(lane => states.set(lane, 'shed'));
     else if (event.lane === 0) lanes.forEach(lane => states.set(lane, 'failed'));
