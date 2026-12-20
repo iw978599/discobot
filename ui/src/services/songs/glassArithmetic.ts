@@ -52,13 +52,14 @@ const DRILL = bars(8, (bar): Hits => ({
 const wander = (per: number, width: number) => perStep(8, per, (bar, step) => Number((Math.sin((bar * per + step) * 0.7) * width).toFixed(3)) || 0);
 
 // What the pad does to the drums in each scene. The gesture loops are one beat long or rest, since the beat count
-// runs on through bars of five, three and a half and three beats and a longer loop would not land on them.
-const CLEAN = axisGrit(0.08, 0.03);
-const TICK = axisGrit(0, 0, { len: 1, pts: [[0, 0.1, 0.05], [0.7, 0.1, 0.05], [0.75, 0.5, 0.2], [0.95, 0.1, 0.05]] });
-const CRUSHED = axisGrit(0, 0, { len: 1, pts: [[0, 0.3, 0.1], [0.5, 0.6, 0.25], [0.95, 0.3, 0.1]] });
-const BROKEN = axisGrit(0, 0, { len: 1, pts: [[0, 0.3, 0.2], [0.24, 0.3, 0.2], [0.25, 0.8, 0.45], [0.5, 0.2, 0.6], [0.75, 0.9, 0.3], [0.95, 0.3, 0.2]] });
-const WARM = axisGrit(0.2, 0.15);
-const WORN = axisGrit(0.45, 0.1);
+// runs on through bars of five, three and a half and three beats and a longer loop would not land on them. They move
+// along the crusher only: the drive, up the pad, brought the drums back 10 to 17 dB louder than they went in.
+const CLEAN = axisGrit(0.08, 0);
+const TICK = axisGrit(0, 0, { len: 1, pts: [[0, 0.1, 0], [0.7, 0.1, 0], [0.75, 0.38, 0], [0.95, 0.1, 0]] });
+const CRUSHED = axisGrit(0, 0, { len: 1, pts: [[0, 0.2, 0], [0.5, 0.42, 0], [0.95, 0.2, 0]] });
+const BROKEN = axisGrit(0, 0, { len: 1, pts: [[0, 0.15, 0], [0.24, 0.15, 0], [0.25, 0.48, 0], [0.5, 0.1, 0], [0.75, 0.5, 0], [0.95, 0.15, 0]] });
+const WARM = axisGrit(0.16, 0);
+const WORN = axisGrit(0.36, 0);
 const through = (state: unknown) => ({ [AXIS_GUEST.id]: { volume: 1, state } });
 
 export const GLASS_ARITHMETIC: SampleSong = {

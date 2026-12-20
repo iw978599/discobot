@@ -309,7 +309,8 @@ test('the IDM song gives its drums to Axis Stack on its Grit set, with a gesture
     assert.equal(state.cur, 1, 'the Grit set');
     assert.deepEqual([state.source.mode, state.source.id, state.gate], ['discobot', 'drums', 'latch']);
     assert.deepEqual(state.sets.map(set => set.name), ['Bend', 'Grit', 'Space', 'Chop']);
-    const loop = state.sets[1].loop;
+    const loop = state.sets[1].loop, grit = state.sets[1] as unknown as { restX: number; restY: number };
+    assert.ok(grit.restY === 0 && grit.restX <= 0.5 && (loop?.pts ?? []).every(([, x, y]) => y === 0 && x <= 0.5), `${scene.name}: the drums come back no louder than they went`);
     assert.ok(loop || state.sets[1].loopOn === false, `${scene.name}: Grit has a gesture loop or rests`);
     if (loop) {
       assert.equal(state.sets[1].loopOn, true);
