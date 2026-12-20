@@ -136,6 +136,12 @@ live on the site with someone on 2026-10-22 and said it "worked pretty great". A
 recorded as audio with Record Session (roadmap V24), which takes what one browser hears onto an
 audio track; it does not need the room.
 
+## Racks
+
+Discobot Rack's racks have rooms too, at `/live-racks/<owner>/<id>` (`docs/RACK_API.md`), run by the same rules
+and the same Durable Object class. A rack's room has a name of its own (`rack:` first), so it is never a
+project's.
+
 ## Deploying
 
 The accounts API with the relay was deployed on 2026-10-20, creating the Durable Object class. A later

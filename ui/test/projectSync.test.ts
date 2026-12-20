@@ -61,10 +61,12 @@ async function browser(remote: Awaited<ReturnType<typeof server>>, library: Proj
   await service.openLibrary(library);
   let token: string | null = null;
   let api: ProjectsApi | null = null;
+  let who = 'Ian';
+  let midway: (() => void) | null = null;
   const sync = createProjectSync({
     store: service,
-    api: { list: () => api!.list(), get: id => api!.get(id), put: (...args) => api!.put(...args), remove: (...args) => api!.remove(...args) },
-    user: () => (token ? 'Ian' : null),
+    api: { list: () => { const answer = api!.list(); midway?.(); midway = null; return answer; }, get: id => api!.get(id), put: (...args) => api!.put(...args), remove: (...args) => api!.remove(...args) },
+    user: () => (token ? who : null),
     storage: { read: () => storage.get('sync') ?? null, write: text => { storage.set('sync', text); } },
   });
   const run = async () => { use(); await sync.sync(); };
@@ -73,6 +75,8 @@ async function browser(remote: Awaited<ReturnType<typeof server>>, library: Proj
     service, sync, storage, library, use, run,
     signIn: async () => { token = await remote.signIn(); api = remote.api(token); await run(); },
     signOut: async () => { token = null; await run(); },
+    // Someone else signs in, from another page of the site, while the next pass waits for its first answer.
+    switchMidway: (name: string, next: string) => { midway = () => { who = name; token = next; api = remote.api(next); }; },
     edit: async (change: (service: LocalProjectService) => unknown) => { use(); change(service); service.flush(); },
     names: async () => { use(); return (await service.listProjects()).map(project => project.name).sort(); },
     idOf: async (name: string) => (await service.listProjects()).find(project => project.name === name)!.id,
@@ -81,6 +85,23 @@ async function browser(remote: Awaited<ReturnType<typeof server>>, library: Proj
 const accountNames = async (remote: Awaited<ReturnType<typeof server>>) =>
   ((await remote.raw('GET', '/projects', undefined, remote.owner.token)).data.projects as any[]).filter(project => !project.deleted).map(project => project.name).sort();
 const puts = (remote: Awaited<ReturnType<typeof server>>) => remote.calls.filter(call => call.startsWith('PUT')).length;
+
+test('a sync under way stops when someone else signs in, and sends them nothing of the first person\'s', async () => {
+  const remote = await server();
+  const invite = (await remote.raw('POST', '/invites', {}, remote.owner.token)).data.code;
+  const dana = (await remote.raw('POST', '/signup', { username: 'Dana', password: PASSWORD, invite })).data.token as string;
+  const laptop = await browser(remote);
+  await laptop.signIn();
+  laptop.use();
+  await laptop.service.newProject('Ian\'s song');
+  laptop.switchMidway('Dana', dana);
+  await laptop.run();
+  assert.deepEqual((await remote.raw('GET', '/projects', undefined, dana)).data.projects, [], 'nothing of Ian\'s is in Dana\'s account');
+  assert.equal(puts(remote), 0);
+  const status = laptop.sync.status();
+  assert.deepEqual([status.state, status.error, status.signedIn], ['idle', '', true], 'it went on as Dana, with no error');
+  assert.equal(status.browserOnly.length, 2, 'to whom both projects are this browser\'s only');
+});
 
 test('signing in uploads nothing until asked, then projects follow the account to another browser', async () => {
   const remote = await server();

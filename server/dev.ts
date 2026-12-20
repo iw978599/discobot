@@ -8,9 +8,10 @@ import { createLocalDatabase } from './src/localDatabase.ts';
 // the browser tests. `POST /__reset` empties it, `GET /__guest` serves the example guest
 // instrument and `GET /__send` the example sender of drum sounds; none of them exists in the Worker.
 const port = Number(process.env.PORT || 8787);
+// The origins let in are Discobot's own, run locally, and Discobot Rack's (ports 3100 and 4273).
 const env = (): Env => ({
   DB: createLocalDatabase(),
-  ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:4173,http://localhost:4173',
+  ALLOWED_ORIGINS: process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:4173,http://localhost:4173,http://localhost:3100,http://127.0.0.1:4273,http://localhost:4273',
   OWNER_INVITE: process.env.OWNER_INVITE || 'local-owner-invite',
 });
 let current = env();

@@ -4,6 +4,9 @@ const env = (import.meta as { env?: Record<string, string | undefined> }).env;
 export const API_URL = (env?.VITE_API_URL || '').replace(/\/+$/, '');
 export const accountsEnabled = API_URL !== '';
 
+// Discobot Rack is served from the same site and keeps its session here too (docs/RACK_API.md), so signing
+// in or out in one is signing in or out in both. The key and what is under it,
+// { token, user: { username, owner, createdAt } }, are a contract between the two: never change either alone.
 const SESSION_KEY = 'discobot_session_v1';
 
 export interface AccountUser { username: string; owner: boolean; createdAt: number }
@@ -38,12 +41,26 @@ function setSession(next: Session | null) {
   listeners.forEach(listener => listener());
 }
 
+// The session as it is now in storage, if another page of this site has changed it: Discobot Rack, or
+// another tab. It is taken up as if it had been made here, and not written back.
+function takeStored() {
+  const stored = readSession();
+  if (stored?.token === session?.token && JSON.stringify(stored?.user) === JSON.stringify(session?.user)) return;
+  session = stored;
+  listeners.forEach(listener => listener());
+}
+// A null key is the whole of storage being cleared.
+if (accountsEnabled && typeof window !== 'undefined') {
+  window.addEventListener('storage', event => { if (event.key === SESSION_KEY || event.key === null) takeStored(); });
+}
+
 export const subscribeAccount = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 export const currentUser = () => session?.user ?? null;
 
 async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown, signedIn = true): Promise<T> {
   const headers: Record<string, string> = {};
-  if (signedIn && session) headers.Authorization = `Bearer ${session.token}`;
+  const token = signedIn ? session?.token : undefined;
+  if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   let response: Response;
   try {
@@ -53,8 +70,12 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unkn
   }
   const data = await response.json().catch(() => ({})) as { error?: string };
   if (!response.ok) {
-    // The server no longer knows this browser: forget the session here too.
-    if (response.status === 401 && signedIn && session) setSession(null);
+    // The server no longer knows this browser: forget the session here too. Only the one that was
+    // refused: another page may have signed in again while this was on its way.
+    if (response.status === 401 && token) {
+      takeStored();
+      if (session?.token === token) setSession(null);
+    }
     throw new AccountError(data.error || 'Something went wrong. Try again.', response.status);
   }
   return data as T;
@@ -151,9 +172,10 @@ export const account = {
   signIn: async (username: string, password: string) => { start(await call<Started>('POST', '/signin', { username, password }, false)); },
   // Confirms the session is still good and picks up changes such as becoming the owner.
   refresh: async () => {
-    if (!session) return;
+    const token = session?.token;
+    if (!token) return;
     const { user } = await call<{ user: AccountUser }>('GET', '/me');
-    if (session) setSession({ token: session.token, user });
+    if (session?.token === token) setSession({ token, user });
   },
   signOut: async () => {
     // Signing out always works here, even when the server cannot be told.

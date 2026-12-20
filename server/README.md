@@ -1,7 +1,8 @@
 # Discobot accounts API
 
 A Cloudflare Worker with a D1 database. It holds accounts, a copy of each
-synced project and the songs people have published
+synced project, the racks of Discobot Rack (`docs/RACK_API.md`) and the songs
+people have published
 (see `docs/STORAGE_AND_ACCOUNTS_PLAN.md`).
 
 ## What it stores
@@ -19,6 +20,10 @@ synced project and the songs people have published
 - **Sharing:** which account shared which project with which other account,
   and when. Up to eight people per project. The people a project is shared
   with can read and save it; only its owner can share, unshare or delete it.
+- **Racks:** the same again for Discobot Rack, in tables of their own
+  (`racks`, `rack_shares`; migration 0006): up to 100 per account, 400 KB each,
+  shared with up to eight people, counted apart from projects. The routes are
+  in `docs/RACK_API.md`, which the rack is built to.
 - **Published songs:** a short code, the publisher, the project it came from,
   a title and the song. Anyone with the code can read the title, the
   publisher's username and the song. Up to 50 per account. Anyone with a
@@ -47,6 +52,9 @@ npm run migrate --workspace=server    # apply new migrations to the live databas
 To use the local API from the dev UI, start the UI with
 `VITE_API_URL=http://127.0.0.1:8787 npm run dev`. The local owner invite is
 `local-owner-invite`.
+
+Run a new migration before deploying the code that needs it. Without 0006,
+the code that deletes an account fails, for everyone.
 
 ## The owner
 
