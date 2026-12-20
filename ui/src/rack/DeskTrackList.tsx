@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
-import type { DrumRow, DrumState, DrumTrack, TimeSignature } from '../types';
+import type { DrumRow, DrumState, DrumTrack, MuteFlags, TimeSignature } from '../types';
 import type { SynthState } from '../studio/studioState';
 import { guestOrigin, type Guest } from '../services/guests';
 import { getSynthModelDefinition } from '../synthModels';
@@ -23,6 +23,7 @@ interface Actions {
   muteLane: (id: number, muted: boolean) => void;
   soloLane: (id: number, solo: boolean) => void;
   muteDrums: (muted: boolean) => void;
+  soloDrums: (solo: boolean) => void;
   assignNotes: (id: number, step: number, notes: string[], on: boolean) => void;
   selectStep: (id: number, step: number) => void;
   toggleDrum: (row: DrumRow, step: number, active: boolean) => void;
@@ -45,6 +46,8 @@ interface DeskTrackListProps {
   onMuteLane: (id: number, muted: boolean) => void;
   onSoloLane: (id: number, solo: boolean) => void;
   onMuteDrums: (muted: boolean) => void;
+  onSoloDrums: (solo: boolean) => void;
+  kitMix: MuteFlags;
   onAddLane: (id: number) => void;
   // A click on a lane's cell: notes put on a step or taken off it (which also selects it).
   onAssignNotes: (id: number, step: number, notes: string[], on: boolean) => void;
@@ -159,8 +162,8 @@ const DrumRowTrack = memo(function DrumRowTrack({ row, data, bars, signature, pi
   );
 });
 
-function DrumsTrack({ drums, here, open, bars, signature, playing, actions }: { drums: DrumState; here: boolean; open: boolean; bars: number; signature: TimeSignature | undefined; playing: boolean; actions: Actions }) {
-  const allMuted = drumsMuted(drums);
+function DrumsTrack({ drums, kitMix, here, open, bars, signature, playing, actions }: { drums: DrumState; kitMix: MuteFlags; here: boolean; open: boolean; bars: number; signature: TimeSignature | undefined; playing: boolean; actions: Actions }) {
+  const allMuted = drumsMuted(drums, kitMix);
   const chosen = useSyncExternalStore(drumSelection.subscribe, drumSelection.get);
   const rows = shownDrumRows(drums);
   const perBar = barSteps(signature);
@@ -186,6 +189,7 @@ function DrumsTrack({ drums, here, open, bars, signature, playing, actions }: { 
         <span className="desk-track-ms">
           <button className="desk-fold" aria-expanded={open} aria-label="Drum rows" title={open ? 'Fold the drums into one line' : 'Open the drums into their rows'} onClick={() => actions.setDrumsOpen(!open)}>{open ? '▾' : '▸'}</button>
           <button className={allMuted ? 'on' : ''} aria-pressed={allMuted} aria-label="Track list mute Drums" onClick={() => actions.muteDrums(!allMuted)}>M</button>
+          <button className={kitMix.solo ? 'on' : ''} aria-pressed={kitMix.solo} aria-label="Track list solo Drums" onClick={() => actions.soloDrums(!kitMix.solo)}>S</button>
         </span>
       </div>
       {open
@@ -219,7 +223,7 @@ function DrumsTrack({ drums, here, open, bars, signature, playing, actions }: { 
 // A click on a cell edits the step, a Shift+click only selects it. Whether the drums are folded open is
 // this browser's (services/deskFrame.ts); the list holds no other state.
 export default function DeskTrackList(props: DeskTrackListProps) {
-  const { synths, laneOrder, drums, guests, track, bars, signature, playing, onAddLane, view, onView, songView } = props;
+  const { synths, laneOrder, drums, kitMix, guests, track, bars, signature, playing, onAddLane, view, onView, songView } = props;
   const latest = useRef(props);
   latest.current = props;
   const [drumsOpen, setDrumsOpenState] = useState(storedDrumsOpen);
@@ -228,6 +232,7 @@ export default function DeskTrackList(props: DeskTrackListProps) {
     muteLane: (id, muted) => latest.current.onMuteLane(id, muted),
     soloLane: (id, solo) => latest.current.onSoloLane(id, solo),
     muteDrums: muted => latest.current.onMuteDrums(muted),
+    soloDrums: solo => latest.current.onSoloDrums(solo),
     assignNotes: (id, step, notes, on) => latest.current.onAssignNotes(id, step, notes, on),
     selectStep: (id, step) => latest.current.onSelectStep(id, step),
     toggleDrum: (row, step, active) => latest.current.onToggleDrum(row, step, active),
@@ -250,7 +255,7 @@ export default function DeskTrackList(props: DeskTrackListProps) {
             const synth = synths.find(entry => entry.id === id);
             return synth ? <LaneTrack key={id} synth={synth} here={track === laneTrack(id)} bars={bars} signature={signature} actions={actions} /> : null;
           })}
-          <DrumsTrack drums={drums} here={track === 'drums'} open={drumsOpen} bars={bars} signature={signature} playing={playing} actions={actions} />
+          <DrumsTrack drums={drums} kitMix={kitMix} here={track === 'drums'} open={drumsOpen} bars={bars} signature={signature} playing={playing} actions={actions} />
           {guests.map((guest, index) => {
             const name = guest.name || guestOrigin(guest.url) || `Guest ${index + 1}`;
             return (

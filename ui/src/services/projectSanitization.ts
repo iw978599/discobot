@@ -1,3 +1,4 @@
+import { kitMixOf } from './kitMix';
 import type { DrumRow, DrumSettings, DrumState, EffectsLoopState, FxSendLevels, LaneSound, Pattern, SavedPatternFull, Scene, SceneMutes, Song, SynthParameters, SynthModelParams } from '../types';
 import { SURGE_PATCHES, surgePatch } from './surgePatches';
 import { CYMBAL_TYPES, DRIVE_KINDS, EXTRA_DRUMS, PERC_CHOICES, MAX_MOD_ROUTES, MOD_DESTINATIONS, MOD_SOURCES, type DriveKind, type ModRoute } from '@discobot/engine';
@@ -308,7 +309,8 @@ export function sanitizeSceneMutes(value: unknown): SceneMutes | undefined {
   const input = record(value), flags = (entry: unknown) => ({ muted: record(entry).muted === true, solo: record(entry).solo === true });
   const lanes = Object.fromEntries(LANE_IDS.filter(id => record(input.lanes)[id] !== undefined).map(id => [id, flags(record(input.lanes)[id])]));
   const drums = Object.fromEntries([...DRUM_INSTRUMENTS, ...EXTRA_DRUMS].filter(instrument => record(input.drums)[instrument] !== undefined).map(instrument => [instrument, flags(record(input.drums)[instrument])]));
-  return { lanes, drums };
+  const kit = kitMixOf(input.kit);
+  return { lanes, drums, ...(kit ? { kit } : {}) };
 }
 
 // A lane's sound as a scene keeps it, or nothing for what is not one.

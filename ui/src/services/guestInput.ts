@@ -151,3 +151,6 @@ export function createGuestInputs() {
 export type GuestInputs = ReturnType<typeof createGuestInputs>;
 // The app's one.
 export const guestInputs = createGuestInputs();
+
+// Whether a guest has the drums, or one of them: it is then what they are heard through, so the kit's solo leaves it be.
+export const hasDrums = (guestId: string) => guestInputs.all().some(entry => entry.guestId === guestId && !entry.source.startsWith('synth:'));

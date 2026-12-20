@@ -239,6 +239,7 @@ export function buildSampleSong(file: unknown, sounds: Sound[], song: SampleSong
     return { synthParams: levelled(layOver(layOver(structuredClone(sound.params), placed), entry.sound), song.level ?? 1), synthModelId: sound.modelId, synthModelParams: { ...sound.modelParams }, preset: sound.name };
   };
   const project: Json = structuredClone(source.project);
+  delete project.drumKitMix;
   const specs = withShares(song.scenes);
   const rows: DrumRow[] = [...DRUMS, ...Object.keys(song.rows ?? {}) as ExtraDrum[]];
   const blank = withStepNotes(first.pattern.steps[0] as SequencerStep, []);

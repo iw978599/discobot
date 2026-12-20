@@ -119,8 +119,11 @@ test('muting from the track list mutes the lane', async ({ page }) => {
   await drumsMute.click();
   await expect(drumsMute).toHaveAttribute('aria-pressed', 'true');
   await tracks(page).getByRole('button', { name: 'Show Drums in the dock', exact: true }).click();
-  // Every drum's own mute on the grid is pressed (the drums' Mute All shows only with Sends open).
-  await expect(page.getByRole('button', { name: 'Mute Kick', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  // It is the kit's own mute, and each drum's is as it was.
+  await expect(page.getByRole('button', { name: 'Mute Drums', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Mute Kick', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await tracks(page).getByRole('button', { name: 'Track list solo Drums', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Solo Drums', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Add Lane in the track list adds the next lane and shows it', async ({ page }) => {

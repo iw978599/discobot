@@ -1,5 +1,6 @@
 // The edits a project accepts, as data. `LocalProjectService.apply` is the one way in; the
 // reducers that carry them out are in projectReducers.ts. See docs/TYPED_STORE_PLAN.md.
+import type { MuteFlags } from '../types';
 import type {
   DrumRow, ExtraDrum, DrumKitId, DrumSettings, DrumState, EffectsLoopState, FxSendLevels, LaneSound, Pattern, Scene, Song,
   SynthModelId, SynthModelParams, SynthParameters,
@@ -24,6 +25,7 @@ export type Operation =
   | { type: 'tempo.set'; tempo: number }
   | { type: 'drum.swing'; swing: number; grid?: SwingGrid }
   | { type: 'drum.masterVolume'; volume: number }
+  | { type: 'drum.kitMix'; muted?: boolean; solo?: boolean }
   | { type: 'drum.kit'; kitId: string; applyDefaults?: boolean }
   | { type: 'drum.state'; state: unknown }
   | { type: 'drum.reset' }
@@ -107,6 +109,7 @@ type SceneAnswer = {
   // Each lane as the open scene has it: its steps, mutes and sound, and its shared sound while the scene has its own.
   synths: Array<{ synthId: number; pattern: Pattern; muted: boolean; solo: boolean; synthParams: SynthParameters; synthModelId: SynthModelId; synthModelParams: SynthModelParams; preset?: string; shared?: LaneSound }>;
   drumState: DrumState; guests: Guest[];
+  drumKitMix?: MuteFlags;
 };
 type Total<T extends Record<OpType, unknown>> = T;
 // What each operation answers when it is accepted: exactly what its route answered.
@@ -114,6 +117,7 @@ type OpResults = Total<{
   'tempo.set': { tempo: number };
   'drum.swing': { swing: number; grid: SwingGrid };
   'drum.masterVolume': { volume: number };
+  'drum.kitMix': MuteFlags;
   'drum.kit': { selectedDrumKitId: DrumKitId; drumState: DrumState };
   'drum.state': DrumAnswer;
   'drum.reset': DrumAnswer;
@@ -196,6 +200,7 @@ export const OP_META: Record<OpType, { save: boolean; undoable: boolean; share: 
   'tempo.set': { save: true, undoable: true, share: true },
   'drum.swing': { save: true, undoable: true, share: true },
   'drum.masterVolume': { save: true, undoable: true, share: true },
+  'drum.kitMix': { save: true, undoable: true, share: true },
   'drum.kit': { save: true, undoable: true, share: true },
   'drum.state': { save: true, undoable: true, share: true },
   'drum.reset': { save: true, undoable: true, share: true },

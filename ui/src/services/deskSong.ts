@@ -1,4 +1,4 @@
-import type { DrumState, Scene, SequencerStep, Song } from '../types';
+import type { DrumState, MuteFlags, Scene, SequencerStep, Song } from '../types';
 import type { Guest } from './guests';
 import type { AudioClip } from './audioTracks';
 import { barTicks } from './patternLength';
@@ -76,12 +76,12 @@ export const clipEndTick = (clip: AudioClip, secondsOf: (tick: number) => number
 // The open scene as the live lanes and drums say it, because its stored copy may be behind. The mutes
 // and the guests' levels are left to the live lanes, drums and guests, which are what they are in the
 // open scene.
-export function liveSceneOf(scene: Scene, synths: Array<{ id: number; pattern?: { steps: SequencerStep[] } | null }>, drums: DrumState, guests: Guest[]): Scene {
+export function liveSceneOf(scene: Scene, synths: Array<{ id: number; pattern?: { steps: SequencerStep[] } | null }>, drums: DrumState, guests: Guest[], kit?: MuteFlags): Scene {
   return {
     ...scene,
     lanes: Object.fromEntries(synths.map(synth => [synth.id, synth.pattern?.steps ?? []])),
     drums: Object.fromEntries(Object.entries(drums).map(([row, track]) => [row, { steps: track.steps }])) as Scene['drums'],
-    mutes: undefined,
+    mutes: kit ? { kit } : undefined,
     guestMix: Object.fromEntries(guests.map(guest => [guest.id, { volume: guest.volume, muted: guest.muted }])),
   };
 }

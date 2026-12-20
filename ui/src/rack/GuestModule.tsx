@@ -1,3 +1,5 @@
+import { useHandOvers } from '../hooks/useHandedTo';
+import { hasDrums } from '../services/guestInput';
 import { useEffect, useRef, useState } from 'react';
 import type { Studio } from '../studio/useStudio';
 import { tracked } from '../studio/tracked';
@@ -64,7 +66,11 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
     if (link.current?.ready && guestRef.current.state !== undefined) link.current.send({ type: 'setState', state: guestRef.current.state });
   }, [stateText, sceneId]);
 
-  const level = guest.muted ? 0 : guest.volume;
+  // The drum kit soloed silences a guest, unless the drums are heard through it; which guest has them can change.
+  useHandOvers();
+  const level = guest.muted || (studio.kitMix.solo && !hasDrums(guest.id)) ? 0 : guest.volume;
+  const levelRef = useRef(level);
+  levelRef.current = level;
   useEffect(() => { playerRef.current?.setVolume(level); }, [level]);
   const sendsKey = JSON.stringify(guest.sends ?? null);
   useEffect(() => { playerRef.current?.setSends(guestRef.current.sends); }, [sendsKey]);
@@ -228,7 +234,7 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
         if (!playerRef.current) {
           // A voice handed to this guest is played earlier by as much as the guest is told to be.
           playerRef.current = createGuestPlayer(raiseLatency, latencyMs);
-          playerRef.current.setVolume(guestRef.current.muted ? 0 : guestRef.current.volume);
+          playerRef.current.setVolume(levelRef.current);
           playerRef.current.setSends(guestRef.current.sends);
         }
         // This runs for every block of audio, many times a second, so it must not re-render anything.

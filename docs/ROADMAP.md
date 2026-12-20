@@ -1550,6 +1550,8 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
+V29. **Mute and solo for the whole kit.** Done (asked for 2026-12-20): M and S beside the drums' name, on
+   the mixer's All strip with the kit's level, and on the desk's track lists; kept with each scene.
 V28. **A song for the rack.** Done (asked for 2026-12-19): Copper Meridian, Berlin school in E minor,
    with the guest Discobot Rack playing the bass lane. Not verified by ear.
 V27. **Racks in Discobot's accounts.** Built (asked for 2026-12-19, `docs/RACK_API.md`): Discobot Rack

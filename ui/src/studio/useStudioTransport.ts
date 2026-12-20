@@ -1,6 +1,7 @@
 // The transport and its scheduler: what each tick plays (lanes, drums, song scenes, the count-in,
 // MIDI out, automation), the step lights, Play and Stop, and the music of a live session. Split out
 // of useStudio.tsx.
+import { heardDrums } from '../services/kitMix';
 import { useCallback, useRef, useEffect } from 'react';
 import { midiOut } from '../services/midiOutput';
 import { SequencerStep, SynthParameters, DrumInstrument, Scene, TimeSignature } from '../types';
@@ -40,7 +41,7 @@ export interface StudioTransportNeeds {
 }
 
 export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds) {
-  const { engine, effectsLoopRef, transportRef, scheduleTickRef, countInRef, metronomeRef, playModeRef, songRef, songStartTickRef, songEndingRef, stopPlaybackRef, setSongPosition, currentSceneIdRef, scenesRef, barAnchorRef, exportingRef, handedByBarRef, synthsRef, autoPassRef, synthAudio, soundSamplesRef, globalTempoRef, drumSwingRef, drumSwingGridRef, drumStateRef, audioTracksRef, songAutomationRef, externalTempoRef, midiFollowClockRef, drumAudio, synths, liveStartRef, songStartEntryRef, signatureOfRef, announceRef, sceneLengthRef, setStorageError, endAutoPassesRef, setSynths, handleGlobalPlayStopRef, setPlayMode, setSongStartEntry } = core;
+  const { kitMixRef, engine, effectsLoopRef, transportRef, scheduleTickRef, countInRef, metronomeRef, playModeRef, songRef, songStartTickRef, songEndingRef, stopPlaybackRef, setSongPosition, currentSceneIdRef, scenesRef, barAnchorRef, exportingRef, handedByBarRef, synthsRef, autoPassRef, synthAudio, soundSamplesRef, globalTempoRef, drumSwingRef, drumSwingGridRef, drumStateRef, audioTracksRef, songAutomationRef, externalTempoRef, midiFollowClockRef, drumAudio, synths, liveStartRef, songStartEntryRef, signatureOfRef, announceRef, sceneLengthRef, setStorageError, endAutoPassesRef, setSynths, handleGlobalPlayStopRef, setPlayMode, setSongStartEntry } = core;
   const { sceneLength, signatureOf, triggerStep, endRecordedHolds } = needs;
   const showStep = (lane: number | 'drums' | 'fx' | 'song', step: number, time: number) => {
     const ahead = time - engine.getContext().currentTime;
@@ -132,7 +133,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
     if (envelopes) { if (envelopeTick % 2 === 0) showStep('song', envelopeTick, time); } else if (playhead.get('song') !== -1) playhead.set('song', -1);
     const lanes = synthsRef.current;
     // A scene played from its stored copy brings its own mutes; the open one's are on the lanes.
-    const heard = audibleLanes(scene, lanes);
+    const heard = audibleLanes(scene, lanes, kitMixRef.current);
     for (const synth of lanes) {
       if (!synth.isPlaying || !synth.pattern || !synth.synthParams) continue;
       const steps = scene ? scene.lanes[synth.id] ?? [] : synth.pattern.steps;
@@ -176,7 +177,7 @@ export function useStudioTransport(core: StudioCore, needs: StudioTransportNeeds
       showStep(synth.id, index, time + late);
     }
     if (step % 2 !== 0) return;
-    const state = scene ? sceneDrumState(scene, drumStateRef.current) : drumStateRef.current;
+    const state = scene ? sceneDrumState(scene, drumStateRef.current) : heardDrums(drumStateRef.current, kitMixRef.current);
     const stepInBar = Math.floor(step / 2);
     // The effects' automation of the scene that is playing, the open one's or a stored copy's: this step's values (a knob
     // being recorded plays where it is) are handed to the engine for when the step is heard.

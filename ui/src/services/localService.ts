@@ -1,9 +1,10 @@
-import type { DrumKitDefinition, DrumRow, ExtraDrum, DrumKitId, DrumSettings, DrumState, EffectsLoopState, FxSendLevels, LaneSound, Pattern, SavedPatternFull, Scene, Song, SynthParameters, SynthModelId, SynthModelParams } from '../types';
+import type { DrumKitDefinition, DrumRow, ExtraDrum, DrumKitId, DrumSettings, DrumState, EffectsLoopState, FxSendLevels, LaneSound, MuteFlags, Pattern, SavedPatternFull, Scene, Song, SynthParameters, SynthModelId, SynthModelParams } from '../types';
 import { sanitizeGuests, type Guest } from './guests';
 import { createIndexedDbLibrary, createMemoryLibrary, hasIndexedDb, type ProjectInfo, type ProjectLibrary, type ProjectRecord, type VersionInfo, type VersionReason } from './projectLibrary';
 import { COPY_SUFFIX, DEFAULT_PROJECT_NAME, EARLIER_SUFFIX } from './projectFamilies';
 import { DRUM_KITS } from './drumKits';
 import { barSteps } from './patternLength';
+import { kitMixOf } from './kitMix';
 import { LANE_IDS, isLaneId, laneOrderOf, storedLaneName, storedPresetName } from './lanes';
 import { normalizeSynthModelId } from '../synthModels';
 import { NEW_PROJECT_REVERB } from './effectSettings';
@@ -43,6 +44,8 @@ type State = Defaults & {
   audioTracks?: AudioTrack[];
   // Automation laid along the song (`services/songAutomation.ts`). Absent: none.
   songAutomation?: SongAutomation;
+  // The whole kit's own mute and solo in the open scene (`services/kitMix.ts`). Absent: neither.
+  drumKitMix?: MuteFlags;
   // The order the lanes are shown in (`laneOrderOf`). Absent: 1 to 5.
   laneOrder?: number[];
   // The lanes' patterns and the drum grid above are the scene being edited. Its entry in
@@ -211,6 +214,8 @@ export class LocalProjectService {
     };
     const laneOrder = laneOrderOf(parsed.laneOrder);
     if (laneOrder) state.laneOrder = laneOrder;
+    const drumKitMix = kitMixOf(parsed.drumKitMix);
+    if (drumKitMix) state.drumKitMix = drumKitMix;
     if (swingGridOf(parsed.drumSwingGrid) === 8) state.drumSwingGrid = 8;
     const audioTracks = sanitizeAudioTracks(parsed.audioTracks);
     if (audioTracks) state.audioTracks = audioTracks;
@@ -827,6 +832,7 @@ export class LocalProjectService {
     });
     // A key the earlier project did not have is taken away, not left as it is now.
     if (!('laneOrder' in content)) delete state.laneOrder;
+    if (!('drumKitMix' in content)) delete state.drumKitMix;
     if (!('drumSwingGrid' in content)) delete state.drumSwingGrid;
     if (!('audioTracks' in content)) delete state.audioTracks;
     if (!('songAutomation' in content)) delete state.songAutomation;
@@ -875,6 +881,7 @@ export class LocalProjectService {
 
   setDrumSwing(swing: number, grid?: SwingGrid) { return this.apply({ type: 'drum.swing', swing, ...(grid ? { grid } : {}) }); }
   setDrumMasterVolume(volume: number) { return this.apply({ type: 'drum.masterVolume', volume }); }
+  setDrumKitMix(mix: { muted?: boolean; solo?: boolean }) { return this.apply({ type: 'drum.kitMix', muted: mix.muted, solo: mix.solo }); }
   setDrumKit(kitId: string, applyDefaults?: boolean) { return this.apply({ type: 'drum.kit', kitId, applyDefaults }); }
   setDrumState(state: DrumState) { return this.apply({ type: 'drum.state', state }); }
   resetDrums() { return this.apply({ type: 'drum.reset' }); }

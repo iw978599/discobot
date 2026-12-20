@@ -3,7 +3,7 @@ import { laneUnit, type RackUnit } from '../services/rackView';
 import { playhead } from '../services/playhead';
 import { drumsMuted, drumsSound, laneSounds, type ActivityLane } from '../services/unitActivity';
 import { TAP_HOLD_MS, TAP_SLOP } from '../components/useKnobInteraction';
-import type { DrumState } from '../types';
+import type { DrumState, MuteFlags } from '../types';
 import { laneName, shownLanes } from '../services/lanes';
 
 interface UnitBarProps {
@@ -13,6 +13,8 @@ interface UnitBarProps {
   // The order the lanes are shown in, when the project has one.
   laneOrder?: number[];
   drums: DrumState;
+  // The whole kit's own mute and solo.
+  kitMix?: MuteFlags;
   playing: boolean;
   guests: boolean;
   onShow: (unit: RackUnit) => void;
@@ -36,9 +38,9 @@ interface Tab {
 // lights on each step that unit sounds, so the whole rack's playing can be seen from any unit;
 // holding a switch mutes its unit without going to it. The units themselves are the same ones
 // a wide screen stacks.
-export default function UnitBar({ shown, synths, laneOrder, drums, playing, guests, onShow, onMuteLane, onMuteDrums }: UnitBarProps) {
+export default function UnitBar({ shown, synths, laneOrder, drums, kitMix, playing, guests, onShow, onMuteLane, onMuteDrums }: UnitBarProps) {
   const barRef = useRef<HTMLElement>(null);
-  const allDrumsMuted = drumsMuted(drums);
+  const allDrumsMuted = drumsMuted(drums, kitMix);
   const units: Tab[] = [
     { id: 'song', label: 'Song', name: 'Show Song' },
     ...shownLanes(synths.map(synth => synth.id), laneOrder).map((id): Tab => {
@@ -64,8 +66,8 @@ export default function UnitBar({ shown, synths, laneOrder, drums, playing, gues
       barRef.current?.querySelectorAll<HTMLElement>('.unit-tab-led[data-lamp]').forEach((lamp) => {
         const lane = lamp.dataset.lamp;
         const sounding = lane === 'drums'
-          ? playing && drumsSound(drums, playhead.get('drums'))
-          : laneSounds(synths, Number(lane), playhead.get(Number(lane)));
+          ? playing && drumsSound(drums, playhead.get('drums'), kitMix)
+          : laneSounds(synths, Number(lane), playhead.get(Number(lane)), kitMix);
         lamp.classList.toggle('lit', sounding);
       });
     };

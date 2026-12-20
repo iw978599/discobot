@@ -5,7 +5,8 @@ import { audioEngine, type AudioEngine } from '../hooks/browserAudio';
 import { useSynthAudio } from '../hooks/useSynthAudio';
 import { useDrumAudio } from '../hooks/useDrumAudio';
 import { MidiMode } from '../hooks/useMidiInput';
-import { DrumState, DrumRow, DrumKitDefinition, DrumKitId, Scene, Song, TimeSignature } from '../types';
+import { KIT_OPEN } from '../services/kitMix';
+import { DrumState, DrumRow, DrumKitDefinition, DrumKitId, MuteFlags, Scene, Song, TimeSignature } from '../types';
 import { SongPosition } from '../services/songPlayback';
 import { loadCymbals } from '../services/builtInWaves';
 import { type ImportedPreset } from '../services/presetImport';
@@ -43,6 +44,9 @@ export function useStudioCore(engine: AudioEngine = audioEngine) {
   const [drumKits, setDrumKits] = useState<DrumKitDefinition[]>([]);
   const [selectedDrumKitId, setSelectedDrumKitId] = useState<DrumKitId>(DEFAULT_DRUM_KIT_ID);
   const [drumMasterVolume, setDrumMasterVolume] = useState(1.0);
+  // The whole kit's own mute and solo (services/kitMix.ts). The scheduler and the live keys read the ref.
+  const [kitMix, setKitMix] = useState<MuteFlags>(KIT_OPEN);
+  const kitMixRef = useRef<MuteFlags>(KIT_OPEN);
   const [drumSwing, setDrumSwing] = useState(0);
   // Which steps the swing moves (services/grooves.ts): sixteenths unless the project says eighths.
   const [drumSwingGrid, setDrumSwingGrid] = useState<SwingGrid>(16);
@@ -235,6 +239,9 @@ export function useStudioCore(engine: AudioEngine = audioEngine) {
     setSelectedDrumKitId,
     drumMasterVolume,
     setDrumMasterVolume,
+    kitMix,
+    setKitMix,
+    kitMixRef,
     drumSwing,
     setDrumSwing,
     drumSwingGrid,
