@@ -60,6 +60,9 @@ new project. The strip on an empty project lists them all (`StarterUnit.tsx`).
   wherever the scene starts. Discobot Rack (Copper Meridian, `songs/discobotRack.ts`) plays a lane's notes: its
   patch holds a `discobot-lane` module for the lane, the lane's own preset is heard only where the guest is not
   allowed, and a lane gives it one note at a time. Keep the same module ids in every scene, or it starts afresh.
+  Axis Stack's Grit drive (up its pad) is far steeper than it looks: 0.02 lifts quiet sound five times, 0.3 about
+  fifty, and the drums came back 15 dB louder in The Sky Opens. Keep it at 0, or work out the loudness from its
+  page's formulas (`driveCurve`, the `crush` worklet) and set the scene's `volume` to match.
   A guest named in a scene as `muted: true` is silent there and given its settings all the same: The Sky Opens has
   Axis Stack let go of the drums that way, and takes and gives them back in scenes without drums.
   The rack can be measured, unlike the others: its engine (`RackEngine` in its repository) runs in Node, and its

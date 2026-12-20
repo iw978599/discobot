@@ -158,6 +158,9 @@ const REST: RackSettings = {
 // The bells' echo is three sixteenths at the scene's tempo.
 const rack = (tempo: number, set: Partial<RackSettings>, volume = 0.34) =>
   ({ [RACK_GUEST.id]: { volume, state: rackPatch({ ...REST, echo: Math.round(45000 / tempo), ...set }, 'The Sky Opens', 124) } });
+// The drums through the pad are to be as loud as they went in. Its drive, up the pad, is very steep: 0.02 of the way
+// up already lifts what is quiet five times over, so it stays at the bottom and the
+// crusher along the pad does all of it (the owner heard the first setting as aggressive and really loud: 15 dB up).
 const axis = (state: unknown, volume = 1) => ({ [AXIS_GUEST.id]: { volume, state } });
 // Its own sample, which plays only while its pad is touched: the drums are let go, and nothing is heard.
 const LET_GO = { ...axisGrit(0, 0), source: { mode: 'sample', id: null, name: null }, gate: 'touch' };
@@ -217,35 +220,35 @@ const SCENES: SongScene[] = [
     automation: { 3: { level: ramp(96, 0.4, 1.4) }, 4: { auxBSend: held(96, 0.6) } } },
   // One hand, the theme's own notes, and a long room. Axis Stack takes the drums here, where there are none.
   { id: 'sky-silence', name: 'Silence', color: 'blue', bars: 8, tempo: 60, sounds: { 2: felt, 5: wind }, lanes: { 2: louder(HALF, 0.8), 5: louder(WIND, 0.7) }, drums: none(8),
-    guests: axis(axisGrit(0.02, 0.02)), fx: { 'reverb.mix': held(STEPS, 0.5) } },
+    guests: axis(axisGrit(0.02, 0)), fx: { 'reverb.mix': held(STEPS, 0.5) } },
 
   // ---- the storm
   { id: 'sky-gathering', name: 'Gathering', color: 'pink', bars: 8, tempo: 84, tempoTo: 132, lanes: { 1: pulse(STORM), 2: high(STORM, 0.6), 3: pads(STORM, 0.7) },
     drums: climb(false).map((bar, index): Hits => ({ ...bar, kick: index < 4 ? [[0, 0.8], [3, 0.5]] : at(0.9, 0, 4, 8, 12) })),
-    guests: { ...axis(axisGrit(0.15, 0.1)), ...rack(108, { cutoff: 180, peak: 0.6, amount: 0.4, sweep: 0.4, drive: 0.3, flock: 0.35, follow: 0, spread: 1, bells: 0.2, hits: 9 }) },
+    guests: { ...axis(axisGrit(0.15, 0)), ...rack(108, { cutoff: 180, peak: 0.6, amount: 0.4, sweep: 0.4, drive: 0.3, flock: 0.35, follow: 0, spread: 1, bells: 0.2, hits: 9 }) },
     automation: { 2: { cutoff: ramp(STEPS, 300, 5000) }, 3: { level: ramp(STEPS, 0.3, 1) } }, fx: { 'reverb.mix': points(STEPS, { 0: 0.45, 127: 0.25 }) }, fxRamps: ['reverb.mix'] },
   { id: 'sky-storm', name: 'Storm', color: 'red', bars: 8, tempo: 132,
     sounds: { 4: { preset: 'builtin-lead-ms', sound: { gain: 1.3, ...glide(0.05) } }, 5: { preset: 'builtin-keys-ob', sound: { gain: 0.8, inserts: { drive: 0.3 } } } },
     lanes: { 1: gallop(STORM), 2: high(STORM, 0.6), 3: pads(STORM, 0.5), 5: stabs(STORM, 0.8),
       4: bars(8, (bar): Placed[] => (bar % 2 ? [[0, 'D5', 2, 0.9], [2, 'D#5', 2, 0.85], [4, 'D5', 8, 0.9, { slide: true }]] : [[0, 'A4', 6, 0.9], [6, 'D5', 6, 0.9], [12, 'D#5', 4, 0.9]])) }, drums: THUNDER,
-    guests: { ...axis(axisGrit(0, 0, { len: 4, pts: [[0, 0.2, 0.15], [1.5, 0.45, 0.3], [2, 0.25, 0.2], [3.5, 0.6, 0.35], [3.95, 0.2, 0.15]] }), 0.9),
+    guests: { ...axis(axisGrit(0, 0, { len: 4, pts: [[0, 0.1, 0], [1.5, 0.25, 0], [2, 0.12, 0], [3.5, 0.35, 0], [3.95, 0.1, 0]] })),
       ...rack(132, { cutoff: 520, peak: 0.65, amount: 0.65, sweep: 0.45, drive: 0.6, bass: 0.28, fall: 220, flock: 0.1, bells: 0.2, hits: 11, bright: 0.6 }) },
     drumAutomation: { snare: { tune: perStep(8, 16, (bar, step) => (step === 15 || step === 9 ? Number((((bar * 5 + step) % 7) * 0.2 - 0.6).toFixed(1)) || 0 : null)) } } },
   { id: 'sky-eye', name: 'The Eye', color: 'teal', bars: 8, tempo: 132, sounds: { 3: voices, 4: soft }, lanes: { 1: slow(MINOR), 3: pads(MINOR, 0.7), 4: louder(THEME, 0.8) },
     drums: bars(8, (bar): Hits => ({ kick: at(0.9, 0), snare: at(0.8, 8), extra1: SHAKE, ...(bar % 4 === 3 ? { snare2: [[12, 0.7], [14, 0.8]] } : {}) })),
-    guests: { ...axis(axisGrit(0.1, 0.12)), ...sings(0.35, { voices: 6, vowelOpen: 60, attack: 120, filterCutoff: 1500, contourShape: 'wave' }),
+    guests: { ...axis(axisGrit(0.1, 0)), ...sings(0.35, { voices: 6, vowelOpen: 60, attack: 120, filterCutoff: 1500, contourShape: 'wave' }),
       ...rack(132, { cutoff: 150, peak: 0.4, flock: 0.3, follow: 0.1, bells: 0.3, repeats: 0.7 }) } },
   { id: 'sky-breaks', name: 'It Breaks', color: 'red', bars: 8, tempo: 132,
     sounds: { 4: { preset: 'builtin-lead-odyssey', sound: { gain: 1.6, ...glide(0.06) } }, 5: { preset: 'builtin-keys-ob', sound: { gain: 0.8, inserts: { drive: 0.4 } } } },
     lanes: { 1: gallop(MINOR), 2: high(MINOR, 0.75), 3: pads(MINOR, 0.6), 4: THEME, 5: stabs(MINOR, 0.9) }, drums: THUNDER.map((bar): Hits => ({ ...bar, clap: at(0.7, 4, 12), openHH: at(0.4, 2, 10) })),
-    guests: { ...axis(axisGrit(0, 0, { len: 2, pts: [[0, 0.3, 0.2], [0.74, 0.3, 0.2], [0.75, 0.75, 0.4], [1, 0.35, 0.5], [1.5, 0.8, 0.3], [1.95, 0.3, 0.2]] }), 0.85),
+    guests: { ...axis(axisGrit(0, 0, { len: 2, pts: [[0, 0.15, 0], [0.74, 0.15, 0], [0.75, 0.4, 0], [1, 0.2, 0], [1.5, 0.42, 0], [1.95, 0.15, 0]] })),
       ...rack(132, { cutoff: 800, peak: 0.7, amount: 0.7, sweep: 0.5, drive: 0.8, bass: 0.28, fall: 300, flock: 0.1, bells: 0.25, hits: 13, bright: 0.7 }) },
     automation: { 2: { cutoff: held(STEPS, 6000) } }, fx: { 'phaser.mix': points(STEPS, { 0: 0, 64: 0.5, 127: 0.1 }) }, fxRamps: ['phaser.mix'] },
   // A climb on one held note, everything rising at once.
   { id: 'sky-stairs', name: 'Stairs', color: 'pink', bars: 8, tempo: 132,
     lanes: { 1: bars(8, (bar): Placed[] => [0, 3, 6, 8, 11, 14].map((step): Placed => [step, bar < 4 ? 'A1' : 'A2', 2, step % 8 === 0 ? 0.9 : 0.65])), 2: high(CLIMB, 0.75), 3: pads(CLIMB, 0.7),
       4: bars(8, (bar): Placed[] => [[0, ['A4', 'D5', 'D5', 'F5', 'E5', 'G5', 'G5', 'A5'][bar], 8, 0.8], [8, ['D5', 'E5', 'F5', 'A#5', 'G5', 'C6', 'A5', 'C#6'][bar], 8, 0.85]]) }, drums: climb(true),
-    guests: { ...axis(axisGrit(0.06, 0.06)), ...rack(132, { cutoff: 600, peak: 0.6, amount: 0.6, sweep: 0.5, drive: 0.4, flock: 0.35, follow: 0.6, bells: 0.3, hits: 15 }) },
+    guests: { ...axis(axisGrit(0.06, 0)), ...rack(132, { cutoff: 600, peak: 0.6, amount: 0.6, sweep: 0.5, drive: 0.4, flock: 0.35, follow: 0.6, bells: 0.3, hits: 15 }) },
     automation: { 2: { cutoff: ramp(STEPS, 600, 10000) }, 3: { level: ramp(STEPS, 0.4, 1.1) }, 4: { auxBSend: ramp(STEPS, 0.1, 0.9) } }, drumAutomation: { snare: { tune: ramp(STEPS, -0.6, 0.8) } },
     fx: { 'eq.low': points(STEPS, { 0: 0, 127: -12 }), 'phaser.mix': held(STEPS, 0), 'reverb.mix': points(STEPS, { 0: 0.25, 127: 0.55 }) }, fxRamps: ['eq.low', 'reverb.mix'] },
   // One bar of nothing but what is still ringing. Axis Stack gives the drums back.
