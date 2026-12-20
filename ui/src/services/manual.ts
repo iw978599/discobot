@@ -198,7 +198,7 @@ export const MANUAL: ManualSection[] = [
   {
     id: 'help-guests', title: 'Guest instruments', entries: [
       { title: 'What one is', text: 'Another creator\'s web instrument, shown as a unit of its own in the rack. It follows the tempo and the play button, and its sound goes through the mixer. Add one with **Add Guest Instrument** in the Project menu, from the list or by the address of its page.' },
-      { title: 'Another site', text: 'A guest is that site\'s page, so the browser contacts that site while the project is open. The page cannot read your projects or your account. A guest that arrives in a project or a sample song asks before it is loaded.' },
+      { title: 'Another site', text: 'A guest is that site\'s page, so the browser contacts that site while the project is open. The page cannot read your projects or your account (except Discobot Rack, which is Discobot\'s own and shares its site). A guest that arrives in a project or a sample song asks before it is loaded.' },
       { title: 'Its controls', text: 'M mutes it and Level sets how loud it is. **Sends** shows its sends to the shared effects, **Hide** folds its page away, **Reload** loads the page again and **Remove** takes it out of the project.' },
       { title: 'Per scene', text: 'Its settings, its level and its mute are kept with each scene, like a lane\'s notes.' },
       { title: 'Exports', text: 'A guest cannot be made into a file directly, so an audio export first plays the music through to record it. Guests are not in a MIDI export.' },

@@ -166,6 +166,7 @@ test('a WAV export records the guest by playing through once, and the named inst
 
   await menu(page, 'Add Guest Instrument');
   const dialog = page.getByRole('dialog', { name: 'Add a guest instrument', exact: true });
+  await expect(dialog.getByRole('group', { name: 'Discobot Rack by Discobot', exact: true }).getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
   for (const name of ['Choir', 'Logic Rhythm', 'Boolean Melody Machine', 'Tape Loop Deck', 'Pocket Mouse', 'Axis Stack', 'Drum Foundry']) {
     await expect(dialog.getByRole('group', { name: `${name} by Aaron Van Dorn`, exact: true }).getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
   }
