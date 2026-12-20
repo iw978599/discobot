@@ -255,6 +255,11 @@ test('the epic lasts fifteen minutes on four guests, and Axis Stack has the drum
   const played = song.order.map(([id]) => byId(id)), from = played.findIndex(has), to = played.findLastIndex(has);
   assert.ok(played.slice(from, to + 1).every(has), 'it has them once, from Silence to the Stairs');
   assert.deepEqual([played[from].name, drums(played[from]), played[to + 1].name, drums(played[to + 1])], ['Silence', false, 'Held Breath', false], 'taken and given back where no drum plays');
+  // Its drive lifts what is quiet many times over, so the pad is never moved up it.
+  for (const scene of scenes.filter(has)) {
+    const grit = (scene.guests![axis] as { sets: Array<{ restY: number; loop: { pts: number[][] } | null }> }).sets[1];
+    assert.ok(grit.restY === 0 && (grit.loop?.pts ?? []).every(([, x, y]) => y === 0 && x <= 0.5), `${scene.name}: the drums come back no louder than they went`);
+  }
   // The theme in D minor until the sky opens, and in D after it.
   const mode = (scene: Scene) => (scene.guests?.[choir] as { controls: { modeSelect: string } } | undefined)?.controls.modeSelect;
   const opens = played.findIndex(scene => scene.name === 'The Sky Opens');
