@@ -111,7 +111,7 @@ export async function contentHash(project: unknown): Promise<string> {
 }
 
 export function createProjectSync(deps: SyncDeps) {
-  const { store, api } = deps;
+  const { store } = deps;
   const listeners = new Set<() => void>();
   const NOTHING_SHARED = { shared: {}, offered: [], sharedByMe: {}, updates: [], ended: [] };
   let status: SyncStatus = { signedIn: false, state: 'idle', error: '', lastSyncedAt: 0, inAccount: [], browserOnly: [], problems: {}, keptBoth: [], ...NOTHING_SHARED };
@@ -177,7 +177,21 @@ export function createProjectSync(deps: SyncDeps) {
     setStatus({ inAccount: ids.filter(id => meta.projects[id]), browserOnly: ids.filter(id => !meta.projects[id] && !meta.shared[id]) });
   };
 
+  // The account's calls for one pass. Whoever is signed in can change while it runs, from Discobot Rack
+  // or another tab too (account.ts), and a call is made as whoever is signed in when it is made: so
+  // the pass stops there, or one person's projects would be sent to another's account.
+  const onlyAs = <T extends object>(username: string, calls: T): T => {
+    const check = () => { if (deps.user() !== username) throw new Error('Someone else is signed in now.'); };
+    return Object.fromEntries(Object.entries(calls).map(([name, run]) => [name, async (...args: unknown[]) => {
+      check();
+      const answer = await (run as (...args: unknown[]) => unknown)(...args);
+      check();
+      return answer;
+    }])) as T;
+  };
+
   async function pass(username: string) {
+    const api = onlyAs(username, deps.api);
     const loaded = load(username);
     const meta = loaded.meta;
     if (knownUser !== username) setStatus(remembered(meta));
@@ -305,17 +319,17 @@ export function createProjectSync(deps: SyncDeps) {
 
     const ended: string[] = [];
     let theirs: SharedProject[] | null = null;
-    if (deps.sharing) {
+    const sharing = deps.sharing && onlyAs(username, deps.sharing);
+    if (sharing) {
       try {
-        theirs = await deps.sharing.list();
+        theirs = await sharing.list();
       } catch (error) {
         // A server from before sharing existed says "not found". That means nothing is shared,
         // and it must not be read as every shared project having been taken away.
         if (!(error instanceof AccountError) || error.status !== 404) throw error;
       }
     }
-    if (deps.sharing && theirs) {
-      const sharing = deps.sharing;
+    if (sharing && theirs) {
       for (const [id, owner] of Object.entries(meta.left)) {
         try { await sharing.leave(owner, id); } catch (error) { if (!(error instanceof AccountError) || error.status !== 404) throw error; }
         delete meta.left[id];
@@ -375,8 +389,8 @@ export function createProjectSync(deps: SyncDeps) {
       try {
         await pass(username);
       } catch (error) {
-        // A session that ended is not an error to show: the account service has already signed out.
-        if (!deps.user()) { again = true; continue; }
+        // A session that ended, or became someone else's, is not an error to show: start again as it is now.
+        if (deps.user() !== username) { again = true; continue; }
         setStatus({ state: 'error', error: error instanceof Error ? error.message : 'Sync failed.' });
         return;
       }

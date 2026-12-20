@@ -1550,6 +1550,10 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
+V27. **Racks in Discobot's accounts.** Built (asked for 2026-12-19, `docs/RACK_API.md`): Discobot Rack
+   can keep racks in a Discobot account, share them and open a live room for one, and signing in
+   or out in either app counts for both. Open: putting migration 0006 and then the server live,
+   which the owner is asked about first, and the rack's own side. No list of racks in the studio.
 V26. **A lane's notes played by a guest.** Built (asked for 2026-12-19, to the contract in the
    `discobot-rack` repository): the guest protocol's `notes`. A lane's steps, chords, arpeggiator
    and live keys play a guest, heard through the lane's own level, pan and sends, or a guest only

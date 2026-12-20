@@ -146,6 +146,46 @@ test('the owner creates an account, invites a friend, and both can get back in',
   if (!onPhone(page)) await expect(page.getByRole('button', { name: /^Project: / }), 'the projects in this browser are untouched').toBeVisible();
 });
 
+test('signing in, changing account and signing out in another page of the site is noticed here', async ({ page, request }, testInfo) => {
+  const api = apiUrl(String(testInfo.project.use.baseURL));
+  const post = async (path: string, data: unknown, token?: string) => (await request.post(`${api}${path}`, { data, headers: token ? { Authorization: `Bearer ${token}` } : {} })).json();
+  const ian = await post('/signup', { username: 'Ian', password: PASSWORD, invite: 'browser-test-owner' });
+  const { code } = await post('/invites', {}, ian.token);
+  const dana = await post('/signup', { username: 'Dana', password: PASSWORD, invite: code });
+
+  // Stands in for Discobot Rack: a page of the same site that is not the studio and shares its storage.
+  const other = await page.context().newPage();
+  await other.goto('./audio-worklet.js');
+  const become = (session: { token: string; user: unknown } | null) => other.evaluate(([key, value]) => {
+    if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+  }, [SESSION_KEY, session ? JSON.stringify({ token: session.token, user: session.user }) : ''] as const);
+
+  await become(ian);
+  await more(page);
+  await expect(page.getByRole('button', { name: 'Account: Ian', exact: true })).toBeVisible();
+
+  // A question asked as Ian is still on its way when Dana signs in there, and is then refused.
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/me', async route => { await held; await route.continue(); });
+  const asked = page.waitForRequest(sent => sent.url() === `${api}/me` && sent.method() === 'GET');
+  const dialog = await openAccount(page);
+  await asked;
+  await become(dana);
+  await expect(dialog).toContainText('Signed in as Dana');
+  await post('/signout', {}, ian.token);
+  const answered = page.waitForResponse(response => response.url() === `${api}/me` && response.status() === 401);
+  release();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(dialog, 'the refusal was of Ian, not of Dana').toContainText('Signed in as Dana');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null')?.token, SESSION_KEY)).toBe(dana.token);
+
+  await become(null);
+  await expect(dialog.getByRole('tab', { name: 'Create Account', exact: true })).toBeVisible();
+  await expect(dialog).not.toContainText('Signed in as');
+});
+
 test('a signed-out visit never contacts the account server, and the app works when it is down', async ({ page }, testInfo) => {
   const api = apiUrl(String(testInfo.project.use.baseURL));
   const apiRequests: string[] = [];
