@@ -32,7 +32,7 @@ Status: proposed, nothing built. Written 2026-10-08; stage 3 revised the same da
   are kept in the account and follow it to other browsers. Projects that were
   in the browser before signing in are added by hand. A project changed in
   two browsers is kept twice. An account holds up to 100 projects of up to
-  400 KB each. Sync runs a few seconds after an edit, when the page comes
+  400 KB each (1.5 MB since 2026-12-20). Sync runs a few seconds after an edit, when the page comes
   back into view, every two minutes, and from a Sync Now button.
 - **Stage 3, step 4 (public pages): built.** A signed-in user can
   publish a song and get a short link; anyone can open it, listen and keep a

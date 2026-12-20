@@ -30,7 +30,10 @@ export const MAX_FAILURES = 8;
 export const FAILURE_WINDOW_MS = 15 * 60_000;
 export const MAX_OPEN_INVITES = 50;
 export const MAX_PROJECTS = 100;
-export const MAX_PROJECT_BYTES = 400_000;
+// In characters of JSON. A fifteen-minute song of 25 scenes is about 1,050,000 (asked for 2026-12-20).
+export const MAX_PROJECT_BYTES = 1_500_000;
+// The database holds at most 2,000,000 bytes in a row, and a character can be more than one.
+export const MAX_ROW_BYTES = 1_900_000;
 export const MAX_RACKS = 100;
 export const MAX_RACK_BYTES = 400_000;
 export const MAX_SONGS = 50;
@@ -42,10 +45,19 @@ class Refusal extends Error {
   constructor(readonly status: number, message: string) { super(message); }
 }
 
+const tooLong = (data: string, most: number) => data.length > most || new TextEncoder().encode(data).length > MAX_ROW_BYTES;
+
 const json = (status: number, body: unknown, headers: HeadersInit = {}) => new Response(JSON.stringify(body), {
   status,
   headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers },
 });
+
+// An answer holding something stored as JSON, put in as the text it is: a large project is not worth reading
+// and writing out again on a plan that counts the milliseconds.
+const withStored = (answer: Record<string, unknown>, key: string, stored: string) => {
+  const response = json(200, null);
+  return new Response(`${JSON.stringify(answer).slice(0, -1)},${JSON.stringify(key)}:${stored}}`, { status: 200, headers: response.headers });
+};
 
 async function readBody(request: Request, limit = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   const text = await request.text();
@@ -246,7 +258,7 @@ async function savedContents(request: Request, kind: Kind) {
   const name = text(body.name).trim().slice(0, 60);
   if (!name || !contents || typeof contents !== 'object' || Array.isArray(contents) || !kind.valid(contents as Record<string, unknown>)) throw new Refusal(400, kind.invalid);
   const data = JSON.stringify(contents);
-  if (data.length > kind.bytes) throw new Refusal(413, kind.tooLarge);
+  if (tooLong(data, kind.bytes)) throw new Refusal(413, kind.tooLarge);
   return { name, data, base: revisionOf(body.baseRevision) };
 }
 
@@ -299,7 +311,7 @@ async function kept(kind: Kind, request: Request, env: Env, now: number, rest: s
 
   if (method === 'GET' && !action) {
     if (!row || row.deleted === 1) throw new Refusal(404, `That ${word} is not in your account.`);
-    return json(200, { id: row.id, name: row.name, revision: row.revision, updatedAt: row.updated_at, [word]: JSON.parse(row.data) });
+    return withStored({ id: row.id, name: row.name, revision: row.revision, updatedAt: row.updated_at }, word, row.data);
   }
 
   if (method === 'POST' && action) {
@@ -361,7 +373,7 @@ async function shared(kind: Kind, request: Request, env: Env, now: number, rest:
   ).bind(user.id, ownerName.toLowerCase().slice(0, 40), id).first<KeptRow>();
   if (!row) throw new Refusal(404, notShared(kind));
 
-  if (method === 'GET' && !action) return json(200, { id: row.id, name: row.name, revision: row.revision, updatedAt: row.updated_at, [word]: JSON.parse(row.data) });
+  if (method === 'GET' && !action) return withStored({ id: row.id, name: row.name, revision: row.revision, updatedAt: row.updated_at }, word, row.data);
 
   if (method === 'POST' && action) {
     await env.DB.prepare(`DELETE FROM ${shares} WHERE owner_id = ? AND ${shareId} = ? AND member_id = ?`).bind(row.owner, id, user.id).run();
@@ -395,7 +407,7 @@ async function songs(request: Request, env: Env, now: number, rest: string): Pro
     if (!SONG_CODE.test(code)) throw new Refusal(404, 'That song was not found. It may have been unpublished.');
     const song = await env.DB.prepare('SELECT songs.title, songs.updated_at, songs.data, songs.description, users.username FROM songs JOIN users ON users.id = songs.owner_id WHERE songs.code = ?').bind(code).first<{ title: string; updated_at: number; data: string; description: string | null; username: string }>();
     if (!song) throw new Refusal(404, 'That song was not found. It may have been unpublished.');
-    return json(200, { title: song.title, author: song.username, updatedAt: song.updated_at, ...(song.description ? { description: song.description } : {}), project: JSON.parse(song.data) });
+    return withStored({ title: song.title, author: song.username, updatedAt: song.updated_at, ...(song.description ? { description: song.description } : {}) }, 'project', song.data);
   }
 
   const { user } = await sessionUser(env, request, now);
@@ -443,7 +455,7 @@ async function songs(request: Request, env: Env, now: number, rest: string): Pro
     const project = body.project, projectId = text(body.projectId), title = text(body.title).trim().slice(0, 60);
     if (!title || !KEPT_ID.test(projectId) || !project || typeof project !== 'object' || Array.isArray(project) || (project as { format?: unknown }).format !== 'discobot-project') throw new Refusal(400, 'That is not a Discobot project.');
     const data = JSON.stringify(project);
-    if (data.length > MAX_PROJECT_BYTES) throw new Refusal(413, 'This project is too large to publish.');
+    if (tooLong(data, MAX_PROJECT_BYTES)) throw new Refusal(413, 'This project is too large to publish.');
     // Without a description in the request the song keeps the one it has.
     const hasDescription = 'description' in body;
     if (hasDescription && typeof body.description !== 'string') throw new Refusal(400, 'A description is text.');

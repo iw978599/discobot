@@ -91,6 +91,6 @@ address. It is open to the rack's owner and the people it is shared with. Refusa
 
 The rules are those of a project's session, in `server/src/live.ts`, whose opening comment lists the
 messages: `op`, `replace`, `state`, `presence` and `transport` are passed on, and `welcome`, `join`, `leave`
-and `send-state` are the room's own. A message is at most 600,000 characters. `?was=<member id>` in the
+and `send-state` are the room's own. A message is at most 1,700,000 characters. `?was=<member id>` in the
 address, from a browser coming back, closes its earlier connection. The room keeps nothing. A rack's room is
 never a project's.

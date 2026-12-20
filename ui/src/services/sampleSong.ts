@@ -48,8 +48,9 @@ export interface SongScene {
   // level, with the lane's pan, sends and duck, and a sound laid over that.
   sounds?: Partial<Record<Lanes, SceneSound>>;
   // each guest's settings, level and mute in this scene, by the song's id for it; a guest the scene
-  // does not name is muted in it. The settings are the guest's own, and only it reads them.
-  guests?: Record<string, { state?: unknown; volume?: number }>;
+  // does not name is muted in it and carries on with the settings it had; one named as muted is silent and given its
+  // settings all the same, as to have it let go of a voice. The settings are the guest's own, and only it reads them.
+  guests?: Record<string, { state?: unknown; volume?: number; muted?: boolean }>;
   // a drum's settings that move through the scene, a value or nothing for every step of its drum
   // grid (bars times the bar's sixteenths): a hit on a step with a value plays with it in place of
   // the drum's own setting
@@ -268,7 +269,7 @@ export function buildSampleSong(file: unknown, sounds: Sound[], song: SampleSong
     ...(scene.sounds ? { sounds: Object.fromEntries(Object.entries(scene.sounds).map(([id, entry]) => [id, ownSound(entry!, song.lanes[Number(id) - 1])])) } : {}),
     // Every scene says each guest's level and mute, for the same reason.
     ...(song.guests?.length ? {
-      guestMix: Object.fromEntries(song.guests.map(guest => [guest.id, { volume: scene.guests?.[guest.id]?.volume ?? 0, muted: !scene.guests?.[guest.id] }])),
+      guestMix: Object.fromEntries(song.guests.map(guest => [guest.id, { volume: scene.guests?.[guest.id]?.volume ?? 0, muted: !scene.guests?.[guest.id] || scene.guests[guest.id].muted === true }])),
       ...(song.guests.some(guest => scene.guests?.[guest.id]?.state !== undefined)
         ? { guests: Object.fromEntries(song.guests.filter(guest => scene.guests?.[guest.id]?.state !== undefined).map(guest => [guest.id, scene.guests![guest.id].state])) } : {}),
     } : {}),

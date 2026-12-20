@@ -26,6 +26,8 @@ export interface RackSettings {
   flock: number; follow: number; spread: number;
   // how loud the bells are, how many of sixteen steps they strike, how bright, and how long the echo goes on
   bells: number; hits: number; turn: number; bright: number; repeats: number;
+  // the bells' eight notes in semitones from C4, and the echo's time in milliseconds: absent, Copper Meridian's
+  notes?: number[]; echo?: number;
 }
 
 type Knobs = Record<string, number>;
@@ -42,11 +44,11 @@ const CABLES: Array<[from: string, to: string]> = [
   ['bell-amp.out', 'echo.in'], ['echo.out', 'across.in'], ['wander.out', 'across.move'], ['across.left', 'bell-out.left'], ['across.right', 'bell-out.right'],
 ];
 
-export function rackPatch(set: RackSettings) {
+export function rackPatch(set: RackSettings, name = 'Copper Meridian', tempo = 116) {
   const module = (id: string, type: string, row: number, knobs: Knobs = {}, data?: unknown) => ({ id, type, row, knobs, ...(data === undefined ? {} : { data }) });
   const end = (text: string) => { const [id, jack] = text.split('.'); return { module: id, jack }; };
   return {
-    version: 1, name: 'Copper Meridian', tempo: 116, volume: 0.8, seed: 7,
+    version: 1, name, tempo, volume: 0.8, seed: 7,
     modules: [
       module('bass-lane', 'discobot-lane', 0, { lane: 0, mode: 0 }),
       module('saw', 'oscillator', 0, { shape: 0.72 }), module('pulse', 'oscillator', 0, { shape: 1, tune: 0.07 }), module('pair', 'mixer', 0, { level1: 0.7, level2: 0.45 }),
@@ -57,10 +59,10 @@ export function rackPatch(set: RackSettings) {
       module('choir-lane', 'discobot-lane', 2, { lane: 2, mode: 1 }),
       module('swell', 'envelope', 2, { attack: 1200, decay: 2000, sustain: 0.7, release: 2500 }), module('flock', 'flock', 2, { follow: set.follow, spread: set.spread, speed: 0.25 }),
       module('flock-left', 'amplifier', 2), module('flock-right', 'amplifier', 2), module('flock-out', 'output', 2, { volume: set.flock }),
-      module('ring', 'euclid', 3, { steps: 16, hits: set.hits, turn: set.turn }), module('tune', 'sequencer', 3, { steps: 8 }, { steps: BELL_NOTES.map(note => ({ volts: note / 12, on: true })) }),
+      module('ring', 'euclid', 3, { steps: 16, hits: set.hits, turn: set.turn }), module('tune', 'sequencer', 3, { steps: 8 }, { steps: (set.notes ?? BELL_NOTES).map(note => ({ volts: note / 12, on: true })) }),
       module('bell', 'fm-pair', 3, { ratio: 3.5, depth: set.bright }), module('bell-env', 'envelope', 3, { attack: 1, decay: 600, sustain: 0, release: 500 }), module('bell-amp', 'amplifier', 3),
       // Three sixteenths at 116 BPM.
-      module('echo', 'tape-echo', 3, { time: 388, repeats: set.repeats, wow: 0.25, mix: 0.4 }),
+      module('echo', 'tape-echo', 3, { time: set.echo ?? 388, repeats: set.repeats, wow: 0.25, mix: 0.4 }),
       module('wander', 'lfo', 3, { rate: 0.11, shape: 1 }), module('across', 'panner', 3, { amount: 0.6 }), module('bell-out', 'output', 3, { volume: set.bells }),
     ],
     cables: CABLES.map(([from, to], index) => ({ id: `c${index + 1}`, from: end(from), to: end(to) })),

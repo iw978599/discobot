@@ -104,7 +104,7 @@ other person last was.
    - Known limits: someone else's undo forgets your own undo steps (the whole project is put in
      place); an edit made in a scene that is gone when it arrives is dropped; edits made while
      disconnected are replaced by the session's project on joining again (a version is kept); a
-     project over the room's 600,000-character message limit cannot be sent, and the session ends.
+     project over the room's 1,700,000-character message limit cannot be sent, and the session ends.
      There is nothing on screen yet that says a session is on; that is stage 4.
 3. The transport. **Done.** As built: a play is a moment on the sender's clock and a tick, with the play
    mode, song entry and count-in; each browser measures the others' clocks through the room (the
