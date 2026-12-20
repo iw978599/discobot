@@ -20,7 +20,8 @@
 export interface Member { id: string; user: string; colour: number; since: number }
 export interface Peer extends Member { send(text: string): void }
 
-export const MAX_MESSAGE = 600_000;
+// Room for the largest project an account holds (MAX_PROJECT_BYTES) and what goes round it.
+export const MAX_MESSAGE = 1_700_000;
 export const COLOURS = 8;
 const RELAYED = new Set(['op', 'replace', 'state', 'presence', 'transport']);
 

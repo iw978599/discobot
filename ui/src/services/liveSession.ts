@@ -78,7 +78,7 @@ export const BATCH_MS = 40;
 // How long someone joining waits for the project before going on with their own copy.
 export const JOIN_WAIT_MS = 10_000;
 // The room's own limit (MAX_MESSAGE in server/src/live.ts).
-const MAX_MESSAGE = 600_000;
+const MAX_MESSAGE = 1_700_000;
 // Each person's clock is measured against the others' by this many round trips through the room.
 export const CLOCK_PINGS = 3;
 const CLOCK_GAP_MS = 250;

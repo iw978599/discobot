@@ -13,8 +13,9 @@ people have published
   90 days out.
 - **Invite codes:** the code, who made it, and who used it.
 - **Projects:** id, owner, name, revision number, last-changed time, and the
-  project itself in the project-file format. Up to 100 per account, 400 KB
-  each. A deleted project leaves a marker with no contents, so other browsers
+  project itself in the project-file format. Up to 100 per account,
+  1,500,000 characters each (400,000 until 2026-12-20; the database holds 2 MB in
+  a row). A deleted project leaves a marker with no contents, so other browsers
   learn it was deleted. Deleting the account deletes all of them. Also which
   account saved it last.
 - **Sharing:** which account shared which project with which other account,

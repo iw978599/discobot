@@ -183,10 +183,10 @@ test('every sample song moves a drum by automation in at least one scene, and th
   }
 });
 
-test('four songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
+test('five songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
   const { FEATURED_GUESTS } = await import('../src/services/guests.ts');
   const withGuests = SAMPLE_SONGS.filter(song => song.guests?.length);
-  assert.deepEqual(withGuests.map(song => song.id), ['glass-arithmetic', 'copper-meridian', 'cathedral', 'silver-satellite']);
+  assert.deepEqual(withGuests.map(song => song.id), ['glass-arithmetic', 'copper-meridian', 'the-sky-opens', 'cathedral', 'silver-satellite']);
   for (const song of withGuests) {
     const made = await service();
     assert.deepEqual((await made.importProject(build(made, song))).ok, true);
@@ -237,6 +237,29 @@ test('the math rock song loops its guitars at lengths the bar does not divide by
   const scenes = made.getScenes().scenes as Scene[];
   assert.deepEqual(scenes.map(scene => scene.signature), ['7/8', '7/8', '5/4', '7/8', undefined, '7/8']);
   assert.deepEqual(scenes[1].laneLoops, { 2: 10, 3: 12 }, 'ten and twelve against a bar of fourteen');
+});
+
+test('the epic lasts fifteen minutes on four guests, and Axis Stack has the drums for the storm alone', async () => {
+  const song = SAMPLE_SONGS.find(entry => entry.id === 'the-sky-opens')!;
+  const made = await service();
+  assert.equal((await made.importProject(build(made, song))).ok, true);
+  const state = made.snapshot(), scenes = made.getScenes().scenes as Scene[], byId = (id: string) => scenes.find(scene => scene.id === id)!;
+  const seconds = songSeconds(state.song, id => sceneBars(byId(id)), song.tempo, id => byId(id).signature ?? '4/4', id => byId(id));
+  assert.ok(Math.abs(seconds - 900) < 5, `fifteen minutes: ${Math.round(seconds)} seconds`);
+  assert.deepEqual(state.guests.map(guest => guest.name).sort(), ['Axis Stack', 'Choir', 'Discobot Rack', 'Logic Rhythm']);
+  const axis = state.guests.find(guest => guest.name === 'Axis Stack')!.id, choir = state.guests.find(guest => guest.name === 'Choir')!.id;
+  const has = (scene: Scene) => (scene.guests![axis] as { source: { mode: string } }).source.mode === 'discobot';
+  const drums = (scene: Scene) => Object.values(scene.drums).some(track => track!.steps.some(Boolean));
+  assert.ok(scenes.every(scene => scene.guests?.[axis]), 'every scene says whether it has them, so playing from anywhere is right');
+  for (const scene of scenes) assert.equal(!scene.guestMix![axis].muted, has(scene), `${scene.name}: heard exactly while it has the drums`);
+  const played = song.order.map(([id]) => byId(id)), from = played.findIndex(has), to = played.findLastIndex(has);
+  assert.ok(played.slice(from, to + 1).every(has), 'it has them once, from Silence to the Stairs');
+  assert.deepEqual([played[from].name, drums(played[from]), played[to + 1].name, drums(played[to + 1])], ['Silence', false, 'Held Breath', false], 'taken and given back where no drum plays');
+  // The theme in D minor until the sky opens, and in D after it.
+  const mode = (scene: Scene) => (scene.guests?.[choir] as { controls: { modeSelect: string } } | undefined)?.controls.modeSelect;
+  const opens = played.findIndex(scene => scene.name === 'The Sky Opens');
+  assert.deepEqual([...new Set(played.slice(0, opens).map(mode).filter(Boolean))], ['minor']);
+  assert.deepEqual([...new Set(played.slice(opens).map(mode).filter(Boolean))], ['major']);
 });
 
 test('the Berlin school song has Discobot Rack play its bass and hear its choir, on one patch whose knobs alone change', async () => {

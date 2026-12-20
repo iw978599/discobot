@@ -1550,6 +1550,11 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
+V31. **Larger projects in an account.** Done in the code (asked for 2026-12-20): 1,500,000 characters, from
+   400,000, for a project, a published song and a live session's copy of one. The server is updated by hand.
+V30. **An epic.** Done (asked for 2026-12-20): The Sky Opens, fifteen minutes, 25 scenes and four guests. Not
+   verified by ear. It is past the eight minutes a Song WAV can be, so it is kept with Record Session; and a
+   published copy of it cannot be played on its page, which renders it first.
 V29. **Mute and solo for the whole kit.** Done (asked for 2026-12-20): M and S beside the drums' name, on
    the mixer's All strip with the kit's level, and on the desk's track lists; kept with each scene.
 V28. **A song for the rack.** Done (asked for 2026-12-19): Copper Meridian, Berlin school in E minor,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FAILURE_WINDOW_MS, MAX_FAILURES, SESSION_DAYS, handle, type Env } from '../src/index.ts';
+import { FAILURE_WINDOW_MS, MAX_FAILURES, MAX_PROJECT_BYTES, SESSION_DAYS, handle, type Env } from '../src/index.ts';
 import { createLocalDatabase } from '../src/localDatabase.ts';
 import { checkPassword, checkUsername } from '../src/rules.ts';
 import { hashPassword, newInviteCode, newRecoveryCode, verifyPassword } from '../src/secrets.ts';
@@ -227,7 +227,7 @@ test('a published song opens for anyone by its short code, and only its publishe
   assert.equal((await call('POST', '/songs', { projectId, title: 'Night Drive', project })).status, 401, 'publishing needs an account');
   assert.equal((await call('POST', '/songs', { projectId, title: 'Night Drive', project: { format: 'other' } }, friend.token)).status, 400);
   assert.equal((await call('POST', '/songs', { projectId: 'nope', title: 'Night Drive', project }, friend.token)).status, 400);
-  assert.equal((await call('POST', '/songs', { projectId, title: 'Huge', project: { ...project, filler: 'x'.repeat(400_001) } }, friend.token)).status, 413);
+  assert.equal((await call('POST', '/songs', { projectId, title: 'Huge', project: { ...project, filler: 'x'.repeat(MAX_PROJECT_BYTES + 1) } }, friend.token)).status, 413);
 
   const published = await call('POST', '/songs', { projectId, title: 'Night Drive', project }, friend.token);
   assert.equal(published.status, 201);

@@ -6,7 +6,7 @@ import { AccountError, type ProjectsApi } from '../src/services/account.ts';
 import { createProjectSync } from '../src/services/projectSync.ts';
 import { DRUM_INSTRUMENTS } from '../src/services/drumKits.ts';
 import { createDefaultSynthParameters } from '../../engine/src/synth/voiceParams.ts';
-import { MAX_PROJECTS, handle, type Env } from '../../server/src/index.ts';
+import { MAX_PROJECTS, MAX_PROJECT_BYTES, handle, type Env } from '../../server/src/index.ts';
 import { createLocalDatabase } from '../../server/src/localDatabase.ts';
 import type { DrumState, EffectsLoopState } from '../src/types.ts';
 
@@ -334,7 +334,7 @@ test('the account only gives projects to their owner, and enforces its limits', 
   assert.equal((await remote.raw('PUT', `/projects/${id}`, { name: 'Stale', baseRevision: 0, project: file }, remote.owner.token)).status, 409);
   await assert.rejects(remote.raw('PUT', `/projects/${id}`, { name: 'Bad', baseRevision: 1, project: { format: 'something-else' } }, remote.owner.token), { status: 400 });
   await assert.rejects(remote.raw('PUT', '/projects/not-an-id', { name: 'Bad', baseRevision: 0, project: file }, remote.owner.token), { status: 404 });
-  await assert.rejects(remote.raw('PUT', `/projects/${id}`, { name: 'Huge', baseRevision: 1, project: { format: 'discobot-project', filler: 'x'.repeat(400_001) } }, remote.owner.token), { status: 413 });
+  await assert.rejects(remote.raw('PUT', `/projects/${id}`, { name: 'Huge', baseRevision: 1, project: { format: 'discobot-project', filler: 'x'.repeat(MAX_PROJECT_BYTES + 1) } }, remote.owner.token), { status: 413 });
 
   for (let count = 1; count < MAX_PROJECTS; count++) {
     await remote.raw('PUT', `/projects/${crypto.randomUUID()}`, { name: `Filler ${count}`, baseRevision: 0, project: { format: 'discobot-project' } }, friend);
