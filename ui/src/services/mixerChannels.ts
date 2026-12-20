@@ -1,7 +1,8 @@
-import type { AuxBus, DrumRow, DrumState, EffectsLoopState, SynthModelId, SynthParameters } from '../types';
+import type { AuxBus, DrumRow, DrumState, EffectsLoopState, MuteFlags, SynthModelId, SynthParameters } from '../types';
 import { auxBuses } from './auxSettings';
 import { getSynthModelDefinition } from '../synthModels';
 import { shownDrumRows } from './drumKits';
+import { KIT_OPEN } from './kitMix';
 import { LANE_IDS, laneName, laneSound } from './lanes';
 import { guestOrigin, type Guest } from './guests';
 import type { AudioTrack } from './audioTracks';
@@ -18,6 +19,8 @@ export interface MixerChannels {
   lanes: MixerLane[];
   drums: MixerDrum[];
   drumMaster: number;
+  // The whole kit's own mute and solo.
+  kit: MuteFlags;
   guests: MixerGuest[];
   // The audio tracks on the timeline.
   tracks: MixerTrack[];
@@ -34,6 +37,7 @@ export interface MixerSource {
   synths: Array<{ id: number; name?: string; preset?: string; synthModelId: SynthModelId; synthParams: Pick<SynthParameters, 'gain' | 'pan' | 'engine' | 'surge'> | null; muted?: boolean; solo?: boolean }>;
   drumState: DrumState;
   drumMasterVolume: number;
+  kitMix?: MuteFlags;
   guests: Array<Pick<Guest, 'id' | 'url' | 'name' | 'volume' | 'muted'>>;
   audioTracks?: Array<Pick<AudioTrack, 'id' | 'name' | 'volume' | 'pan' | 'muted' | 'solo'>>;
   effectsLoop: Pick<EffectsLoopState, 'returns' | 'aux'>;
@@ -56,6 +60,7 @@ export function mixerChannels(source: MixerSource): MixerChannels {
       return { id, volume: track.settings.volume, pan: track.settings.pan ?? 0, muted: Boolean(track.muted), solo: Boolean(track.solo) };
     }),
     drumMaster: source.drumMasterVolume,
+    kit: source.kitMix ?? KIT_OPEN,
     guests: source.guests.map(guest => ({ id: guest.id, name: guest.name || guestOrigin(guest.url) || 'Guest', volume: guest.volume, muted: Boolean(guest.muted) })),
     tracks: (source.audioTracks ?? []).map(track => ({ id: track.id, name: track.name, volume: track.volume, pan: track.pan ?? 0, muted: Boolean(track.muted), solo: Boolean(track.solo) })),
     returns: { synth: source.effectsLoop.returns.synth, drums: source.effectsLoop.returns.drums },

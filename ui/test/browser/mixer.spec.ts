@@ -153,6 +153,17 @@ test('a control on the mixer and the knob it mirrors show the same value, and ch
   await expect(button(page, 'Mixer Synth 3 solo')).toHaveAttribute('aria-pressed', 'false');
 
   // The drums as a whole.
+  // The whole kit's mute and solo, here and on the drums, and each drum's own left alone.
+  for (const part of ['mute', 'solo']) {
+    const plate = button(page, `${part === 'mute' ? 'Mute' : 'Solo'} Drums`);
+    await button(page, `Mixer Drums master ${part}`).click();
+    await expect(plate).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(async () => (await stored(page)).drumKitMix).toEqual({ muted: part === 'mute', solo: part === 'solo' });
+    expect((await stored(page)).drumState.kick.muted).toBe(false);
+    await plate.click();
+    await expect(button(page, `Mixer Drums master ${part}`)).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => (await stored(page)).drumKitMix).toBeUndefined();
+  }
   await set(page, 'Mixer Drums master volume', '55%');
   await expect(figure(page, 'Master')).toHaveValue('55%');
   await expect.poll(async () => (await stored(page)).drumMasterVolume).toBeCloseTo(0.55, 5);

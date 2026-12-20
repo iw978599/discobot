@@ -1,6 +1,7 @@
 // Notes played and recorded: from the on-screen keys, the computer keyboard and MIDI devices,
 // with the arpeggiator, record timing, held lengths, Learn, pads and each device's place. Split out
 // of useStudio.tsx.
+import { drumHeard, laneHeard } from '../services/unitActivity';
 import { useCallback, useEffect, useRef } from 'react';
 import { scaleLock, toScale } from '../services/scaleLock';
 import { liveJam } from '../services/liveSession';
@@ -37,7 +38,7 @@ export interface StudioNotesNeeds {
 }
 
 export function useStudioNotes(core: StudioCore, needs: StudioNotesNeeds) {
-  const { engine, synthsRef, setSynths, quantizeRef, transportRef, signatureOfRef, currentSceneIdRef, recordHeldRef, midiChordRef, recordingRef, synthAudio, liveArpRef, browserMutedRef, effectsLoopRef, globalTempo, synths, selectedSynthId, liveLanesRef, midiHeldRef, midiDestinationsRef, setMidiDestinations, midiInChannelsRef, selectedSynthIdRef, midiLearnRef, setMidiTies, setMidiLearn, midiTiesRef, applyParamTargetRef, midiPadLearnRef, midiPadsRef, setMidiPads, setMidiPadLearn, drumStateRef, drumAudio, midiModeRef, globalTempoRef, midiFollowClockRef, externalTempoRef, setExternalTempo, handleGlobalPlayStopRef } = core;
+  const { kitMixRef, engine, synthsRef, setSynths, quantizeRef, transportRef, signatureOfRef, currentSceneIdRef, recordHeldRef, midiChordRef, recordingRef, synthAudio, liveArpRef, browserMutedRef, effectsLoopRef, globalTempo, synths, selectedSynthId, liveLanesRef, midiHeldRef, midiDestinationsRef, setMidiDestinations, midiInChannelsRef, selectedSynthIdRef, midiLearnRef, setMidiTies, setMidiLearn, midiTiesRef, applyParamTargetRef, midiPadLearnRef, midiPadsRef, setMidiPads, setMidiPadLearn, drumStateRef, drumAudio, midiModeRef, globalTempoRef, midiFollowClockRef, externalTempoRef, setExternalTempo, handleGlobalPlayStopRef } = core;
   const clockFollowerRef = useRef(createClockFollower());
   // Each controller's sustain pedal, and the keys it is keeping sounding (midiHeldRef's keys).
   const sustainRef = useRef(new MidiSustain());
@@ -139,7 +140,7 @@ ${note}`, { synthId, note, step: at.step, ticks });
     lockedKeysRef.current.set(`${synthId}:${pressed}`, note);
     const synth = synthsRef.current.find(s => s.id === synthId);
     if (!synth?.synthParams) return;
-    if (synth.muted || (synthsRef.current.some(s => s.solo) && !synth.solo)) return;
+    if (!laneHeard(synthsRef.current, synthId, kitMixRef.current)) return;
     played({ kind: 'note', lane: synthId, note, velocity: 1, on: true });
     // Recording: the note goes where it was played in the bar, not on the selected step. It is
     // taken before the sound starts, so starting audio cannot make it late.
@@ -306,8 +307,7 @@ ${note}`, { synthId, note, step: at.step, ticks });
       if (!instrument || !drums[instrument]) return;
       const velocity = Math.max(0.05, message.velocity / 127);
       played({ kind: 'hit', drum: instrument, velocity }, drums[instrument].settings);
-      const silenced = drums[instrument].muted || (Object.values(drums).some(track => track.solo) && !drums[instrument].solo);
-      if (!silenced) void drumAudio.playDrumHit(instrument, drums[instrument].settings, velocity);
+      if (drumHeard(drums, instrument, kitMixRef.current)) void drumAudio.playDrumHit(instrument, drums[instrument].settings, velocity);
       const transport = transportRef.current;
       if (midiModeRef.current === 'record' && transport?.running && playhead.get('drums') >= 0) {
         // On the step the player is hearing, as a recorded note is: the scheduler is ahead of that.
@@ -332,7 +332,7 @@ ${note}`, { synthId, note, step: at.step, ticks });
     const laneId = laneOf();
     const targetSynth = laneId === null ? undefined : synthSnapshot.find(s => s.id === laneId);
     if (!targetSynth) return;
-    if (targetSynth.muted || (synthSnapshot.some(s => s.solo) && !targetSynth.solo)) return;
+    if (!laneHeard(synthSnapshot, targetSynth.id, kitMixRef.current)) return;
 
     const velocity = message.velocity / 127;
     const mode = midiModeRef.current;
@@ -386,7 +386,7 @@ ${note}`, { synthId, note, step: at.step, ticks });
     }
     if (played.kind === 'hit') {
       const drums = drumStateRef.current, track = drums[played.drum];
-      if (!track || track.muted || (Object.values(drums).some(entry => entry.solo) && !track.solo)) return;
+      if (!track || !drumHeard(drums, played.drum, kitMixRef.current)) return;
       void drumAudio.playDrumHit(played.drum, track.settings, Math.max(0.05, played.velocity), context.currentTime + wait);
       return;
     }
@@ -403,7 +403,7 @@ ${note}`, { synthId, note, step: at.step, ticks });
       if (held > 0) setTimeout(release, held * 1000); else release();
       return;
     }
-    if (!lane?.synthParams || lane.muted || (synthsRef.current.some(entry => entry.solo) && !lane.solo)) return;
+    if (!lane?.synthParams || !laneHeard(synthsRef.current, lane.id, kitMixRef.current)) return;
     jamHeldRef.current.set(key, wait);
     if (lane.synthParams.arpeggiator.enabled) {
       const press = () => liveArpRef.current!.press(lane.id, played.note, played.velocity, arpLane(lane.id));

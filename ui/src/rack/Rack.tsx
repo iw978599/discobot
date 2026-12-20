@@ -139,10 +139,10 @@ export default function Rack({ studio }: { studio: Studio }) {
 
   // The mixer is handed the levels it shows, already gathered, and the same object for as long as
   // none of them changes: the lanes and the drums are new objects after every note and step.
-  const { synths, drumState, drumMasterVolume, guests, audioTracks, effectsLoop, browserVolume, laneOrder } = studio;
+  const { synths, drumState, drumMasterVolume, kitMix, guests, audioTracks, effectsLoop, browserVolume, laneOrder } = studio;
   const levels = useMemo(
-    () => mixerChannels({ synths, drumState, drumMasterVolume, guests, audioTracks, effectsLoop, browserVolume, laneOrder }),
-    [synths, drumState, drumMasterVolume, guests, audioTracks, effectsLoop, browserVolume, laneOrder],
+    () => mixerChannels({ synths, drumState, drumMasterVolume, kitMix, guests, audioTracks, effectsLoop, browserVolume, laneOrder }),
+    [synths, drumState, drumMasterVolume, kitMix, guests, audioTracks, effectsLoop, browserVolume, laneOrder],
   );
   const mixer = useRef(levels);
   // What the effects knobs follow while the song plays: the open scene's automation, and in Song mode the
@@ -505,6 +505,8 @@ export default function Rack({ studio }: { studio: Studio }) {
             onMuteLane={(id, muted) => { void studio.handleSynthMixChange(id, { muted }); }}
             onSoloLane={(id, solo) => { void studio.handleSynthMixChange(id, { solo }); }}
             onMuteDrums={studio.handleDrumMuteAll}
+            onSoloDrums={studio.handleDrumKitSolo}
+            kitMix={studio.kitMix}
             view={deskView}
             onView={setDeskView}
             songView={deskView === 'song' ? <DeskSong studio={studio} track={deskTrack} view={deskView} onView={setDeskView} onShow={showTrack} /> : null}
@@ -579,6 +581,7 @@ export default function Rack({ studio }: { studio: Studio }) {
           onShow={show}
           onMuteLane={(id, muted) => { void studio.handleSynthMixChange(id, { muted }); }}
           onMuteDrums={studio.handleDrumMuteAll}
+          kitMix={studio.kitMix}
         />
       )}
 

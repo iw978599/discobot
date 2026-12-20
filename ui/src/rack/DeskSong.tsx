@@ -45,7 +45,7 @@ const percent = (value: number, total: number) => `${(100 * value) / total}%`;
 // trimming, the fades and the dragging. The playing bar is lit from `songPosition`, which changes a
 // bar at a time, so nothing here renders for a step.
 export default function DeskSong({ studio, track, view, onView, onShow }: DeskSongProps) {
-  const { song, scenes, audioTracks, songPosition, globalTempo, synths, drumState, guests, currentSceneId, laneOrder } = studio;
+  const { song, scenes, audioTracks, songPosition, globalTempo, synths, drumState, kitMix, guests, currentSceneId, laneOrder } = studio;
   const lengthOf = sceneLengthIn(studio.sceneInfo), signatureOf = sceneSignatureIn(studio.sceneInfo), tempoOf = sceneTempoIn(studio.sceneInfo);
   const [selected, setSelected] = useState<string | null>(null);
   const layout = useMemo(
@@ -62,13 +62,13 @@ export default function DeskSong({ studio, track, view, onView, onShow }: DeskSo
     const used = new Map<string, Scene>();
     layout.entries.forEach((entry) => {
       const scene = scenes.find(item => item.id === entry.sceneId);
-      if (scene) used.set(entry.sceneId, entry.sceneId === currentSceneId ? liveSceneOf(scene, synths, drumState, guests) : scene);
+      if (scene) used.set(entry.sceneId, entry.sceneId === currentSceneId ? liveSceneOf(scene, synths, drumState, guests, kitMix) : scene);
     });
     const byScene = new Map([...used].map(([id, scene]) => [id, { lanes: lanesPlaying(scene, flags), drums: drumsPlaying(scene, drumState) }]));
     const ordered = layout.entries.map(entry => used.get(entry.sceneId)).filter((scene): scene is Scene => scene !== undefined);
     const mixes = new Map(guests.map(guest => [guest.id, guestPlaying(ordered, guest)]));
     return { byScene, mixes };
-  }, [layout, scenes, synths, drumState, guests, currentSceneId]);
+  }, [layout, scenes, synths, drumState, guests, kitMix, currentSceneId]);
 
   // Where the song is now, as the bar that plays.
   const now = (() => {
@@ -174,7 +174,8 @@ export default function DeskSong({ studio, track, view, onView, onShow }: DeskSo
         <li className="desk-track" data-track="drums" style={{ '--track-color': 'var(--drum-kick)' } as CSSProperties}>
           {head('Drums', null, track === 'drums', 'drums', (
             <span className="desk-track-ms">
-              <button className={drumsMuted(drumState) ? 'on' : ''} aria-pressed={drumsMuted(drumState)} aria-label="Track list mute Drums" onClick={() => studio.handleDrumMuteAll(!drumsMuted(drumState))}>M</button>
+              <button className={drumsMuted(drumState, kitMix) ? 'on' : ''} aria-pressed={drumsMuted(drumState, kitMix)} aria-label="Track list mute Drums" onClick={() => studio.handleDrumMuteAll(!drumsMuted(drumState, kitMix))}>M</button>
+              <button className={kitMix.solo ? 'on' : ''} aria-pressed={kitMix.solo} aria-label="Track list solo Drums" onClick={() => studio.handleDrumKitSolo(!kitMix.solo)}>S</button>
             </span>
           ))}
           <div className="desk-song-lane">

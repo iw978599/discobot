@@ -98,7 +98,7 @@ interface Own { n?: number; edit?: Edit; keys?: string[]; project?: unknown }
 // Edits that change the open scene, and so are applied in the scene they were made in. A lane's sound
 // is one: in a scene with a sound of its own for the lane, an edit to it is that scene's.
 const SCENE_BOUND = new Set<OpType>([
-  'drum.state', 'drum.reset', 'drum.bars', 'drum.copyBar', 'drum.step', 'drum.stepVelocity', 'drum.stepDetail', 'drum.automation', 'drum.automationRamp', 'drum.mix',
+  'drum.state', 'drum.reset', 'drum.bars', 'drum.copyBar', 'drum.step', 'drum.stepVelocity', 'drum.stepDetail', 'drum.automation', 'drum.automationRamp', 'drum.mix', 'drum.kitMix',
   'synth.create', 'synth.mix', 'pattern.write', 'scene.signature', 'scene.copyPart', 'scene.link', 'scene.unlink', 'scene.create',
   'synth.params', 'synth.model', 'synth.preset', 'scene.sound', 'scene.fxAutomation', 'scene.fxAutomationRamp',
 ]);
@@ -117,6 +117,7 @@ export function editKeys(op: Operation, scene: string): string[] {
     case 'tempo.set': return ['tempo'];
     case 'drum.swing': return ['drums/swing'];
     case 'drum.masterVolume': return ['drums/master'];
+    case 'drum.kitMix': return [`${here}/drums/kitMix`];
     case 'drum.kit': return ['drums/kit', 'drums/settings'];
     case 'drum.state': case 'drum.reset': return ['drums', `${here}/drums`];
     case 'drum.bars': case 'drum.copyBar': return [`${here}/drums`];

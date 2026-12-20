@@ -1121,6 +1121,10 @@ const cases: Case[] = [
       }, [event]),
     ];
   }),
+  changed('the whole kit is muted and soloed, each kept when the other is sent', {
+    type: 'drum.kitMix', body: { solo: true, muted: 'no' }, arrange: service => ok(service.setDrumKitMix({ muted: true })),
+    check: (result, service) => { assert.deepEqual(result.events[0].data, { muted: true, solo: true }); assert.deepEqual(service.snapshot().drumKitMix, { muted: true, solo: true }); },
+  }, ['drumKitMix']),
   changed('drum sends are merged into what is there and held to 0..1', {
     type: 'drum.fx', body: { patch: { sends: { reverb: .9, delay: 7, chorus: .5 }, bogus: 1 } },
     check: (result, service) => {

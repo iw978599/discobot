@@ -171,8 +171,8 @@ export function clipSampleIds(tracks: unknown): string[] {
   return [...ids];
 }
 
-// Whether a track is heard, given every track's mute and solo.
-export function trackHeard(track: AudioTrack, tracks: AudioTrack[]): boolean {
+// Whether a track is heard, given every track's mute and solo, and whether the drum kit is soloed (kitMix.ts).
+export function trackHeard(track: AudioTrack, tracks: AudioTrack[], kitSolo = false): boolean {
   if (track.muted) return false;
-  return !tracks.some(other => other.solo) || track.solo === true;
+  return track.solo === true || !(kitSolo || tracks.some(other => other.solo));
 }

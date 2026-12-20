@@ -37,8 +37,9 @@ const sendsOf = (track: AudioTrack): FxSendLevels | undefined => {
 };
 
 // `secondsOf` says when a tick of the song falls in the export. A clip whose recording is not
-// here (not on this device) is left out, as it is silent when playing.
-export function renderTrackTakes(tracks: AudioTrack[], recordings: Map<string, Recording>, secondsOf: (tick: number) => number, frames: number, sampleRate: number): TrackTake[] {
+// here (not on this device) is left out, as it is silent when playing. `kitSolo` says in which bars the
+// drum kit is soloed, where only a track soloed itself is heard.
+export function renderTrackTakes(tracks: AudioTrack[], recordings: Map<string, Recording>, secondsOf: (tick: number) => number, frames: number, sampleRate: number, kitSolo: boolean[] = []): TrackTake[] {
   const resampled = new Map<Recording, Float32Array[]>();
   const channelsAt = (recording: Recording) => {
     let found = resampled.get(recording);
@@ -64,7 +65,7 @@ export function renderTrackTakes(tracks: AudioTrack[], recordings: Map<string, R
         any = true;
       }
     }
-    if (any) takes.push({ left, right, gain: track.volume, name: track.name, ...(sendsOf(track) ? { sends: sendsOf(track) } : {}) });
+    if (any) takes.push({ left, right, gain: track.volume, ...(!track.solo && kitSolo.some(Boolean) ? { gains: kitSolo.map(soloed => (soloed ? 0 : track.volume)) } : {}), name: track.name, ...(sendsOf(track) ? { sends: sendsOf(track) } : {}) });
   }
   return takes;
 }

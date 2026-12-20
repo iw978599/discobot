@@ -149,6 +149,7 @@ export const MANUAL: ManualSection[] = [
     id: 'help-mixer', title: 'Mixer', entries: [
       { title: 'Every level in one place', text: 'A strip for each synth lane, each guest instrument, each audio track, each drum and the whole kit, the effect returns and the main volume. A fader here and the knob in its own unit are one setting.' },
       { title: 'A strip', text: 'Pan, then the fader, then **M** to mute and **S** to solo. Drag a fader, turn the scroll wheel over it, step it with the arrow keys or type a figure under it; a middle click puts it back where it started, and a tap with a finger opens a large slider.' },
+      { title: 'The whole kit', text: '**All**, at the end of the drums, is the kit\'s own strip: its fader is the **Master** knob on the drums, **M** mutes the kit and leaves each drum\'s own mute as it was, and **S** plays only the drums, silencing the synths, guests and audio tracks. **M** and **S** are beside the kit\'s name on the drums too.' },
       { title: 'Whose level it is', text: 'A lane\'s and a drum\'s level are the same in every scene, unless the scene has its own sound for the lane. Mutes are kept with each scene, and so is a guest\'s level.' },
       { title: 'Order', text: 'A synth lane\'s strip can be dragged by its name to another lane\'s place, which moves that lane on the rack as well.' },
       { title: 'Picture', text: 'Beside the main volume, the whole mix drawn as a **Wave** or a **Spectrum** (how loud each pitch is, low on the left). It shows the shape of the sound, not a level to mix by.' },

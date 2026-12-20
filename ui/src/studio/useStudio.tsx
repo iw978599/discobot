@@ -3,6 +3,8 @@ import { useMidiInput } from '../hooks/useMidiInput';
 import { midiOut } from '../services/midiOutput';
 import { SequencerStep, SynthParameters, DrumState, DrumKitId, DrumRow, EffectsLoopState, Scene, TimeSignature } from '../types';
 import { audibleLanes } from '../services/songPlayback';
+import { KIT_OPEN, kitMixOf } from '../services/kitMix';
+import { laneHeard } from '../services/unitActivity';
 import { localService } from '../services/localService';
 import { startProjectSync } from '../services/projectSync';
 import { startLiveSessions } from '../services/liveSession';
@@ -63,6 +65,9 @@ export function useStudio(engine?: AudioEngine) {
     setSelectedDrumKitId,
     drumMasterVolume,
     setDrumMasterVolume,
+    kitMix,
+    setKitMix,
+    kitMixRef,
     drumSwing,
     setDrumSwing,
     drumSwingGrid,
@@ -285,9 +290,9 @@ export function useStudio(engine?: AudioEngine) {
   // scheduler, which cannot wait for one. A recording that arrives later (a project file) is
   // decoded when the samples change.
   useEffect(() => {
-    trackPlayer.sync(audioTracks);
     void loadRecordings(audioTracks.flatMap(track => track.clips.map(clip => clip.sampleId)));
   }, [audioTracks, sampleStoreVersion]);
+  useEffect(() => { trackPlayer.sync(audioTracks, kitMix.solo); }, [audioTracks, kitMix.solo]);
 
   useEffect(() => { audio.setMasterMuted(browserMuted); }, [browserMuted]);
 
@@ -312,8 +317,8 @@ export function useStudio(engine?: AudioEngine) {
   }, [synthAudio, drumAudio]);
   // A lane whose notes a guest plays takes the guest's sound back into its own channel (services/guestNotes).
   useEffect(() => { laneReturns.set(synthAudio.returnInto); return () => laneReturns.set(null); }, [synthAudio]);
-  const heardKey = [...audibleLanes(null, synths)].join(',');
-  useEffect(() => { synthAudio.setHeard(audibleLanes(null, synthsRef.current), synthsRef.current.map(synth => synth.id)); }, [synthAudio, heardKey, synths.length]);
+  const heardKey = [...audibleLanes(null, synths, kitMix)].join(',');
+  useEffect(() => { synthAudio.setHeard(audibleLanes(null, synthsRef.current, kitMixRef.current), synthsRef.current.map(synth => synth.id)); }, [synthAudio, heardKey, synths.length]);
   useEffect(() => {
     drumAudio.setVolume(drumMasterVolume);
     drumAudio.setKit(selectedDrumKitId);
@@ -447,7 +452,7 @@ export function useStudio(engine?: AudioEngine) {
     },
     play: (note, time, duration, velocity) => {
       const lanes = synthsRef.current, synth = lanes.find(s => s.id === synthId);
-      if (!synth?.synthParams || synth.muted || (lanes.some(s => s.solo) && !synth.solo)) return;
+      if (!synth?.synthParams || !laneHeard(lanes, synthId, kitMixRef.current)) return;
       void synthAudio.playNote(note, synth.synthParams, duration, velocity, browserMutedRef.current, effectsLoopRef.current, globalTempoRef.current, synthId, time);
     },
     latch: () => {
@@ -513,6 +518,11 @@ export function useStudio(engine?: AudioEngine) {
   const sceneInfo = useMemo(() => Object.fromEntries((JSON.parse(sceneInfoText) as Array<[string, number, TimeSignature | null, number | null, number | null]>)
     .map(([id, bars, signature, tempo, tempoTo]) => [id, { bars, signature: signature ?? undefined, ...(tempo !== null ? { tempo } : {}), ...(tempoTo !== null ? { tempoTo } : {}) }])) as Record<string, SceneInfo>, [sceneInfoText]);
 
+  const takeKitMix = (value: unknown) => {
+    const next = kitMixOf(value) ?? KIT_OPEN;
+    kitMixRef.current = next;
+    setKitMix(next);
+  };
   const handleMessage = useCallback((message: any) => {
     switch (message.type) {
       case 'audioTracksChanged': {
@@ -533,6 +543,7 @@ export function useStudio(engine?: AudioEngine) {
         localService.holdUndo('auto', false);
         setGuests(message.data.guests ?? []);
         setLaneOrder(laneOrderOf(message.data.laneOrder));
+        takeKitMix(message.data.drumKitMix);
         setAudioTracks(message.data.audioTracks ?? []);
         songAutomationRef.current = message.data.songAutomation ?? [];
         setSongAutomation(message.data.songAutomation ?? []);
@@ -603,6 +614,7 @@ export function useStudio(engine?: AudioEngine) {
         autoPassRef.current.clear();
         localService.holdUndo('auto', false);
         setLaneOrder(laneOrderOf(data.laneOrder));
+        takeKitMix(data.drumKitMix);
         const previous = synthsRef.current, loop = normalizeEffectsLoop(data.effectsLoop);
         const nextLanes: SynthState[] = data.synths.map((s: any) => {
           const was = previous.find(lane => lane.id === s.synthId);
@@ -623,7 +635,7 @@ export function useStudio(engine?: AudioEngine) {
             forceReleaseSignal: was?.forceReleaseSignal ?? false,
           };
         });
-        const heard = audibleLanes(null, nextLanes);
+        const heard = audibleLanes(null, nextLanes, kitMixRef.current);
         previous.forEach(lane => { if (!heard.has(lane.id)) synthAudio.stopSynth(lane.id); });
         nextLanes.forEach(lane => { if (lane.synthParams) synthAudio.updateParameters(lane.synthParams, data.tempo, loop, lane.id); });
         synthsRef.current = nextLanes;
@@ -679,7 +691,8 @@ export function useStudio(engine?: AudioEngine) {
         nextLanes.forEach(s => {
           if (s.synthParams && s.synthParams !== before.find(lane => lane.id === s.id)?.synthParams) synthAudio.updateParameters(s.synthParams, globalTempoRef.current, effectsLoopRef.current, s.id);
         });
-        const stillHeard = audibleLanes(null, nextLanes);
+        takeKitMix(message.data.drumKitMix);
+        const stillHeard = audibleLanes(null, nextLanes, kitMixRef.current);
         nextLanes.forEach(s => { if (!stillHeard.has(s.id)) synthAudio.stopSynth(s.id); });
         // The scheduler and undo read these refs before React has rendered again.
         synthsRef.current = nextLanes;
@@ -757,8 +770,8 @@ export function useStudio(engine?: AudioEngine) {
       case 'synthMix': {
         const { synthId, muted, solo } = message.data;
         const nextLanes = synthsRef.current.map(s => s.id === synthId ? { ...s, muted: Boolean(muted), solo: Boolean(solo) } : s);
-        const hasSolo = nextLanes.some(s => s.solo);
-        nextLanes.forEach(s => { if (s.muted || (hasSolo && !s.solo)) synthAudio.stopSynth(s.id); });
+        const heard = audibleLanes(null, nextLanes, kitMixRef.current);
+        nextLanes.forEach(s => { if (!heard.has(s.id)) synthAudio.stopSynth(s.id); });
         setSynths(prev => prev.map(s =>
           s.id === synthId ? { ...s, muted: Boolean(muted), solo: Boolean(solo) } : s
         ));
@@ -823,6 +836,12 @@ export function useStudio(engine?: AudioEngine) {
           drumStateRef.current = message.data.drumState;
           setDrumState(message.data.drumState);
         }
+        break;
+      }
+      case 'drumKitMix': {
+        takeKitMix(message.data);
+        const heard = audibleLanes(null, synthsRef.current, kitMixRef.current);
+        synthsRef.current.forEach(s => { if (!heard.has(s.id)) synthAudio.stopSynth(s.id); });
         break;
       }
       case 'drumMasterVolume': {
@@ -974,7 +993,7 @@ export function useStudio(engine?: AudioEngine) {
     const hasSelected = data.kits.some((kit) => kit.id === selectedDrumKitIdRef.current);
     if (!hasSelected) setSelectedDrumKitId(data.defaultKitId);
   }, []);
-  const { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll } = useStudioDrums(core, { handleImportProject });
+  const { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumKitSolo, handleDrumSoloAll } = useStudioDrums(core, { handleImportProject });
 
   // Everything back to a new project's, as one undo step.
   const handleReset = useCallback(async () => {
@@ -1066,7 +1085,7 @@ export function useStudio(engine?: AudioEngine) {
     midiPads, midiPadLearn, handleMidiPadLearn, handleMidiPadsReset, midiDestinations, handleMidiDestinationChange,
     handleCopyPartToScene, handleStarter, handleSampleSong, dismissStarters, showStarters, metronome, handleMetronomeChange,
     synths, selectedSynthId, setSelectedSynthId, drumState: memoizedDrumState, drumKits,
-    selectedDrumKitId, drumMasterVolume, drumSwing, drumSwingGrid, drumFx, effectsLoop, browserMuted, setBrowserMuted,
+    selectedDrumKitId, drumMasterVolume, kitMix, drumSwing, drumSwingGrid, drumFx, effectsLoop, browserMuted, setBrowserMuted,
     browserVolume, setBrowserVolume, globalTempo, storageError, setStorageError, changedElsewhere, loadOtherTabVersion, keepThisTabVersion, helpOpen, setHelpOpen, midiMode, setMidiMode,
     recording, setRecording, autoRecording, setAutoRecording, handleAutomationDraw, handleAutomationClear, handleAutomationRamp, handleLaneLoop, quantize, setQuantize, midiInChannels, handleMidiInChannel, handleMidiPanic, midiOutChannels, setMidiOutChannels, midiFollowClock, setMidiFollowClock, externalTempo, projectId, projectName, projects, synthPresets, drumAudio,
     handleUndo, handleRedo, midiImportData, setMidiImportData, midiImportAssignments, setMidiImportAssignments,
@@ -1078,7 +1097,7 @@ export function useStudio(engine?: AudioEngine) {
     handleExportMidi, currentArrangement, reportExportError, handleExportProject, projectImportFileRef, handleImportProjectFile, handleImportProject,
     handleNewProject, handleOpenProject, handleCopyProject, handleRenameProject, handleDeleteProject, handleRestoreVersion, handleCopyVersion, handleImportSynthPreset, handleExportSynthPreset, presetImportReport, setPresetImportReport, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp,
     handleDrumSettingsChange, handleDrumMixChange, handleDrumReset, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate,
-    handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll, handleReset, handleAddDrumRow, handleRemoveDrumRow,
+    handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumKitSolo, handleDrumSoloAll, handleReset, handleAddDrumRow, handleRemoveDrumRow,
     scenes, currentSceneId, song, playMode, setPlayMode, songStartEntry, setSongStartEntry, handleSongJump, songPosition,
     handleSceneSelect, handleSceneAdd, handleSceneRename, handleSceneColor, handleSceneTempo, handleSceneTempoTo, handleLinkPart, handleUnlinkPart, handleSceneMove, handleSceneSignature, handleSceneDelete, handleSongChange, songArrangement, handleExportSongMidi,
     // The open scene's time signature, and any scene's by its id.

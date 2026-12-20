@@ -12,7 +12,7 @@ import { ExportArrangement } from '../services/wavExport';
 import type { StudioCore } from './useStudioCore';
 
 export function useStudioScenes(core: StudioCore) {
-  const { setStorageError, signatureOfRef, currentSceneIdRef, currentArrangementRef, synthsRef, soundSamplesRef } = core;
+  const { kitMixRef, setStorageError, signatureOfRef, currentSceneIdRef, currentArrangementRef, synthsRef, soundSamplesRef } = core;
   const sceneChange = useCallback(async (change: () => { ok: boolean; error?: string }, leavesScene = true) => {
     // Leaving the open scene records it, so first collect what each guest is set to right now.
     // Guests are only asked every few seconds otherwise, and a change made just before switching
@@ -68,7 +68,7 @@ export function useStudioScenes(core: StudioCore) {
         return sample ? [[lane.id, sample]] : [];
       })),
       soundSamples: { ...soundSamplesRef.current },
-      bars: applySceneMutes(songBars(stored.song, stored.scenes), arrangement.synths),
+      bars: applySceneMutes(songBars(stored.song, stored.scenes), lanes, kitMixRef.current),
     };
   }, []);
   return { handleSceneSelect, handleSceneAdd, handleSceneRename, handleSceneColor, handleSceneTempo, handleSceneTempoTo, handleLinkPart, handleUnlinkPart, handleSceneMove, handleSceneSignature, handleSceneDelete, handleSongChange, songArrangement };

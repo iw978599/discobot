@@ -1,5 +1,7 @@
 // Exporting: MIDI files of the open scene and the song, and audio (WAV, a loop, stems),
 // which first plays the song through to record any guest instruments. Split out of useStudio.tsx.
+import { heardDrums, heardLanes } from '../services/kitMix';
+import { hasDrums } from '../services/guestInput';
 import { useCallback } from 'react';
 import { Scene } from '../types';
 import { guestBarGains, sceneDrumState } from '../services/songPlayback';
@@ -22,22 +24,22 @@ export interface StudioExportNeeds {
 }
 
 export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
-  const { synthsRef, globalTempo, drumStateRef, audioTracksRef, songAutomationRef, scenesRef, songRef, sceneLengthRef, signatureOfRef, drumSwing, drumSwingGrid, drumMasterVolume, liveSceneRef, globalTempoRef, selectedDrumKitIdRef, drumFxRef, effectsLoopRef, drumSamplesRef, synthSamplesRef, cymbalsRef, currentArrangementRef, guestsRef, handedByBarRef, playModeRef, songStartEntryRef, handleGlobalPlayStopRef, setGuestRecording, setPlayMode, setSongStartEntry, exportingRef, doneTimerRef, setExportStatus, setStorageError } = core;
+  const { kitMixRef, synthsRef, globalTempo, drumStateRef, audioTracksRef, songAutomationRef, scenesRef, songRef, sceneLengthRef, signatureOfRef, drumSwing, drumSwingGrid, drumMasterVolume, liveSceneRef, globalTempoRef, selectedDrumKitIdRef, drumFxRef, effectsLoopRef, drumSamplesRef, synthSamplesRef, cymbalsRef, currentArrangementRef, guestsRef, handedByBarRef, playModeRef, songStartEntryRef, handleGlobalPlayStopRef, setGuestRecording, setPlayMode, setSongStartEntry, exportingRef, doneTimerRef, setExportStatus, setStorageError } = core;
   const { songArrangement } = needs;
   const handleExportMidi = useCallback(() => {
-    const synthLanes = synthsRef.current
+    const synthLanes = heardLanes(synthsRef.current, kitMixRef.current)
       .filter((entry) => entry.pattern)
       .map((entry) => ({ id: entry.id, pattern: clonePattern(entry.pattern!), muted: entry.muted, solo: entry.solo, swing: entry.swing }));
     downloadMidiFile(
       {
         tempo: liveSceneRef.current().tempo ?? globalTempo,
         synthLanes,
-        drumState: cloneDrumState(drumStateRef.current),
+        drumState: cloneDrumState(heardDrums(drumStateRef.current, kitMixRef.current)),
         drumSwing, drumSwingGrid,
         drumMasterVolume,
         signature: liveSceneRef.current().signature,
         ...(sceneBars(liveSceneRef.current()) > 1 || liveSceneRef.current().tempoTo !== undefined ? {
-          bars: sceneAsBars(liveSceneRef.current()).map(scene => ({ name: scene.name, signature: scene.signature, tempoTo: scene.tempoTo, rampBar: scene.rampBar, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, drumStateRef.current) })),
+          bars: sceneAsBars(liveSceneRef.current()).map(scene => ({ name: scene.name, signature: scene.signature, tempoTo: scene.tempoTo, rampBar: scene.rampBar, lanes: scene.lanes, laneAutomation: scene.laneAutomation, laneAutomationRamps: scene.laneAutomationRamps, drumState: sceneDrumState(scene, heardDrums(drumStateRef.current, kitMixRef.current)) })),
         } : {}),
       },
       `discobot-${Date.now()}.mid`
@@ -45,7 +47,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
   }, [globalTempo, drumSwing, drumSwingGrid, drumMasterVolume]);
   const currentArrangement = useCallback((): ExportArrangement => ({
     // The open scene at its own tempo, when it has one (roadmap 17).
-    tempo: liveSceneRef.current().tempo ?? globalTempoRef.current, synths: synthsRef.current, drumState: drumStateRef.current,
+    tempo: liveSceneRef.current().tempo ?? globalTempoRef.current, synths: heardLanes(synthsRef.current, kitMixRef.current), drumState: heardDrums(drumStateRef.current, kitMixRef.current),
     drumKitId: selectedDrumKitIdRef.current, drumMasterVolume, drumSwing, drumSwingGrid,
     drumFx: drumFxRef.current, effectsLoop: effectsLoopRef.current, drumSamples: { ...drumSamplesRef.current },
     synthSamples: { ...synthSamplesRef.current }, drumCymbals: cymbalsRef.current,
@@ -78,8 +80,8 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
     let arrangement: ExportArrangement = wholeSong ? await songArrangement() : currentArrangementRef.current();
     // A song gives each guest its scene's own level and mute bar by bar, so a guest is recorded
     // if any scene of the song plays it, whatever the open scene says.
-    const songGains = wholeSong && arrangement.bars ? new Map(guestsRef.current.map(guest => [guest.id, guestBarGains(arrangement.bars!, guest)])) : null;
-    const audible = guestsRef.current.filter(guest => songGains ? songGains.get(guest.id)!.some(gain => gain > 0) : !guest.muted && guest.volume > 0);
+    const songGains = wholeSong && arrangement.bars ? new Map(guestsRef.current.map(guest => [guest.id, guestBarGains(arrangement.bars!, guest, hasDrums(guest.id))])) : null;
+    const audible = guestsRef.current.filter(guest => songGains ? songGains.get(guest.id)!.some(gain => gain > 0) : !guest.muted && guest.volume > 0 && (!kitMixRef.current.solo || hasDrums(guest.id)));
     // A voice with a guest is heard through the guest, in the take, and left out of the render.
     // Without a play-through it is with a guest that is silent, as it is when playing.
     handedByBarRef.current = [[...guestInputs.all().map(entry => entry.source), ...guestNotes.played()]];
@@ -142,7 +144,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
       const tempoOf = (sceneId: string) => scenesRef.current.find(scene => scene.id === sceneId);
       const secondsOf = (tick: number) => songSecondsAt(songRef.current, tick, sceneLengthRef.current, signatureOfRef.current, globalTempoRef.current, tempoOf);
       const end = tracks.reduce((last, track) => track.clips.reduce((latest, clip) => Math.max(latest, secondsOf(clip.at) + clip.length), last), 0);
-      const trackTakes = renderTrackTakes(tracks, recordings, secondsOf, Math.ceil(end * EXPORT_RATE), EXPORT_RATE);
+      const trackTakes = renderTrackTakes(tracks, recordings, secondsOf, Math.ceil(end * EXPORT_RATE), EXPORT_RATE, arrangement.bars?.map(bar => bar.mutes?.kit?.solo === true));
       if (trackTakes.length > 0) arrangement = { ...arrangement, trackTakes };
     }
     // The song's envelopes play in a song's own bars only: a scene, a loop and stems have none.

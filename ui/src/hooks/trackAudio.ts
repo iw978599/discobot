@@ -18,10 +18,10 @@ type Channel = { lane: ReturnType<AudioEngine['createLane']>; pan: StereoPannerN
 export function createTrackPlayer(engine: AudioEngine = audioEngine) {
   const channels = new Map<string, Channel>();
   const sounding = new Set<{ source: AudioBufferSourceNode; level: GainNode }>();
-  let shown: AudioTrack[] = [];
+  let shown: AudioTrack[] = [], kitSoloed = false;
 
   const apply = (track: AudioTrack, { lane, pan }: Channel) => {
-    lane.setVolume(trackHeard(track, shown) ? track.volume : 0);
+    lane.setVolume(trackHeard(track, shown, kitSoloed) ? track.volume : 0);
     pan.pan.setTargetAtTime(track.pan ?? 0, engine.getContext().currentTime, 0.01);
     lane.setSends(trackSends(track));
   };
@@ -41,9 +41,10 @@ export function createTrackPlayer(engine: AudioEngine = audioEngine) {
 
   return {
     // The tracks as the project holds them: a channel for each, at its level, pan and sends; a
-    // muted track, or one another's solo leaves out, is at nothing. A track that is gone is let go.
-    sync(tracks: AudioTrack[]) {
+    // muted track, or one another's solo or the drum kit's leaves out, is at nothing. A track that is gone is let go.
+    sync(tracks: AudioTrack[], kitSolo = false) {
       shown = tracks;
+      kitSoloed = kitSolo;
       for (const track of tracks) {
         const found = channels.get(track.id);
         if (found) apply(track, found);

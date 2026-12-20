@@ -5,6 +5,7 @@ import { MAX_SCENES, clone, merge, number, sanitizeDrums, sanitizeEffects, sanit
 import { MAX_GUESTS, guestUrl, patchGuest, sanitizeGuests } from './guests';
 import { DRUM_INSTRUMENTS, DRUM_KITS, EXTRA_ROW_SETTINGS, drumRowsOf } from './drumKits';
 import { EXTRA_DRUMS } from '@discobot/engine';
+import { KIT_OPEN, kitMixOf } from './kitMix';
 import { LANE_IDS, MAX_LANES, laneOrderOf, storedLaneName, storedPresetName } from './lanes';
 import { BAR_CHOICES, TIME_SIGNATURES, barSteps, barTargets, clampLengths, copyBar, drumBars, laneBars, layAlong, loopOf, resizeBars, resizeEachBar, sceneBars, stepsPerBar, storedSignature } from './patternLength';
 import { emptySteps } from './songPlayback';
@@ -154,6 +155,7 @@ const captureLive = (state: ProjectState, id: string, name: string, color?: stri
   mutes: {
     lanes: Object.fromEntries(state.synths.map(synth => [synth.synthId, { muted: synth.muted, solo: synth.solo }])),
     drums: Object.fromEntries(drumRowsOf(state.drumState).map(instrument => [instrument, { muted: state.drumState[instrument]!.muted, solo: state.drumState[instrument]!.solo }])),
+    ...(state.drumKitMix ? { kit: { ...state.drumKitMix } } : {}),
   },
   drums: Object.fromEntries(drumRowsOf(state.drumState).map(instrument => {
     const { steps, stepVelocities, stepProbabilities, stepRatchets, stepAutomation, stepAutomationRamps } = state.drumState[instrument]!;
@@ -252,10 +254,17 @@ const openSounds = (state: ProjectState) => {
   settleSounds(state);
 };
 
+const keepKit = (state: ProjectState, flags: unknown) => {
+  const kit = kitMixOf(flags);
+  if (kit) state.drumKitMix = kit; else delete state.drumKitMix;
+};
+
 // Makes a scene the live pattern.
 const applyScene = (state: ProjectState, scene: Scene) => {
   state.currentSceneId = scene.id;
   openSounds(state);
+  // The kit's own mute and solo are the scene's too, where it keeps any.
+  if (scene.mutes) keepKit(state, scene.mutes.kit);
   for (const synth of state.synths) {
     synth.pattern.steps = clone(scene.lanes[synth.synthId] ?? emptySteps(barSteps(scene.signature)));
     const bars = laneBars(synth.pattern.steps.length, scene.laneBars?.[synth.synthId], scene.signature);
@@ -309,7 +318,7 @@ export const sceneMessage = (state: ProjectState) => {
       synthParams: synth.synthParams, synthModelId: synth.synthModelId, synthModelParams: synth.synthModelParams,
       ...(synth.preset ? { preset: synth.preset } : {}), ...(synth.shared ? { shared: synth.shared } : {}),
     })), drumState: state.drumState,
-    guests: state.guests ?? [],
+    guests: state.guests ?? [], ...(state.drumKitMix ? { drumKitMix: state.drumKitMix } : {}),
   };
 };
 const sceneChanged = (state: ProjectState) => update('sceneChanged', sceneMessage(state));
@@ -363,6 +372,13 @@ export const reducers: Reducers = {
   'drum.masterVolume': ({ state }, op) => {
     state.drumMasterVolume = number(op.volume, state.drumMasterVolume, 0, 1);
     return update('drumMasterVolume', { volume: state.drumMasterVolume });
+  },
+  'drum.kitMix': ({ state }, op) => {
+    const next = { ...KIT_OPEN, ...state.drumKitMix };
+    if (typeof op.muted === 'boolean') next.muted = op.muted;
+    if (typeof op.solo === 'boolean') next.solo = op.solo;
+    keepKit(state, next);
+    return update('drumKitMix', next);
   },
   'drum.mix': (ctx, op) => drumLaneEdit(ctx, op.instrument, track => {
     if (typeof op.muted === 'boolean') track.muted = op.muted;

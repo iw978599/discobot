@@ -193,6 +193,10 @@ function MixerModule({ studio, channels, onHelp }: { studio: Studio; channels: M
               under="Drums"
               handedTo={handed.drums}
               level={{ word: 'volume', value: channels.drumMaster, home: 1, hint: 'Level of the whole drum kit. The same as the Master knob on the drums', onChange: studio.handleDrumMasterVolumeChange }}
+              muted={channels.kit.muted}
+              solo={channels.kit.solo}
+              onMute={() => studio.handleDrumMuteAll(!channels.kit.muted)}
+              onSolo={() => studio.handleDrumKitSolo(!channels.kit.solo)}
             />
           </Group>
           <Group name="Effects">

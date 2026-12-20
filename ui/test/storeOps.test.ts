@@ -51,6 +51,9 @@ const swing = (title: string, sent: unknown, answer: number, arrange?: Case['arr
 const volume = (title: string, sent: unknown, answer: number, arrange?: Case['arrange']): Case[] => [
   { op: 'drum.masterVolume', title, arrange, run: service => service.setDrumMasterVolume(wrong(sent)), answer: { volume: answer }, event: 'drumMasterVolume', check: project => assert.equal(project.drumMasterVolume, answer) },
 ];
+const kitMix: Case[] = [
+  { op: 'drum.kitMix', title: 'the whole kit is muted', run: service => service.setDrumKitMix({ muted: true }), answer: { muted: true, solo: false }, event: 'drumKitMix', check: project => assert.deepEqual(project.drumKitMix, { muted: true, solo: false }) },
+];
 const swingSet = (service: LocalProjectService) => { service.setDrumSwing(.4); };
 const volumeSet = (service: LocalProjectService) => { service.setDrumMasterVolume(.6); };
 
@@ -1003,6 +1006,7 @@ const cases: Case[] = [
   ...swing('a swing that is not a number leaves it as it was', 'lots', .4, swingSet),
   ...swing('a swing that is not finite leaves it as it was', Number.NaN, .4, swingSet),
   ...swing('null leaves the swing as it was', null, .4, swingSet),
+  ...kitMix,
   ...volume('a volume in range is kept as sent', .25, .25),
   ...volume('a volume past the top is held at 1', 3, 1, volumeSet),
   ...volume('a volume below zero is held at 0', -.5, 0),
@@ -1113,7 +1117,7 @@ test('apply is synchronous: the event has arrived and the store has changed befo
   assert.equal(service.snapshot().drumSwing, .3);
   for (const method of [
     'apply', 'applyAll', 'setDrumSwing', 'setDrumMasterVolume', 'setDrumKit', 'setDrumState', 'resetDrums', 'setDrumBars', 'setDrumStep', 'setDrumStepVelocity', 'setDrumStepDetail',
-    'setDrumSettings', 'setDrumSample', 'setDrumMix', 'setDrumFx', 'setEffectsLoop', 'setTempo', 'setSynthParams', 'setSynthModel', 'setSynthMix', 'setSynthPrefs', 'writePattern', 'createLane', 'removeLane', 'playLane', 'stopLane', 'addGuest', 'changeGuest', 'removeGuest', 'addTrack', 'changeTrack', 'removeTrack', 'addClip', 'changeClip', 'removeClip', 'selectScene', 'createScene', 'renameScene', 'deleteScene', 'replaceScenes', 'setSong', 'getScenes', 'getTempo', 'getDrumKits',
+    'setDrumSettings', 'setDrumSample', 'setDrumMix', 'setDrumKitMix', 'setDrumFx', 'setEffectsLoop', 'setTempo', 'setSynthParams', 'setSynthModel', 'setSynthMix', 'setSynthPrefs', 'writePattern', 'createLane', 'removeLane', 'playLane', 'stopLane', 'addGuest', 'changeGuest', 'removeGuest', 'addTrack', 'changeTrack', 'removeTrack', 'addClip', 'changeClip', 'removeClip', 'selectScene', 'createScene', 'renameScene', 'deleteScene', 'replaceScenes', 'setSong', 'getScenes', 'getTempo', 'getDrumKits',
   ] as const) {
     assert.equal(LocalProjectService.prototype[method].constructor.name, 'Function', `${method} is not async`);
   }

@@ -21,7 +21,8 @@ import type { Studio } from '../studio/useStudio';
 import { CYMBAL_TYPES, EXTRA_DRUMS, PERC_CHOICES, RECORDED_KITS } from '@discobot/engine';
 import { DRUM_ROWS, DRUM_ROW_NAMES, DRUM_SETTINGS_DEFAULT, EXTRA_ROW_SETTINGS, shownDrumRows } from '../services/drumKits';
 import { DRUM_FX_DEFAULT } from '../services/effectSettings';
-import { DrumInstrument, DrumKitId, DrumRow, DrumTrack, CymbalType, ExtraDrum, PercType } from '../types';
+import { drumHeard, drumsMuted } from '../services/unitActivity';
+import { DrumInstrument, DrumKitId, DrumRow, DrumState, DrumTrack, CymbalType, ExtraDrum, PercType } from '../types';
 import DrumKnob from '../components/DrumKnob';
 import { DrumAutomationRow } from './AutomationRow';
 import { rearrangeDrumAutomation } from '../services/drumAutomation';
@@ -89,7 +90,7 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
   // The kit or a drum handed to a guest says so: it is heard through the guest, not the mix.
   const handed = useHandOvers();
   const {
-    drumState: kit, drumAudio, drumKits, selectedDrumKitId, drumFx, drumMasterVolume, drumSwing,
+    drumState: kit, drumAudio, drumKits, selectedDrumKitId, drumFx, drumMasterVolume, kitMix, drumSwing,
     handleDrumStepToggle: onStepToggle, handleDrumStepVelocity: onStepVelocity, handleDrumStepDetail: onStepDetail,
     handleDrumSettingsChange: onSettings, handleDrumMixChange: onMix, handleDrumFxChange: onFx,
   } = studio;
@@ -166,9 +167,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
   };
 
   const anySolo = INSTRUMENTS.some((instrument) => Boolean(drumState[instrument].solo));
-  const allMuted = INSTRUMENTS.every((instrument) => Boolean(drumState[instrument].muted));
-  const audible = (state: Rows, instrument: DrumRow) =>
-    !state[instrument].muted && (!INSTRUMENTS.some((other) => state[other].solo) || state[instrument].solo);
+  const allMuted = drumsMuted(kit, kitMix);
+  const audible = (state: Rows, instrument: DrumRow) => drumHeard(state as DrumState, instrument, kitMix);
   const preview = (instrument: DrumRow, state: Rows = drumState, velocity?: number) => {
     if (audible(state, instrument)) void drumAudio.playDrumHit(instrument, state[instrument].settings, velocity ?? false);
   };
@@ -245,6 +245,10 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
             {drumKits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
           </select>
           <div className="rack-plate-actions">
+            <div className="rack-ms">
+              <button className={allMuted ? 'on' : ''} aria-label="Mute Drums" aria-pressed={allMuted} title="Mute the whole kit. Each drum's own mute stays as it is" onClick={() => studio.handleDrumMuteAll(!allMuted)}>M</button>
+              <button className={kitMix.solo ? 'on' : ''} aria-label="Solo Drums" aria-pressed={kitMix.solo} title="Hear only the drums: the synths, the guests and the audio tracks are silent" onClick={() => studio.handleDrumKitSolo(!kitMix.solo)}>S</button>
+            </div>
             <button
               className="rack-btn"
               disabled={drumKits.length === 0}
@@ -807,14 +811,6 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
             />
           </div>
           <div className="drum-tools">
-            <button
-              className={`rack-btn ${allMuted ? 'on' : ''}`}
-              aria-pressed={allMuted}
-              onClick={() => studio.handleDrumMuteAll(!allMuted)}
-              title={allMuted ? 'Unmute all drum tracks' : 'Mute all drum tracks'}
-            >
-              Mute All
-            </button>
             <button className="rack-btn" disabled={!anySolo} onClick={studio.handleDrumSoloAll} title="Clear all drum track solos">Clear Solos</button>
           </div>
         </div>

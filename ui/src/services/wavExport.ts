@@ -61,7 +61,7 @@ export interface ExportArrangement {
   laneTakes?: Record<number, { left: Float32Array; right: Float32Array }>;
   // The audio tracks of a song, each laid out as one take (trackRender.ts) and mixed as a guest's
   // is. Only a Song WAV has them: a clip belongs to the song, not to a scene.
-  trackTakes?: Array<{ left: Float32Array; right: Float32Array; gain: number; name?: string; sends?: FxSendLevels }>;
+  trackTakes?: Array<{ left: Float32Array; right: Float32Array; gain: number; gains?: number[]; name?: string; sends?: FxSendLevels }>;
   // The song's envelopes (services/songAutomation.ts), applied only to a song's own bars: a scene, a loop and stems have none.
   songAutomation?: SongAutomation;
   // Surge XT's engine and the patches the lanes play (docs/SURGE_XT_PLAN.md, stage 3). Without it

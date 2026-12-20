@@ -527,6 +527,8 @@ export interface MuteFlags { muted: boolean; solo: boolean }
 export interface SceneMutes {
   lanes?: Record<number, MuteFlags>;
   drums?: Partial<Record<DrumRow, MuteFlags>>;
+  // the whole kit's own (services/kitMix.ts); absent while it is neither muted nor soloed
+  kit?: MuteFlags;
 }
 
 // The order scenes play in when the transport is in song mode.

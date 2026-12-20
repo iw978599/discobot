@@ -1,5 +1,6 @@
 // The drums and the shared effects: the kit, steps, settings, mutes and sends, Reset, and the
 // starting points offered on an empty project (beats and sample songs). Split out of useStudio.tsx.
+import { drumsMuted } from '../services/unitActivity';
 import { useCallback, useEffect } from 'react';
 import { DrumState, DrumRow, DrumSettings, DrumKitId, EffectsLoopState, ExtraDrum, FxSendLevels } from '../types';
 import { EXTRA_DRUMS } from '@discobot/engine';
@@ -23,7 +24,7 @@ export interface StudioDrumsNeeds {
 }
 
 export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
-  const { engine, sceneLengthRef, synthsRef, drumStateRef, signatureOfRef, currentSceneIdRef, setStorageError, setPlayMode, setShowStarters, projectOpens, scenesRef, drumFxRef, effectsLoopRef, autoRecordingRef, autoPassRef, transportRef, endDrumPassesRef } = core;
+  const { kitMixRef, engine, sceneLengthRef, synthsRef, drumStateRef, signatureOfRef, currentSceneIdRef, setStorageError, setPlayMode, setShowStarters, projectOpens, scenesRef, drumFxRef, effectsLoopRef, autoRecordingRef, autoPassRef, transportRef, endDrumPassesRef } = core;
   const { handleImportProject } = needs;
   // The kit and the drums are applied by the drumKitChanged event. The answer is handed back
   // for the caller to audition: its own copy of the drums is from before the change.
@@ -140,6 +141,7 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
   }, []);
   const handleDrumReset = useCallback(() => {
     localService.resetDrums();
+    if (kitMixRef.current.muted || kitMixRef.current.solo) localService.setDrumKitMix({ muted: false, solo: false });
   }, []);
   // Fills an empty project with a starting point: its tempo, a bar of drums and a bass line on
   // the first lane. It is one edit, so one undo takes all of it back.
@@ -209,7 +211,10 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
     const length = Math.max(1, sceneLengthRef.current(currentSceneIdRef.current)) * barSteps(signatureOfRef.current(currentSceneIdRef.current));
     localService.setFxAutomation(key, Array.from({ length }, (_, step) => step), Array.from({ length }, () => null));
   }, []);
+  // The kit's own mute, which leaves each drum's as it is. Unmuting a kit whose every drum is muted unmutes them all.
   const handleDrumMuteAll = useCallback((muted: boolean) => {
+    if (muted || kitMixRef.current.muted) localService.setDrumKitMix({ muted });
+    if (muted || !drumsMuted(drumStateRef.current)) return;
     const nextState = Object.fromEntries(
       (Object.keys(drumStateRef.current) as DrumRow[]).map(inst => [
         inst,
@@ -218,6 +223,8 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
     ) as DrumState;
     localService.setDrumState(nextState);
   }, []);
+  const handleDrumKitSolo = useCallback((solo: boolean) => { localService.setDrumKitMix({ solo }); }, []);
+  // Takes every drum off solo.
   const handleDrumSoloAll = useCallback(() => {
     const nextState = Object.fromEntries(
       (Object.keys(drumStateRef.current) as DrumRow[]).map(inst => [
@@ -234,5 +241,5 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
     return row && localService.addDrumRow(row).ok ? row : null;
   }, []);
   const handleRemoveDrumRow = useCallback((row: ExtraDrum) => { localService.removeDrumRow(row); }, []);
-  return { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumSoloAll };
+  return { handleAddDrumRow, handleRemoveDrumRow, handleDrumKitChange, handleDrumStepToggle, handleDrumStepVelocity, handleDrumStepDetail, handleDrumSettingsChange, handleDrumAutomationDraw, handleDrumAutomationSet, handleDrumAutomationClear, handleFxAutomationDraw, handleFxAutomationClear, handleDrumAutomationRamp, handleFxAutomationRamp, handleDrumMixChange, handleDrumReset, handleStarter, handleCopyPartToScene, handleSampleSong, dismissStarters, handleDrumMasterVolumeChange, handleDrumSwingChange, handleSwingTemplate, handleDrumFxChange, handleEffectsLoopChange, handleDrumMuteAll, handleDrumKitSolo, handleDrumSoloAll };
 }

@@ -1,3 +1,4 @@
+import { kitIn } from './kitMix';
 import type { DrumInstrument, DrumState, MuteFlags, Scene, SequencerStep, Song } from '../types';
 import { passSecondsTo, ramps, type ScenePace } from './tempoRamp';
 import { barQuarters, barSteps, barTicks, sceneAsBars } from './patternLength';
@@ -191,40 +192,43 @@ export function laneFlags(scene: Pick<Scene, 'mutes'> | null | undefined, lane: 
   return scene?.mutes?.lanes?.[lane.id] ?? { muted: lane.muted === true, solo: lane.solo === true };
 }
 
-// The synth lanes heard in a scene, once its mutes and solos are applied.
-export function audibleLanes(scene: Pick<Scene, 'mutes'> | null | undefined, lanes: Array<{ id: number; muted?: boolean; solo?: boolean }>): Set<number> {
+// The synth lanes heard in a scene, once its mutes and solos are applied. `kit` is the project's (kitMix.ts).
+export function audibleLanes(scene: Pick<Scene, 'mutes'> | null | undefined, lanes: Array<{ id: number; muted?: boolean; solo?: boolean }>, kit?: MuteFlags): Set<number> {
   const flags = lanes.map(lane => ({ id: lane.id, ...laneFlags(scene, lane) }));
-  const solo = flags.some(lane => lane.solo);
+  // The drum kit soloed silences the lanes as one of them soloed does.
+  const solo = flags.some(lane => lane.solo) || kitIn(scene, kit)?.solo === true;
   return new Set(flags.filter(lane => !lane.muted && (!solo || lane.solo)).map(lane => lane.id));
 }
 
 // A song's bars with every lane that is silent in its scene emptied. Exporters then treat
 // every lane as unmuted, because the muting has already happened bar by bar.
-export function applySceneMutes(bars: Scene[], lanes: Array<{ id: number; muted?: boolean; solo?: boolean }>): Scene[] {
+export function applySceneMutes(bars: Scene[], lanes: Array<{ id: number; muted?: boolean; solo?: boolean }>, kit?: MuteFlags): Scene[] {
   return bars.map(bar => {
-    const heard = audibleLanes(bar, lanes);
+    const heard = audibleLanes(bar, lanes, kit);
     return { ...bar, lanes: Object.fromEntries(Object.entries(bar.lanes).map(([id, steps]) => [id, heard.has(Number(id)) ? steps : []])) };
   });
 }
 
 // A guest's level in each bar of a song: its scene's own, and nothing where the scene mutes it.
 // A scene from before the guest was added holds no level for it, and the guest carries on as it was.
-export function guestBarGains(bars: Scene[], guest: { id: string; volume: number; muted: boolean }): number[] {
+// A scene with the drum kit soloed silences it as well, unless it has the drums (`hasDrums`).
+export function guestBarGains(bars: Scene[], guest: { id: string; volume: number; muted: boolean }, hasDrums = false): number[] {
   let mix = { volume: guest.volume, muted: guest.muted };
   return bars.map(bar => {
     mix = bar.guestMix?.[guest.id] ?? mix;
-    return mix.muted ? 0 : mix.volume;
+    return mix.muted || (bar.mutes?.kit?.solo && !hasDrums) ? 0 : mix.volume;
   });
 }
 
 // A scene stores which drum steps are on and which lanes are muted. The sound of the kit
 // belongs to the whole project; this puts the two together for playback.
 export function sceneDrumState(scene: Scene, kit: DrumState): DrumState {
+  const allMuted = scene.mutes?.kit?.muted === true;
   return Object.fromEntries((Object.keys(kit) as DrumInstrument[]).map(instrument => {
     const pattern = scene.drums[instrument];
     return [instrument, {
       settings: kit[instrument].settings,
-      muted: scene.mutes?.drums?.[instrument]?.muted ?? kit[instrument].muted, solo: scene.mutes?.drums?.[instrument]?.solo ?? kit[instrument].solo,
+      muted: allMuted || (scene.mutes?.drums?.[instrument]?.muted ?? kit[instrument].muted), solo: scene.mutes?.drums?.[instrument]?.solo ?? kit[instrument].solo,
       ...(kit[instrument].sampleId ? { sampleId: kit[instrument].sampleId } : {}),
       steps: pattern?.steps ?? Array(barSteps(scene.signature)).fill(false),
       ...(pattern?.stepVelocities ? { stepVelocities: pattern.stepVelocities } : {}),
