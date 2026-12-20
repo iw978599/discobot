@@ -19,7 +19,6 @@ export const AUTOMATION_CC: Record<string, number> = {
   sustain: 79, filterEnv: 80, drive: 81, keyTracking: 82, detune: 83,
   pulseWidth: 85, sub: 86, noise: 87, oscLevel: 88, ring: 89, osc2Level: 90,
   reverbSend: 91, auxBSend: 92, chorusSend: 93, delaySend: 94, auxASend: 95,
-  ...Object.fromEntries(Array.from({ length: 8 }, (_, index) => [`surgeMacro${index + 1}`, 102 + index])),
 };
 
 export interface ControlChange { tick: number; data: number[] }

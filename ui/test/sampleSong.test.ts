@@ -69,7 +69,7 @@ test('Halcyon Gate opens as a new project of its own: trance in A minor on five 
   }
   const [bass, , , lead] = state.synths;
   assert.ok(bass.synthParams.duck! > 0, 'the bass is pushed down by every kick');
-  assert.equal(lead.synthParams.engine, 'surge', 'the theme is played by Surge');
+  assert.equal(lead.preset, 'Super Saw', 'the theme is a supersaw');
   for (const name of ['Intro', 'Groove', 'Climax']) assert.equal(named(name).laneLoops?.[2], 12, `${name}: the pluck goes round every twelve steps`);
   assert.deepEqual([named('Build').tempo, named('Build').tempoTo], [138, 140], 'the build speeds up');
   assert.equal(named('Breakdown').drums.kick.steps.some(Boolean), false, 'and the breakdown has no kick');

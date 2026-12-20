@@ -1,10 +1,7 @@
 import { useRef, useCallback, useEffect, useMemo } from 'react';
 import type { SynthParameters, EffectsLoopState, FxSendLevels } from '../types';
-import { toVoiceParams, type LanesWorkletEvent, type LanesWorkletMessage, type SurgeModuleMessage, type SynthSample, type SynthWorkletMessage, type VoiceParams } from '@discobot/engine';
+import { toVoiceParams, type LanesWorkletEvent, type LanesWorkletMessage, type SynthSample, type SynthWorkletMessage, type VoiceParams } from '@discobot/engine';
 import { MAX_LANES } from '../services/lanes';
-import { SURGE_PATCHES } from '../services/surgePatches';
-import { SURGE_WORKLET_URL, surgePatchBytes, surgeWasm } from '../services/surgeEngine';
-import { surgeStatus } from '../services/surgeStatus';
 import { guestInputs } from '../services/guestInput';
 import { guestNotes } from '../services/guestNotes';
 import { wallAtContextTime, wallNow } from '../services/guests';
@@ -32,8 +29,6 @@ interface SynthLane {
   sample?: SynthSample | null;
   // The controller's bend and wheel as last sent, for a node that does not exist yet.
   live?: { bend: number; wheel: number; pressure: number };
-  // The Surge patch last sent to the processor for this lane.
-  surgePatch?: string;
   // Where the lane is handed to a guest (services/guestInput), for audio that does not exist yet.
   handedTo?: AudioNode | null;
   // Where the sound of a guest playing this lane's notes comes in (services/guestNotes): the lane's level
@@ -60,41 +55,8 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
   const lanesRef = useRef(new Map<number, SynthLane>());
   const volumeRef = useRef(1);
   const sequenceRef = useRef(0);
-  // The one node every lane plays in (docs/SURGE_XT_PLAN.md, stage 2), lane N on output N - 1.
-  const hostRef = useRef<{ node?: AudioWorkletNode; loading?: Promise<AudioWorkletNode>; surge?: Promise<void> }>({});
-
-  // Surge's engine, the first time a lane plays it (docs/SURGE_XT_PLAN.md): its glue into the
-  // worklet's scope, and its module compiled here and handed to the processor.
-  function loadSurge(node: AudioWorkletNode): Promise<void> {
-    const host = hostRef.current;
-    host.surge ??= (async () => {
-      await engine.getContext().audioWorklet.addModule(SURGE_WORKLET_URL);
-      const module = await surgeWasm();
-      node.port.postMessage({ type: 'surgeModule', module } satisfies SurgeModuleMessage);
-    })();
-    host.surge.catch(() => { if (hostRef.current === host) host.surge = undefined; });
-    return host.surge;
-  }
-
-  // A lane on Surge is sent its patch whenever the patch changes: from `time`, a scene's first beat,
-  // when it is given and the file arrives before then.
-  function followSurge(lane: SynthLane, time?: number) {
-    const node = lane.node, params = lane.parameters;
-    if (!node || params?.engine !== 'surge') return;
-    const id = params.surge?.patch || SURGE_PATCHES[0].id;
-    if (lane.surgePatch === id) return;
-    lane.surgePatch = id;
-    surgeStatus.set(lane.id, 'loading');
-    Promise.all([loadSurge(node), surgePatchBytes(id)]).then(([, bytes]) => {
-      if (lane.surgePatch !== id || lane.node !== node) return;
-      send(lane, { type: 'surgePatch', patch: id, bytes, ...(time !== undefined ? { time } : {}) });
-      surgeStatus.set(lane.id, 'ready');
-    }, error => {
-      if (lane.surgePatch === id) lane.surgePatch = undefined;
-      surgeStatus.set(lane.id, 'failed');
-      console.error('Surge could not be loaded:', error);
-    });
-  }
+  // The one node every lane plays in, lane N on output N - 1.
+  const hostRef = useRef<{ node?: AudioWorkletNode; loading?: Promise<AudioWorkletNode> }>({});
 
   function laneFor(id: number): SynthLane {
     let lane = lanesRef.current.get(id);
@@ -123,7 +85,6 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     lane.bpm = bpm;
     send(lane, { type: 'params', params: soundFor(lane) });
     setBack(lane);
-    followSurge(lane);
     if (!lane.automatedSends) lane.audio?.setSends(parameters.fxSends, parameters.fxReturn);
   }, []);
   // Another instrument from `time` on the audio clock: a scene with a sound of its own beginning
@@ -137,7 +98,6 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
     lane.bpm = bpm;
     send(lane, { type: 'params', params: soundFor(lane), time, keep: true });
     setBack(lane, time);
-    followSurge(lane, time);
     if (!lane.automatedSends) lane.audio?.setSends(parameters.fxSends, parameters.fxReturn, time);
   }, []);
   // A step's automation: what the voice is to be at `time` on the audio clock, which is when the
@@ -182,10 +142,7 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
       const node = new AudioWorkletNode(engine.getContext(), 'lanes-processor', {
         numberOfInputs: 0, numberOfOutputs: MAX_LANES, outputChannelCount: Array.from({ length: MAX_LANES }, () => 2),
       });
-      node.port.onmessage = ({ data }: MessageEvent<LanesWorkletEvent>) => {
-        if (data.type === 'tails') { shortTails.set(data.short); return; }
-        surgeStatus.heard(data, [...lanesRef.current.values()].filter(lane => lane.parameters?.engine === 'surge').map(lane => lane.id));
-      };
+      node.port.onmessage = ({ data }: MessageEvent<LanesWorkletEvent>) => shortTails.set(data.short);
       host.node = node;
       return node;
     }).finally(() => { host.loading = undefined; });
@@ -209,7 +166,6 @@ export function useSynthAudio(engine: AudioEngine = audioEngine) {
           if (lane.automated) send(lane, { type: 'params', params: lane.automated });
           audio.setSends(lane.automatedSends ?? lane.parameters.fxSends, lane.parameters.fxReturn);
         }
-        followSurge(lane);
         if (lane.sample) send(lane, { type: 'sample', sample: lane.sample });
         if (lane.live) send(lane, { type: 'live', ...lane.live });
         if (lane.handedTo) audio.handOver(lane.handedTo);

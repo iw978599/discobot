@@ -1,4 +1,4 @@
-// The one processor for every synth lane (docs/SURGE_XT_PLAN.md, stage 2) must sound exactly as a
+// The one processor for every synth lane must sound exactly as a
 // processor for each lane did: the same core, fed the same messages, block by block.
 import test from 'node:test';
 import assert from 'node:assert/strict';

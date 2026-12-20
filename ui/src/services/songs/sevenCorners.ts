@@ -51,12 +51,12 @@ const OPEN_BEAT: Hits = { kick: [0, [6, 0.7], [10, 0.85]], snare: [8, [15, 0.3]]
 
 export const SEVEN_CORNERS: SampleSong = {
   id: 'seven-corners', name: 'Seven Corners', genre: 'Math rock',
-  hint: 'Math rock at 152 BPM, in 7/8, 5/4 and, for the release, plain 4/4: two clean guitars tapping loops of ten and twelve sixteenths against bars of fourteen, one of them a Surge plucked string, strummed chords through a drive, stops the whole band hits together, a ride and a tambourine on drum rows of their own, an envelope that brightens the guitars across the song, and a coda that slows down',
+  hint: 'Math rock at 152 BPM, in 7/8, 5/4 and, for the release, plain 4/4: two clean guitars tapping loops of ten and twelve sixteenths against bars of fourteen, one of them on nylon strings, strummed chords through a drive, stops the whole band hits together, a ride and a tambourine on drum rows of their own, an envelope that brightens the guitars across the song, and a coda that slows down',
   tempo: 152, kit: 'recorded', drumVolume: 0.7, level: 0.6,
   lanes: [
     { preset: 'builtin-bass-pluck', name: 'Bass Guitar', sound: { gain: 1.5, inserts: { drive: 0.2 }, fxSends: { reverb: 0.05 } } },
     { preset: 'builtin-pluck-nylon', name: 'Tapping Guitar', sound: { gain: 1.5, pan: -0.5, inserts: { chorus: { mix: 0.25, depth: 0.4, rate: 0.5 } }, fxSends: { reverb: 0.25, delay: 0.15 } } },
-    { preset: 'builtin-pluck', name: 'Answer Guitar', sound: { gain: 0.8, engine: 'surge', surge: { patch: 'plucked-string', macros: [0.4, 0.3, 0, 0, 0, 0, 0, 0] }, pan: 0.5, fxSends: { reverb: 0.25, auxA: 0.2 } } },
+    { preset: 'builtin-pluck-nylon', name: 'Answer Guitar', sound: { gain: 1.85, pan: 0.5, fxSends: { reverb: 0.25, auxA: 0.2 } } },
     { preset: 'builtin-keys-clav', name: 'Chord Guitar', sound: { gain: 0.6, pan: 0.1, inserts: { drive: 0.45, tone: -0.1 }, fxSends: { reverb: 0.2, drive: 0.2 } } },
     { preset: 'builtin-pluck-bell', name: 'Glockenspiel', sound: { pan: -0.15, fxSends: { reverb: 0.4, auxB: 0.3 } } },
   ],

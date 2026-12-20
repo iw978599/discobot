@@ -1598,7 +1598,10 @@ V24. **Recording a live session as audio.** Done: Record Session in the timeline
   a vocoder, granular sound and pitch correction. Ableton Link cannot be done
   from a web page; turning a recording into notes well needs a paid server.
 
-### Surge XT's engine (asked about 2026-11-10)
+### Surge XT's engine (asked about 2026-11-10, taken out 2026-12-20)
+
+Taken out at the owner's word: nine sounds, for the upkeep of a second engine with a C++ build of its own.
+`docs/SURGE_XT_PLAN.md` says what became of lanes that played it. What it was:
 
 - **Surge XT as a lane's sound.** (L) Surge's real engine compiled for the browser and run in the
   lane's worklet, playing its factory patches with their eight macros, live and in export.
