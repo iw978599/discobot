@@ -1550,8 +1550,10 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
-V31. **Larger projects in an account.** Done in the code (asked for 2026-12-20): 1,500,000 characters, from
-   400,000, for a project, a published song and a live session's copy of one. The server is updated by hand.
+V32. **A cheaper voice.** Done (asked for 2026-12-20): the strings cost under half what they did and the heaviest
+   scenes a quarter to a half less, every sample the same. Next, if a phone still crackles: the effects.
+V31. **Larger projects in an account.** Done (asked for 2026-12-20, the server updated the same day): 1,500,000 characters, from
+   400,000, for a project, a published song and a live session's copy of one.
 V30. **An epic.** Done (asked for 2026-12-20): The Sky Opens, fifteen minutes, 25 scenes and four guests. Not
    verified by ear. It is past the eight minutes a Song WAV can be, so it is kept with Record Session; and a
    published copy of it cannot be played on its page, which renders it first.
