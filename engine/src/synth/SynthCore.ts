@@ -1,4 +1,4 @@
-import { Adsr, Ladder, Noise, Svf, approachCoefficient, wrap, finiteClamp as clamp, fastExp2, fastSinTurns, fastTanh, halve, ladderFeedback, lfoShape, noteFrequency, oscillator, svfCoefficient } from '../dsp';
+import { Adsr, Ladder, Noise, Svf, approachCoefficient, wrap, finiteClamp as clamp, fastExp2, fastSinTurns, fastTanh, halve, ladderFeedback, lfoShape, noteFrequency, oscillator, sawtooth, svfCoefficient } from '../dsp';
 import { InsertChain } from './inserts';
 import { VoiceParams, createDefaultSynthParameters, toVoiceParams } from './voiceParams';
 
@@ -36,7 +36,7 @@ export interface SynthSample {
 
 export interface SampleZone { data: Float32Array; rate: number; root: number; loopStart?: number; loopEnd?: number; keyLow?: number; keyHigh?: number }
 
-const MEMO_PITCH = 0, MEMO_CUTOFF = 2, MEMO_ANGLE = 4, MEMO_SIZE = 7;
+const MEMO_PITCH = 0, MEMO_CUTOFF = 2, MEMO_ANGLE = 4, MEMO_OCTAVES = 7, MEMO_PLACE = 9, MEMO_SIZE = 13;
 
 interface Voice {
   active: boolean;
@@ -503,6 +503,40 @@ export class SynthCore {
     }
   }
 
+  // One sample of a voice whose oscillators are both plain saws, every copy of them: what the loop in `render`
+  // makes, number for number (synthFast.test.ts), without asking of each copy what is true of them all. It is a
+  // function of its own so that the browser's compiler can keep it whole. `level2` under 0 is no second oscillator.
+  private saws(v: Voice, step: number, level1: number, level2: number, osc2Mod: number): number {
+    const { unisonCount, unisonRatios, unisonLevels, osc2Ratio } = this.derived, { phase1, phase2 } = v;
+    let source = 0;
+    for (let u = 0; u < unisonCount; u++) {
+      const step1 = step * unisonRatios[u], level = unisonLevels[u];
+      phase1[u] = wrap(phase1[u] + step1);
+      source += sawtooth(phase1[u], step1) * level1 * level;
+      if (level2 < 0) continue;
+      const step2 = step1 * osc2Ratio * osc2Mod;
+      phase2[u] = wrap(phase2[u] + step2);
+      source += sawtooth(phase2[u], step2) * level2 * level;
+    }
+    return source;
+  }
+
+  // The same for oscillators of any shape.
+  private plain(v: Voice, step: number, level1: number, level2: number, osc2Mod: number, pulseWidth: number): number {
+    const { unisonCount, unisonRatios, unisonLevels, osc2Ratio } = this.derived, { phase1, phase2 } = v, { oscType, osc2Type } = this.params;
+    let source = 0;
+    for (let u = 0; u < unisonCount; u++) {
+      const step1 = step * unisonRatios[u], level = unisonLevels[u];
+      phase1[u] = wrap(phase1[u] + step1);
+      source += oscillator(oscType, phase1[u], step1, pulseWidth) * level1 * level;
+      if (level2 < 0) continue;
+      const step2 = step1 * osc2Ratio * osc2Mod;
+      phase2[u] = wrap(phase2[u] + step2);
+      source += oscillator(osc2Type, phase2[u], step2) * level2 * level;
+    }
+    return source;
+  }
+
   private render(left: Float32Array, right: Float32Array): void {
     if (this.tailLimit < this.voices.length) this.trimTails();
     const p = this.params, s = this.smoothed, d = this.derived, sr = this.sampleRate, k = this.smoothing;
@@ -533,6 +567,10 @@ export class SynthCore {
     const lfoTargets = [p.lfo1Target, p.lfo2Target];
     const lfoWaves = [p.lfo1Waveform, p.lfo2Waveform];
     const lfoRetrigger = [p.lfo1Retrigger, p.lfo2Retrigger];
+    const sharedLfo = [0, 0];
+    // Two oscillators with nothing between them, as most sounds have, are made in `plain`, or if both are saws in `saws`.
+    const apart = !secondRuns || (!sync && ringLevel === 0);
+    const bothSaws = p.oscType === 'sawtooth' && (!secondRuns || p.osc2Type === 'sawtooth');
     const velocityAmp = clamp(p.velocityAmp, 0, 1, 1), velocityFilter = clamp(p.velocityFilter, 0, 1);
     const envAmount = clamp(p.filterEnvAmount, -1, 1), keyTracking = clamp(p.filterKeyTracking, 0, 1);
     const fmRatio = clamp(p.fmRatio, 0.25, 16, 2), fmIndex = clamp(p.fmIndex, 0, 1), fmFeedback = clamp(p.fmFeedback, 0, 1);
@@ -562,6 +600,8 @@ export class SynthCore {
       this.globalLfoPhase[0] = wrap(this.globalLfoPhase[0] + lfoRates[0]);
       this.globalLfoPhase[1] = wrap(this.globalLfoPhase[1] + lfoRates[1]);
 
+      for (let n = 0; n < 2; n++) if (!lfoRetrigger[n] && lfoDepths[n] !== 0) sharedLfo[n] = lfoShape(lfoWaves[n], this.globalLfoPhase[n]) * lfoDepths[n];
+
       let l = 0, r = 0;
       for (let index = 0; index < this.voices.length; index++) {
         const v = this.voices[index];
@@ -578,7 +618,7 @@ export class SynthCore {
         for (let n = 0; n < 2; n++) {
           if (lfoRetrigger[n]) v.lfoPhase[n] = wrap(v.lfoPhase[n] + lfoRates[n]);
           if (lfoDepths[n] === 0) continue;
-          const value = lfoShape(lfoWaves[n], lfoRetrigger[n] ? v.lfoPhase[n] : this.globalLfoPhase[n]) * lfoDepths[n];
+          const value = lfoRetrigger[n] ? lfoShape(lfoWaves[n], v.lfoPhase[n]) * lfoDepths[n] : sharedLfo[n];
           if (lfoTargets[n] === 'pitch') pitchMod += value;
           else if (lfoTargets[n] === 'vibrato') pitchMod += value / 12;
           else if (lfoTargets[n] === 'filter') filterMod += value;
@@ -716,23 +756,31 @@ export class SynthCore {
             source += oscillator(p.osc2Type, v.phase2[0], step2) * osc2Level;
           }
         } else {
-          const pulseWidth = clamp(s.pulseWidth + pulseMod, 0.05, 0.95, 0.5);
-          source = 0;
-          for (let u = 0; u < d.unisonCount; u++) {
-            const step1 = clamp(step * d.unisonRatios[u], 0.000001, 0.45);
-            v.phase1[u] = wrap(v.phase1[u] + step1);
-            const level = d.unisonLevels[u];
-            const first = oscillator(p.oscType, v.phase1[u], step1, pulseWidth);
-            source += first * oscLevel * level;
-            if (secondRuns) {
-              const step2 = clamp(step1 * d.osc2Ratio * osc2Mod, 0.000001, 0.45);
-              // Synced, it starts again when the first has just come round, as far into its wave as the
-              // first is past the start of its own, so the restart does not jitter from sample to sample.
-              v.phase2[u] = sync && v.phase1[u] < step1 ? (v.phase1[u] / step1 * step2) % 1 : wrap(v.phase2[u] + step2);
-              const second = oscillator(p.osc2Type, v.phase2[u], step2);
-              source += second * osc2Level * level;
-              if (ringLevel > 0) source += first * second * ringLevel * level;
-            }
+          const ratio2 = d.osc2Ratio * osc2Mod, lowest = step * d.unisonRatios[0], highest = step * d.unisonRatios[d.unisonCount - 1];
+          // Away from both ends of the range a step can have, none of the copies needs holding inside it.
+          if (apart && lowest > 0.00001 && highest < 0.4 && (!secondRuns || (lowest * ratio2 > 0.00001 && highest * ratio2 < 0.4))) {
+            const level2 = secondRuns ? osc2Level : -1;
+            source = bothSaws ? this.saws(v, step, oscLevel, level2, osc2Mod)
+              : this.plain(v, step, oscLevel, level2, osc2Mod, clamp(s.pulseWidth + pulseMod, 0.05, 0.95, 0.5));
+          } else {
+            const pulseWidth = clamp(s.pulseWidth + pulseMod, 0.05, 0.95, 0.5);
+            source = 0;
+            for (let u = 0; u < d.unisonCount; u++) {
+              const step1 = clamp(step * d.unisonRatios[u], 0.000001, 0.45);
+              v.phase1[u] = wrap(v.phase1[u] + step1);
+              const level = d.unisonLevels[u];
+              const first = oscillator(p.oscType, v.phase1[u], step1, pulseWidth);
+              source += first * oscLevel * level;
+              if (secondRuns) {
+                const step2 = clamp(step1 * d.osc2Ratio * osc2Mod, 0.000001, 0.45);
+                // Synced, it starts again when the first has just come round, as far into its wave as the
+                // first is past the start of its own, so the restart does not jitter from sample to sample.
+                v.phase2[u] = sync && v.phase1[u] < step1 ? (v.phase1[u] / step1 * step2) % 1 : wrap(v.phase2[u] + step2);
+                const second = oscillator(p.osc2Type, v.phase2[u], step2);
+                source += second * osc2Level * level;
+                if (ringLevel > 0) source += first * second * ringLevel * level;
+              }
+          }
           }
           if (subLevel > 0) {
             v.phaseSub = wrap(v.phaseSub + step * 0.5);
@@ -743,11 +791,12 @@ export class SynthCore {
         }
 
         if (d.driveGain > 1) source = fastTanh(source * d.driveGain) * d.driveMakeup;
-        let octaves = clamp(filterMod, -1, 1) * 2 + envAmount * 5 * filterEnv
+        let octaves = (filterMod === 0 ? 0 : clamp(filterMod, -1, 1) * 2) + envAmount * 5 * filterEnv
           + keyTracking * v.keyOctaves + velocityFilter * 3 * (v.velocity - 0.5) + routedFilter;
         if (second) octaves += layerBrightness;
         // Run the filter twice per sample: cheap 2x oversampling keeps resonance clean near Nyquist.
-        const cutoff = clamp(s.filterFreq * fastExp2(octaves), 20, maxCutoff, 1000);
+        if (octaves !== memo[MEMO_OCTAVES]) { memo[MEMO_OCTAVES] = octaves; memo[MEMO_OCTAVES + 1] = fastExp2(octaves); }
+        const cutoff = clamp(s.filterFreq * memo[MEMO_OCTAVES + 1], 20, maxCutoff, 1000);
         if (cutoff !== memo[MEMO_CUTOFF]) { memo[MEMO_CUTOFF] = cutoff; memo[MEMO_CUTOFF + 1] = svfCoefficient(cutoff, sr * 2); }
         const g = memo[MEMO_CUTOFF + 1];
         const damping = 1 / s.filterQ;
@@ -793,8 +842,11 @@ export class SynthCore {
           v.transitionSamples--;
         }
         v.last = value;
-        const angle = (clamp(s.pan + clamp(v.keyOctaves / 3 - 0.25, -1, 1) * s.spread + place, -1, 1) + 1) * Math.PI / 4;
-        if (angle !== memo[MEMO_ANGLE]) { memo[MEMO_ANGLE] = angle; memo[MEMO_ANGLE + 1] = Math.cos(angle); memo[MEMO_ANGLE + 2] = Math.sin(angle); }
+        if (s.pan !== memo[MEMO_PLACE] || s.spread !== memo[MEMO_PLACE + 1] || place !== memo[MEMO_PLACE + 2] || v.keyOctaves !== memo[MEMO_PLACE + 3]) {
+          memo[MEMO_PLACE] = s.pan; memo[MEMO_PLACE + 1] = s.spread; memo[MEMO_PLACE + 2] = place; memo[MEMO_PLACE + 3] = v.keyOctaves;
+          const angle = (clamp(s.pan + clamp(v.keyOctaves / 3 - 0.25, -1, 1) * s.spread + place, -1, 1) + 1) * Math.PI / 4;
+          if (angle !== memo[MEMO_ANGLE]) { memo[MEMO_ANGLE] = angle; memo[MEMO_ANGLE + 1] = Math.cos(angle); memo[MEMO_ANGLE + 2] = Math.sin(angle); }
+        }
         l += value * memo[MEMO_ANGLE + 1];
         r += value * memo[MEMO_ANGLE + 2];
       }

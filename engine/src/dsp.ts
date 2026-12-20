@@ -59,9 +59,11 @@ export function polyBlep(phase: number, step: number): number {
   return 0;
 }
 
+export const sawtooth = (phase: number, step: number): number => 2 * phase - 1 - polyBlep(phase, step);
+
 // Band-limited saw and pulse; phase is 0..1 and step is the per-sample phase increment.
 export function oscillator(type: string, phase: number, step: number, pulseWidth = 0.5): number {
-  if (type === 'sawtooth') return 2 * phase - 1 - polyBlep(phase, step);
+  if (type === 'sawtooth') return sawtooth(phase, step);
   if (type === 'square') {
     const falling = phase - pulseWidth;
     return (phase < pulseWidth ? 1 : -1) + polyBlep(phase, step) - polyBlep(falling < 0 ? falling + 1 : falling, step);
