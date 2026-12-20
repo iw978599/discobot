@@ -8,11 +8,12 @@ import { PAPER_CLICKS } from './songs/paperClicks';
 import { SEVEN_CORNERS } from './songs/sevenCorners';
 import { CONCRETE_CANOPY } from './songs/concreteCanopy';
 import { GLASS_ARITHMETIC } from './songs/glassArithmetic';
+import { COPPER_MERIDIAN } from './songs/copperMeridian';
 
 // The songs offered on an empty project, each in another style and each showing off other parts of
 // the app: time signatures, the recorded instruments, strummed and inverted chords, swing, the
 // arpeggiator, the lanes' own effects, the aux buses, automation, instruments that change between
-// scenes and, in three, a guest instrument. Every song plays all five lanes and lasts at least two minutes. Steps are sixteenths of the bar from 0; a bar of 3/4 or 6/8 has
+// scenes and, in four, a guest instrument. Every song plays all five lanes and lasts at least two minutes. Steps are sixteenths of the bar from 0; a bar of 3/4 or 6/8 has
 // 12, 5/4 20, 7/8 14 and 12/8 24.
 
 // A drum's automation with values from one step on and nothing elsewhere: a hit on a step without a value
@@ -282,4 +283,4 @@ const SILVER_SATELLITE: SampleSong = {
   ],
 };
 
-export const SAMPLE_SONGS: SampleSong[] = [HALCYON_GATE, VELVET_FILTER, HARBOUR_STATIC, PAPER_CLICKS, SEVEN_CORNERS, CONCRETE_CANOPY, GLASS_ARITHMETIC, CATHEDRAL, SILVER_SATELLITE];
+export const SAMPLE_SONGS: SampleSong[] = [HALCYON_GATE, VELVET_FILTER, HARBOUR_STATIC, PAPER_CLICKS, SEVEN_CORNERS, CONCRETE_CANOPY, GLASS_ARITHMETIC, COPPER_MERIDIAN, CATHEDRAL, SILVER_SATELLITE];
