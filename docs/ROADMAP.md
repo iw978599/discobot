@@ -1550,6 +1550,8 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
+V33. **The engine as lean as it goes.** Done (asked for 2026-12-20): voices and drums made in stages over a block,
+   at about a third of the work for a voice and next to none for a silent lane, every sample the same.
 V32. **A cheaper voice.** Done (asked for 2026-12-20): the strings cost under half what they did and the heaviest
    scenes a quarter to a half less, every sample the same. Next, if a phone still crackles: the effects.
 V31. **Larger projects in an account.** Done (asked for 2026-12-20, the server updated the same day): 1,500,000 characters, from

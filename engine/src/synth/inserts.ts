@@ -65,9 +65,10 @@ export class InsertChain {
     this.dirty = false;
   }
 
+  // `delay` is never as long as the buffer, so what is read is at most one time round it behind.
   private static read(buffer: Float32Array, write: number, delay: number): number {
     const position = write - delay, base = Math.floor(position), fraction = position - base, n = buffer.length;
-    const a = buffer[((base % n) + n) % n], b = buffer[(((base + 1) % n) + n) % n];
+    const at = base < 0 ? base + n : base, a = buffer[at], b = buffer[at + 1 === n ? 0 : at + 1];
     return a + (b - a) * fraction;
   }
 
@@ -84,6 +85,8 @@ export class InsertChain {
     const delayMix = clamp(p.insDelayMix, 0, 1, 0), feedback = clamp(p.insDelayFeedback, 0, 0.85, 0.3);
     const delayTime = clamp(p.insDelayTime, 0.01, MAX_INSERT_DELAY, 0.25);
     const chorusSize = this.chorusL.length;
+    // What the drive and the tone come to, worked out again only while either is on its way to a new setting.
+    let knownDrive = Number.NaN, gain = 1, makeup = 1, knownTone = Number.NaN, g = 0;
     for (let i = 0; i < left.length; i++) {
       this.drive += (drive - this.drive) * k;
       this.tone += (tone - this.tone) * k;
@@ -93,16 +96,18 @@ export class InsertChain {
       let l = left[i], r = right[i];
 
       if (this.drive > 0.0005) {
-        const gain = 1 + this.drive * 9;
-        const makeup = 1 / Math.sqrt(gain);
+        if (this.drive !== knownDrive) { knownDrive = this.drive; gain = 1 + this.drive * 9; makeup = 1 / Math.sqrt(gain); }
         l = fastTanh(l * gain) * makeup;
         r = fastTanh(r * gain) * makeup;
       }
 
       if (Math.abs(this.tone) > 0.002) {
         const low = this.tone < 0;
-        const cutoff = low ? 20000 * (400 / 20000) ** -this.tone : 20 * (2000 / 20) ** this.tone;
-        const g = svfCoefficient(Math.min(cutoff, sr * 0.45), sr);
+        if (this.tone !== knownTone) {
+          knownTone = this.tone;
+          const cutoff = low ? 20000 * (400 / 20000) ** -this.tone : 20 * (2000 / 20) ** this.tone;
+          g = svfCoefficient(Math.min(cutoff, sr * 0.45), sr);
+        }
         this.toneL.tick(l, g, Math.SQRT2);
         this.toneR.tick(r, g, Math.SQRT2);
         l = low ? this.toneL.lp : this.toneL.hp;
@@ -112,21 +117,25 @@ export class InsertChain {
       {
         this.chorusL[this.writeChorus] = l;
         this.chorusR[this.writeChorus] = r;
-        const sweepL = fastSinTurns(this.phase), sweepR = fastSinTurns(this.phase + 0.25);
-        const wetL = InsertChain.read(this.chorusL, this.writeChorus, (CHORUS_CENTRE + sweepL * chorusSweep) * sr);
-        const wetR = InsertChain.read(this.chorusR, this.writeChorus, (CHORUS_CENTRE + sweepR * chorusSweep) * sr);
-        l = l * (1 - this.chorusMix) + wetL * this.chorusMix;
-        r = r * (1 - this.chorusMix) + wetR * this.chorusMix;
-        this.writeChorus = (this.writeChorus + 1) % chorusSize;
+        // With none of it heard it is only kept up to date, for when it is turned up.
+        if (this.chorusMix !== 0) {
+          const sweepL = fastSinTurns(this.phase), sweepR = fastSinTurns(this.phase + 0.25);
+          const wetL = InsertChain.read(this.chorusL, this.writeChorus, (CHORUS_CENTRE + sweepL * chorusSweep) * sr);
+          const wetR = InsertChain.read(this.chorusR, this.writeChorus, (CHORUS_CENTRE + sweepR * chorusSweep) * sr);
+          l = l * (1 - this.chorusMix) + wetL * this.chorusMix;
+          r = r * (1 - this.chorusMix) + wetR * this.chorusMix;
+        }
+        if (++this.writeChorus === chorusSize) this.writeChorus = 0;
       }
-      this.phase = (this.phase + chorusStep) % 1;
+      this.phase += chorusStep;
+      if (this.phase >= 1) this.phase -= 1;
 
       {
         const wetL = InsertChain.read(this.bufferL, this.writeDelay, this.delayTime * sr);
         const wetR = InsertChain.read(this.bufferR, this.writeDelay, this.delayTime * sr);
         this.bufferL[this.writeDelay] = l + wetL * feedback;
         this.bufferR[this.writeDelay] = r + wetR * feedback;
-        this.writeDelay = (this.writeDelay + 1) % this.size;
+        if (++this.writeDelay === this.size) this.writeDelay = 0;
         l += wetL * this.delayMix;
         r += wetR * this.delayMix;
       }

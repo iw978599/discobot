@@ -1,3 +1,4 @@
+import { CHUNK, buffer } from '../synth/stages';
 import { Noise, Svf, finiteClamp as clamp, oscillator, svfCoefficient } from '../dsp';
 import { EXTRA_DRUMS, PERC_CHOICES } from '../types';
 import type { DrumInstrument, DrumRow, DrumSettings } from '../types';
@@ -114,6 +115,8 @@ export class DrumCore {
   frame = 0;
   private voices: Record<DrumRow, DrumVoice>;
   private pending: Array<DrumHitMessage & { frame: number }> = [];
+  // Working room for a chunk: the kit, then what it sends to the delay and to the reverb, left and right.
+  private readonly mixes = Array.from({ length: 6 }, () => buffer());
   private humanizer = new Noise(0x51ed270b);
   private samples: Partial<Record<DrumRow, DrumSample>> = {};
   private cymbals: Record<string, DrumSample> = {};
@@ -441,16 +444,28 @@ export class DrumCore {
   // into them where it goes into the main mix, so its pan, level and choke are the same in all
   // three, and with every share at 1 they are the main mix sample for sample.
   process(left: Float32Array, right: Float32Array, delay?: DrumSendMix, reverb?: DrumSendMix): void {
-    const dL = delay?.[0], dR = delay?.[1] ?? dL, vL = reverb?.[0], vR = reverb?.[1] ?? vL;
-    for (let i = 0; i < left.length; i++) {
-      while (this.pending.length && this.pending[0].frame <= this.frame + i) {
+    for (let at = 0; at < left.length;) {
+      while (this.pending.length && this.pending[0].frame <= this.frame + at) {
         const hit = this.pending.shift()!;
         this.start(hit, hit.frame);
       }
-      let l = 0, r = 0, dl = 0, dr = 0, vl = 0, vr = 0;
-      for (let n = 0; n < INSTRUMENTS.length; n++) {
-        const v = this.voices[INSTRUMENTS[n]];
-        if (!v.active) continue;
+      // A chunk ends where the next hit begins, so the drums in it can be made one after another.
+      const next = this.pending.length ? this.pending[0].frame - this.frame : Infinity;
+      const length = Math.min(left.length - at, CHUNK, next - at);
+      this.chunk(left, right, delay, reverb, at, length);
+      at += length;
+    }
+    this.frame += left.length;
+  }
+
+  private chunk(left: Float32Array, right: Float32Array, delay: DrumSendMix | undefined, reverb: DrumSendMix | undefined, from: number, length: number): void {
+    const dL = delay?.[0], dR = delay?.[1] ?? dL, vL = reverb?.[0], vR = reverb?.[1] ?? vL, [l, r, dl, dr, vl, vr] = this.mixes, to = from + length;
+    let sounding = false;
+    for (let n = 0; n < INSTRUMENTS.length; n++) {
+      const v = this.voices[INSTRUMENTS[n]];
+      if (!v.active) continue;
+      if (!sounding) { sounding = true; for (const mix of this.mixes) mix.fill(0, 0, length); }
+      for (let i = 0; i < length; i++) {
         // A sub-millisecond ramp keeps the first sample from clicking.
         let value = this.render(v) * v.trim * Math.min(1, v.age / this.attackLength);
         v.age++;
@@ -468,20 +483,22 @@ export class DrumCore {
           v.tailSamples--;
         }
         v.last = value;
-        if (v.level * v.choke < 0.0005 && v.tailSamples === 0) { v.active = false; v.last = 0; continue; }
+        if (v.level * v.choke < 0.0005 && v.tailSamples === 0) { v.active = false; v.last = 0; break; }
         const a = value * v.panL, b = value * v.panR;
-        l += a;
-        r += b;
-        dl += a * v.delaySend;
-        dr += b * v.delaySend;
-        vl += a * v.reverbSend;
-        vr += b * v.reverbSend;
+        l[i] += a;
+        r[i] += b;
+        if (dL) { dl[i] += a * v.delaySend; dr[i] += b * v.delaySend; }
+        if (vL) { vl[i] += a * v.reverbSend; vr[i] += b * v.reverbSend; }
       }
-      left[i] = l;
-      right[i] = r;
-      if (dL) { dL[i] = dl; if (dR !== dL) dR![i] = dr; }
-      if (vL) { vL[i] = vl; if (vR !== vL) vR![i] = vr; }
     }
-    this.frame += left.length;
+    if (!sounding) {
+      for (const out of [left, right, dL, dR, vL, vR]) out?.fill(0, from, to);
+      return;
+    }
+    const put = (out: Float32Array, mix: Float64Array) => { for (let i = 0; i < length; i++) out[from + i] = mix[i]; };
+    put(left, l);
+    put(right, r);
+    if (dL) { put(dL, dl); if (dR !== dL) put(dR!, dr); }
+    if (vL) { put(vL, vl); if (vR !== vL) put(vR!, vr); }
   }
 }
