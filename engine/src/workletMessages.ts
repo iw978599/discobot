@@ -19,25 +19,14 @@ export type SynthWorkletMessage =
   | { type: 'noteOff'; note: string; id?: number }
   // A controller's pitch bend (-1 to 1), mod wheel and aftertouch (0 to 1): live gestures, never part of the sound
   | { type: 'live'; bend?: number; wheel?: number; pressure?: number }
-  | { type: 'allNotesOff'; release?: number }
-  // The Surge patch the lane plays when its engine is 'surge': a whole .fxp file, from `time` if given
-  | { type: 'surgePatch'; patch: string; bytes: Uint8Array; time?: number };
+  | { type: 'allNotesOff'; release?: number };
 
 // What the page sends the one `lanes-processor`, which plays every synth lane: a lane's message
 // with the lane's number (1 to 5), which is also its output's number plus one.
 export type LanesWorkletMessage = { lane: number; message: SynthWorkletMessage };
-// Surge's compiled module (a WebAssembly.Module), sent once, the first time a lane plays Surge.
-export type SurgeModuleMessage = { type: 'surgeModule'; module: unknown };
 
-// What the lanes processor tells the page. `tails`: whether the ends of notes are being cut short to keep
-// up. The rest is about Surge. `surgeShed`: those lanes were held to fewer
-// notes to keep up; `surgeMuted`: that lane still could not, and was silenced; `surgeRefused`: two
-// lanes already play Surge; `surgeFailed`: Surge could not be made or loaded.
-export type LanesWorkletEvent =
-  | { type: 'tails'; short: boolean }
-  | { type: 'surgeReady' }
-  | { type: 'surgeShed'; lanes: number[] }
-  | { type: 'surgeMuted' | 'surgeRefused' | 'surgeFailed'; lane: number };
+// What the lanes processor tells the page: whether the ends of notes are being cut short to keep up.
+export type LanesWorkletEvent = { type: 'tails'; short: boolean };
 
 export type DrumWorkletMessage =
   | ({ type: 'hit' } & DrumHitMessage)

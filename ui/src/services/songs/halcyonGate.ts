@@ -3,7 +3,7 @@ import { at, bars, every, held, louder, points, ramp, rising, vibrato } from './
 
 // Halcyon Gate: uplifting trance in A minor, after the way the genre builds and breaks, on a tune of its own.
 // A rolling bass ducked under the kick, a pluck looping every twelve sixteenths against the bar so its accent
-// walks, a Surge supersaw lead whose filter opens across the whole song (an envelope, not a scene's
+// walks, a supersaw lead whose filter opens across the whole song (an envelope, not a scene's
 // automation), a breakdown with the pad swelling on another instrument, and a build whose tempo climbs from
 // 138 to 140 while the snare rolls up in pitch and the low end is cut away for the drop.
 
@@ -50,13 +50,13 @@ const OUT: Hits[] = bars(8, bar => (bar < 6 ? GROOVE : bar === 6 ? { kick: [0, 4
 
 export const HALCYON_GATE: SampleSong = {
   id: 'halcyon-gate', name: 'Halcyon Gate', genre: 'Trance',
-  hint: 'Uplifting trance in A minor at 138 BPM, rising to 140 in the build: a rolling bass ducked under the kick, a pluck looping every twelve sixteenths so its accent walks across the bar, a Surge supersaw theme whose filter opens across the whole song, a breakdown where the pad swells on another instrument, a snare roll rising in pitch while the low end is cut away for the drop, and a shaker on a drum row of its own',
+  hint: 'Uplifting trance in A minor at 138 BPM, rising to 140 in the build: a rolling bass ducked under the kick, a pluck looping every twelve sixteenths so its accent walks across the bar, a supersaw theme whose filter opens across the whole song, a breakdown where the pad swells on another instrument, a snare roll rising in pitch while the low end is cut away for the drop, and a shaker on a drum row of its own',
   tempo: 138, kit: 'tr-909', drumVolume: 0.5, level: 0.6,
   lanes: [
     { preset: 'builtin-bass-virus', name: 'Rolling Bass', sound: { duck: 0.65, fxSends: { reverb: 0 } } },
     { preset: 'builtin-pluck-pro', name: 'Twelve Pluck', sound: { gain: 1.4, pan: -0.25, duck: 0.4, fxSends: { delay: 0.35, reverb: 0.25, auxA: 0.2 } } },
     { preset: 'builtin-pad-jupiter', name: 'Gate Pad', sound: { duck: 0.5, fxSends: { reverb: 0.45, auxB: 0.3 } } },
-    { preset: 'builtin-lead-supersaw', name: 'Supersaw Theme', sound: { gain: 2.2, engine: 'surge', surge: { patch: 'supersaw', macros: [0.5, 0.3, 0, 0, 0, 0, 0, 0] }, pan: 0.1, duck: 0.3, fxSends: { delay: 0.25, reverb: 0.35 } } },
+    { preset: 'builtin-lead-supersaw', name: 'Supersaw Theme', sound: { gain: 1.5, pan: 0.1, duck: 0.3, fxSends: { delay: 0.25, reverb: 0.35 } } },
     { preset: 'builtin-fx-riser', name: 'Riser', sound: { pan: 0.3, fxSends: { reverb: 0.5, auxB: 0.4 } } },
   ],
   rows: { extra1: { percType: 'shaker', volume: 0.5, pan: 0.3 } },

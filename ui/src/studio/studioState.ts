@@ -5,6 +5,7 @@ import { createDefaultSynthParameters } from '@discobot/engine';
 import { DRUM_INSTRUMENTS, DRUM_SETTINGS_DEFAULT } from '../services/drumKits';
 import { DRUM_FX_DEFAULT, EFFECTS_DEFAULT } from '../services/effectSettings';
 import { sanitizeSynthParams } from '../services/projectSanitization';
+import { laneWithoutSurge } from '../services/surgeLanes';
 import type { PresetKind } from '../services/presetKinds';
 import { getAudioContext } from '../hooks/browserAudio';
 import { normalizeSynthModelId, normalizeSynthModelParams } from '../synthModels';
@@ -121,6 +122,11 @@ export function parseUserPresets(value: unknown): SynthPreset[] {
   }>;
   return parsed
     .filter((entry) => entry && typeof entry.id === 'string' && typeof entry.name === 'string' && entry.params)
+    // One of Surge's, from before it was taken out, takes the model of the sound that stands in for it.
+    .map((entry) => {
+      const { synthParams, synthModelId, synthModelParams } = laneWithoutSurge({ synthParams: entry.params, synthModelId: entry.modelId, synthModelParams: entry.modelParams });
+      return { ...entry, params: synthParams as SynthParameters, modelId: synthModelId as SynthModelId | undefined, modelParams: synthModelParams as SynthModelParams | undefined };
+    })
     .map((entry) => ({
       id: entry.id,
       name: entry.name,

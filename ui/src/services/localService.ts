@@ -5,6 +5,7 @@ import { COPY_SUFFIX, DEFAULT_PROJECT_NAME, EARLIER_SUFFIX } from './projectFami
 import { DRUM_KITS } from './drumKits';
 import { barSteps } from './patternLength';
 import { kitMixOf } from './kitMix';
+import { laneWithoutSurge } from './surgeLanes';
 import { LANE_IDS, isLaneId, laneOrderOf, storedLaneName, storedPresetName } from './lanes';
 import { normalizeSynthModelId } from '../synthModels';
 import { NEW_PROJECT_REVERB } from './effectSettings';
@@ -168,7 +169,7 @@ export class LocalProjectService {
     const drumShape = Object.fromEntries(Object.entries(defaults.drumState).map(([instrument, track]) => [instrument, { ...track, steps: track.steps.slice(0, barSteps(signature)) }]));
     let damaged = !matchesShape(parsed.drumState, drumShape) || !matchesShape(parsed.effectsLoop, defaults.effectsLoop);
     const synths: LocalSynth[] = parsed.synths.flatMap((value: unknown) => {
-      const input = record(value), pattern = sanitizePattern(input.pattern, tempo, signature);
+      const input: any = laneWithoutSurge(record(value)), pattern = sanitizePattern(input.pattern, tempo, signature);
       if (!isLaneId(input.synthId) || seen.has(input.synthId) || !pattern) {
         damaged = true;
         return [];

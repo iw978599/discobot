@@ -13,15 +13,10 @@ import { renderDrums, renderSynthBars } from '../ui/src/services/wavExport.ts';
 import { BUILT_IN_WAVES, KIT_RECORDINGS, PERC_TYPES, parseWaveBundle } from '../ui/src/services/builtInWaves.ts';
 import { barSteps, sceneAsBars } from '../ui/src/services/patternLength.ts';
 import { createMemoryLibrary } from '../ui/src/services/projectLibrary.ts';
-import { SURGE_PATCHES } from '../ui/src/services/surgePatches.ts';
 import { setup } from '../ui/test/helpers/store.ts';
 import { CYMBAL_TYPES } from '../engine/src/index.ts';
 
 const SR = 48000, BARS = 4, only = process.argv[2];
-const surge = {
-  module: await (createRequire(import.meta.url)('../surge/dist/surge-engine.js') as () => Promise<any>)(),
-  patches: Object.fromEntries(SURGE_PATCHES.map(patch => [patch.id, new Uint8Array(readFileSync(new URL(`../ui/public/surge/patches/${patch.id}.fxp`, import.meta.url)))])),
-};
 const read = (path: string) => {
   const bytes = readFileSync(new URL(`../ui/public/${path}`, import.meta.url));
   return parseWaveBundle(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
@@ -48,8 +43,8 @@ function cost(project: any, scene: any): { total: number; parts: Array<[string, 
     if (scene.mutes?.lanes?.[lane.synthId]?.muted || !steps.some((bar: any) => bar.some((step: any) => step.active))) continue;
     const own = scene.sounds?.[lane.synthId], params = own?.synthParams ?? lane.synthParams;
     const sample = params.engine === 'sample' && params.sample?.wave ? waves.get(params.sample.wave) ?? null : undefined;
-    time(`${lane.name} (${own?.preset ?? lane.preset ?? lane.synthModelId}${params.engine === 'surge' ? ', Surge' : ''})`,
-      () => { renderSynthBars(steps, params, tempo, frames, SR, barSeconds, sample, undefined, bars.map((bar: any) => bar.laneAutomation?.[lane.synthId]), 0, 16, [], { kit: surge, lane: lane.synthId }); });
+    time(`${lane.name} (${own?.preset ?? lane.preset ?? lane.synthModelId})`,
+      () => { renderSynthBars(steps, params, tempo, frames, SR, barSeconds, sample, undefined, bars.map((bar: any) => bar.laneAutomation?.[lane.synthId])); });
   }
   time('Drums', () => { renderDrums({ tempo, drumState: project.drumState, drumKitId: project.selectedDrumKitId, drumMasterVolume: project.drumMasterVolume, drumSwing: project.drumSwing, bars, signature: scene.signature, drumCymbals: recordings }, frames, SR, bars.length, 240 / tempo); });
   return { total: parts.reduce((sum, [, share]) => sum + share, 0), parts };

@@ -63,11 +63,11 @@ const through = (state: unknown) => ({ [AXIS_GUEST.id]: { volume: 1, state } });
 
 export const GLASS_ARITHMETIC: SampleSong = {
   id: 'glass-arithmetic', name: 'Glass Arithmetic', genre: 'IDM',
-  hint: 'IDM in C minor, in 5/4, 7/8, 4/4 and 3/4: a Surge bell counting in elevens against every bar, a warm pad, drums placed by sums so they sound broken and never are, a scene that runs from 96 to 140 BPM and falls into drill with every drum in repeats, the drums played through the guest effects pad Axis Stack with other settings in each scene, a conga and a cowbell on drum rows of their own, hats wandering across the stereo field, and an ending that slows to 60',
+  hint: 'IDM in C minor, in 5/4, 7/8, 4/4 and 3/4: an FM bell counting in elevens against every bar, a warm pad, drums placed by sums so they sound broken and never are, a scene that runs from 96 to 140 BPM and falls into drill with every drum in repeats, the drums played through the guest effects pad Axis Stack with other settings in each scene, a conga and a cowbell on drum rows of their own, hats wandering across the stereo field, and an ending that slows to 60',
   tempo: 96, kit: 'clean-analog', drumVolume: 0.7, level: 0.6, guests: [AXIS_GUEST],
   lanes: [
     { preset: 'builtin-bass-fm', name: 'Round Bass', sound: { duck: 0.3, fxSends: { reverb: 0 } } },
-    { preset: 'builtin-pluck-bell', name: 'Music Box', sound: { engine: 'surge', surge: { patch: 'fm-bell', macros: [0.3, 0.3, 0, 0, 0, 0, 0, 0] }, pan: -0.25, fxSends: { delay: 0.3, reverb: 0.35 } } },
+    { preset: 'builtin-pluck-bell', name: 'Music Box', sound: { gain: 2, pan: -0.25, fxSends: { delay: 0.3, reverb: 0.35 } } },
     { preset: 'builtin-pad-d50-breath', name: 'Warm Pad', sound: { ...vibrato(0.1, 0.4), duck: 0.4, inserts: { tone: -0.2 }, fxSends: { reverb: 0.4, chorus: 0.4 } } },
     { preset: 'builtin-pluck-blip', name: 'Blips', sound: { gain: 1.4, pan: 0.35, fxSends: { delay: 0.35, auxA: 0.4 } } },
     { preset: 'builtin-keys-fm-piano', name: 'Melody', sound: { pan: 0.05, fxSends: { delay: 0.2, reverb: 0.35, auxB: 0.3 } } },

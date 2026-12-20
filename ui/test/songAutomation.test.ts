@@ -147,15 +147,15 @@ test('a Song WAV sends the voice what live playback sends, step by step, and a l
   const song: SongAutomation = [envelope(1, 'lane:1:cutoff', [[0, 400], [60, 8000]]), envelope(2, 'lane:2:cutoff', [[0, 20000]])];
   const signatures = [undefined, undefined];
   const plain = renderSynthBars([held, held], sound, tempo, barFrames * 2, SR, 2)[0];
-  assert.deepEqual(renderSynthBars([held, held], sound, tempo, barFrames * 2, SR, 2, null, undefined, [], 0, 16, [], undefined, [], songLaneOf(undefined, 1, signatures))[0], plain, 'no envelopes');
+  assert.deepEqual(renderSynthBars([held, held], sound, tempo, barFrames * 2, SR, 2, null, undefined, [], 0, 16, [], [], songLaneOf(undefined, 1, signatures))[0], plain, 'no envelopes');
   assert.equal(songLaneOf(song, 3, signatures), undefined, 'a lane with no envelope has nothing');
-  assert.deepEqual(renderSynthBars([held, held], sound, tempo, barFrames * 2, SR, 2, null, undefined, [], 0, 16, [], undefined, [], songLaneOf(song, 3, signatures))[0], plain, 'an envelope for another lane leaves this one alone');
+  assert.deepEqual(renderSynthBars([held, held], sound, tempo, barFrames * 2, SR, 2, null, undefined, [], 0, 16, [], [], songLaneOf(song, 3, signatures))[0], plain, 'an envelope for another lane leaves this one alone');
 
   const sent: Array<[unknown, number | undefined]> = [];
   const setParams = SynthCore.prototype.setParams;
   SynthCore.prototype.setParams = function (update, time) { if (time !== undefined) sent.push([update, time]); return setParams.call(this, update, time); };
   let swept: Float32Array;
-  try { swept = renderSynthBars([held, held], sound, tempo, barFrames * 2, SR, 2, null, undefined, [], 0, 16, [], undefined, [], songLaneOf(song, 1, signatures))[0]; } finally { SynthCore.prototype.setParams = setParams; }
+  try { swept = renderSynthBars([held, held], sound, tempo, barFrames * 2, SR, 2, null, undefined, [], 0, 16, [], [], songLaneOf(song, 1, signatures))[0]; } finally { SynthCore.prototype.setParams = setParams; }
   assert.notDeepEqual(swept, plain);
   const stepSeconds = 2 / 16, early = brightness(swept.subarray(1500, SR * 0.1)), late = brightness(swept.subarray(barFrames * 2 - SR * 0.1, barFrames * 2 - 1500));
   assert.ok(late > early * 5, `the filter has opened by the end of the song: ${early} to ${late}`);

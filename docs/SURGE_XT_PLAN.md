@@ -1,5 +1,12 @@
 # Surge XT's engine in Discobot: findings and plan
 
+**Taken out on 2026-12-20, at the owner's word.** The sounds were good, but only nine patches could be offered,
+since the factory library's licence is unsettled; three sample songs used it on one lane each; and every change
+to a lane had to work round a second engine with a C++ build of its own. Little speed was gained by it, and only
+for projects that played Surge. A lane saved on it opens on the nearest of Discobot's own sounds
+(`ui/src/services/surgeLanes.ts`). The engine, its build and the patches are in the git history before that day.
+What follows is the record as it stood.
+
 Written 2026-11-10. The owner asked whether Surge XT could be added, and then
 for option B (Surge's real engine, not a translation of its patches) to be
 looked into thoroughly and planned. Stage 0, the trial build, ran the same day

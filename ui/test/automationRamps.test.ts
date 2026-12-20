@@ -95,7 +95,7 @@ test('an exported glide is what the live scheduler sends, point by point, and a 
   const pattern = held(16);
   const sweep: Automation = { cutoff: row(16, { 0: fromUnit(LANE_PARAMS.cutoff, 0.2), 4: fromUnit(LANE_PARAMS.cutoff, 0.9), 8: fromUnit(LANE_PARAMS.cutoff, 0.3) }) };
   const bars = [pattern, pattern];
-  const render = (ramps?: Array<string[] | undefined>) => renderSynthBars(bars, sound, tempo, barFrames * 2, SR, 2, null, undefined, [sweep, undefined], 0, 16, [], undefined, ramps);
+  const render = (ramps?: Array<string[] | undefined>) => renderSynthBars(bars, sound, tempo, barFrames * 2, SR, 2, null, undefined, [sweep, undefined], 0, 16, [], ramps);
   const plain = renderSynthBars(bars, sound, tempo, barFrames * 2, SR, 2, null, undefined, [sweep, undefined]);
   assert.deepEqual(render(undefined)[0], plain[0], 'no ramps at all');
   assert.deepEqual(render([undefined, undefined])[0], plain[0]);
