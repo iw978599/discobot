@@ -128,6 +128,28 @@ export class Svf {
 
   reset(): void { this.ic1 = this.ic2 = this.lp = this.bp = this.hp = 0; }
 
+  // A run of samples, one after another, with the output `type` names. `g` and `k` are as for `tick`, one for every
+  // `1 << spread` samples, or with `steady` the first of them for all. What `tick` would give, number for number.
+  run(input: Float64Array, out: Float64Array, length: number, g: Float64Array, k: Float64Array, spread: number, steady: boolean, type: string): void {
+    let ic1 = this.ic1, ic2 = this.ic2, lp = this.lp, bp = this.bp, hp = this.hp;
+    let damping = k[0], a1 = 1 / (1 + g[0] * (g[0] + damping)), a2 = g[0] * a1, a3 = g[0] * a2;
+    const mode = type === 'highpass' ? 1 : type === 'bandpass' ? 2 : type === 'notch' ? 3 : type === 'allpass' ? 4 : 0;
+    for (let i = 0; i < length; i++) {
+      if (!steady) { const at = i >> spread, now = g[at]; damping = k[at]; a1 = 1 / (1 + now * (now + damping)); a2 = now * a1; a3 = now * a2; }
+      const x = input[i], v3 = x - ic2;
+      bp = a1 * ic1 + a2 * v3;
+      lp = ic2 + a2 * ic1 + a3 * v3;
+      ic1 = 2 * bp - ic1;
+      ic2 = 2 * lp - ic2;
+      if (mode === 0) { out[i] = lp; continue; }
+      hp = x - damping * bp - lp;
+      out[i] = mode === 1 ? hp : mode === 2 ? bp * damping : mode === 3 ? x - damping * bp : x - 2 * damping * bp;
+    }
+    if (Number.isFinite(ic1) && Number.isFinite(ic2)) { this.ic1 = ic1; this.ic2 = ic2; this.lp = lp; this.bp = bp; this.hp = hp; return; }
+    // It ran away: the same again a sample at a time, which starts afresh at the sample where it did.
+    for (let i = 0; i < length; i++) { const at = steady ? 0 : i >> spread; this.tick(input[i], g[at], k[at]); out[i] = this.output(type, input[i], k[at]); }
+  }
+
   // g comes from svfCoefficient, k is 1/Q.
   tick(input: number, g: number, k: number): void {
     const a1 = 1 / (1 + g * (g + k));
@@ -168,6 +190,24 @@ export class Ladder {
 
   reset(): void { this.s1 = this.s2 = this.s3 = this.s4 = 0; }
 
+  // A run of samples, with a `g` and a feedback for every `1 << spread` of them, or with `steady` the first for all.
+  run(input: Float64Array, out: Float64Array, length: number, g: Float64Array, feedbacks: Float64Array, spread: number, steady: boolean): void {
+    let s1 = this.s1, s2 = this.s2, s3 = this.s3, s4 = this.s4;
+    let feedback = feedbacks[0], G = g[0] / (1 + g[0]), G2 = G * G;
+    for (let i = 0; i < length; i++) {
+      if (!steady) { const at = i >> spread; feedback = feedbacks[at]; G = g[at] / (1 + g[at]); G2 = G * G; }
+      const held = (1 - G) * (G2 * G * s1 + G2 * s2 + G * s3 + s4);
+      const u = fastTanh((input[i] * (1 + LADDER_MAKEUP * feedback) - feedback * held) / (1 + feedback * G2 * G2) * LADDER_BEND) / LADDER_BEND;
+      let v = (u - s1) * G; const y1 = v + s1; s1 = y1 + v;
+      v = (y1 - s2) * G; const y2 = v + s2; s2 = y2 + v;
+      v = (y2 - s3) * G; const y3 = v + s3; s3 = y3 + v;
+      v = (y3 - s4) * G; const y4 = v + s4; s4 = y4 + v;
+      out[i] = y4;
+    }
+    if (Number.isFinite(s1 + s2 + s3 + s4)) { this.s1 = s1; this.s2 = s2; this.s3 = s3; this.s4 = s4; return; }
+    for (let i = 0; i < length; i++) { const at = steady ? 0 : i >> spread; out[i] = this.tick(input[i], g[at], feedbacks[at]); }
+  }
+
   // g comes from svfCoefficient; feedback is 0 (no resonance) to 4 (rings by itself).
   tick(input: number, g: number, feedback: number): number {
     const G = g / (1 + g), G2 = G * G;
@@ -207,6 +247,41 @@ export class Adsr {
   gateOn(): void { this.stage = 'attack'; }
   gateOff(): void { if (this.stage !== 'off') this.stage = 'release'; }
   reset(): void { this.level = 0; this.stage = 'off'; }
+
+  // The levels from sample `from` up to `to`. Returns the sample it fell silent on, or `to`.
+  run(out: Float64Array, from: number, to: number, attack: number, decay: number, sustain: number, release: number): number {
+    let level = this.level, i = from;
+    while (i < to) {
+      if (this.stage === 'attack') {
+        while (i < to) {
+          level += (1.3 - level) * attack;
+          if (level >= 1) { level = 1; this.stage = 'decay'; out[i++] = level; break; }
+          out[i++] = level;
+        }
+      } else if (this.stage === 'decay') {
+        while (i < to) {
+          level += (sustain - level) * decay;
+          out[i++] = level;
+          if (Math.abs(level - sustain) < 0.0005) { this.stage = 'sustain'; break; }
+        }
+      } else if (this.stage === 'sustain') {
+        while (i < to) {
+          const next = level + (sustain - level) * decay;
+          if (next === level) { out.fill(level, i, to); i = to; break; }
+          level = next;
+          out[i++] = level;
+        }
+      } else if (this.stage === 'release') {
+        while (i < to) {
+          level -= level * release;
+          if (level < 0.001) { this.level = 0; this.stage = 'off'; return i; }
+          out[i++] = level;
+        }
+      } else break;
+    }
+    this.level = level;
+    return i;
+  }
 
   tick(attack: number, decay: number, sustain: number, release: number): number {
     if (this.stage === 'attack') {

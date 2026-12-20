@@ -1,5 +1,6 @@
-import { Adsr, Ladder, Noise, Svf, approachCoefficient, wrap, finiteClamp as clamp, fastExp2, fastSinTurns, fastTanh, halve, ladderFeedback, lfoShape, noteFrequency, oscillator, sawtooth, svfCoefficient } from '../dsp';
+import { Adsr, Ladder, Noise, Svf, approachCoefficient, wrap, finiteClamp as clamp, fastExp2, fastTanh, halve, ladderFeedback, noteFrequency, svfCoefficient } from '../dsp';
 import { InsertChain } from './inserts';
+import { CHUNK, MAX_STEP, MIN_STEP, Track, addJoined, addOperators, addOscillator, buffer, readCycles, shape, turn } from './stages';
 import { VoiceParams, createDefaultSynthParameters, toVoiceParams } from './voiceParams';
 
 type ParamUpdate = Partial<Record<keyof VoiceParams, unknown>>;
@@ -36,8 +37,6 @@ export interface SynthSample {
 
 export interface SampleZone { data: Float32Array; rate: number; root: number; loopStart?: number; loopEnd?: number; keyLow?: number; keyHigh?: number }
 
-const MEMO_PITCH = 0, MEMO_CUTOFF = 2, MEMO_ANGLE = 4, MEMO_OCTAVES = 7, MEMO_PLACE = 9, MEMO_SIZE = 13;
-
 interface Voice {
   active: boolean;
   note: string;
@@ -49,8 +48,8 @@ interface Voice {
   // one phase per unison copy; a single voice only uses the first
   phase1: Float64Array;
   phase2: Float64Array;
-  phaseSub: number;
-  fmPhase: [number, number, number, number];
+  phaseSub: Float64Array;
+  fmPhase: Float64Array;
   fmFeedback: number;
   fmEnv: number;
   lfoPhase: [number, number];
@@ -61,19 +60,27 @@ interface Voice {
   ladder: Ladder;
   highpass: Svf;
   previousInput: number;
-  // The last pitch exponent, filter cutoff and pan angle this voice worked out, each with its answer
-  // (MEMO_*). Most samples ask the same as the one before, and the answer is then the same number
-  // without a power, a tangent, a cosine and a sine for every voice on every sample.
-  memo: Float64Array;
   last: number;
   transition: number;
   transitionSamples: number;
   age: number;
+  // samples until the note is let go
   remaining: number;
   releaseOverride: number;
   // The value the random source is holding for this note, and where the LFO that steps it was last.
   random: number;
   randomPhase: number;
+  // This chunk: the two envelopes, how many samples it sounds for, and the sample it was let go on.
+  ampLevels: Float64Array;
+  filterLevels: Float64Array;
+  sounds: number;
+  letGo: number;
+  // What the noise and the random source give it, drawn for every voice in turn, sample by sample.
+  hiss: Float64Array;
+  randoms: Float64Array;
+  draftPhase: number;
+  // whether the filter's envelope stayed where it was for the whole of it
+  filterSteady: boolean;
   // Which layer of a layered sound this voice is playing: 0, or 1 for the second.
   layer: number;
   // How far into the sample this voice has played, in the sample's own frames; for a table of
@@ -90,12 +97,11 @@ interface Voice {
   sampleLevel: number;
 }
 
-const TWO_PI = 2 * Math.PI;
 const VOICE_LEVEL = 0.18;
 const MIDDLE_C = 261.6256;
 const MAX_UNISON = 7;
 // The second stage of the 24 dB filter is not resonant; the first stage supplies the peak.
-const SECOND_STAGE_DAMPING = Math.SQRT2;
+const SECOND_STAGE = buffer().fill(Math.SQRT2);
 // The MS-20's filter. Its resonance is held back more the bigger its peak has grown, as the clipping in
 // the instrument's feedback does: with the peak down it is the clean two-pole, and pushed, the peak stops
 // growing and flattens, which is the distortion it is known for. This is how fast the holding back comes on.
@@ -150,6 +156,24 @@ export class SynthCore {
   private age = 0;
   private tailLimit = Infinity;
   private lastFrequency = 440;
+  // Working room, kept so that nothing is made while the sound is.
+  private readonly controls = { gain: new Track(), pan: new Track(), spread: new Track(), detune: new Track(), filterFreq: new Track(), filterQ: new Track(), pulseWidth: new Track(), bend: new Track(), wheel: new Track(), pressure: new Track() };
+  private readonly globalPhases = [buffer(), buffer()];
+  private readonly globalSwings = [buffer(), buffer()];
+  private readonly ownPhases = [buffer(), buffer()];
+  private readonly ownSwings = [buffer(), buffer()];
+  // What the LFOs and the routes add up to for the voice being made.
+  private readonly moves = { pitch: buffer(), filter: buffer(), routedFilter: buffer(), amp: buffer(), pulse: buffer(), osc2: buffer(), pan: buffer(), fm: buffer() };
+  private readonly steps = new Track();
+  private readonly widths = buffer();
+  private readonly coefficients = new Track();
+  private readonly dampings = new Track();
+  private readonly source = buffer();
+  private readonly doubled = buffer(CHUNK * 2);
+  private readonly filtered = buffer(CHUNK * 2);
+  private readonly mixLeft = buffer();
+  private readonly mixRight = buffer();
+  private plan: Plan | null = null;
   private readonly smoothing: number;
   private readonly tailFade: number;
   private readonly transitionLength: number;
@@ -161,10 +185,10 @@ export class SynthCore {
     this.transitionLength = Math.ceil(sampleRate * 0.005);
     this.voices = Array.from({ length: voiceCount }, () => ({
       active: false, note: '', id: undefined, frequency: 440, targetFrequency: 440, velocity: 0, keyOctaves: 0,
-      phase1: new Float64Array(MAX_UNISON), phase2: new Float64Array(MAX_UNISON), phaseSub: 0,
-      fmPhase: [0, 0, 0, 0], fmFeedback: 0, fmEnv: 0, lfoPhase: [0, 0],
+      phase1: new Float64Array(MAX_UNISON), phase2: new Float64Array(MAX_UNISON), phaseSub: buffer(1),
+      fmPhase: buffer(4), fmFeedback: 0, fmEnv: 0, lfoPhase: [0, 0],
       amp: new Adsr(), filterEnv: new Adsr(), filter: new Svf(), filter2: new Svf(), ladder: new Ladder(), highpass: new Svf(), previousInput: 0,
-      memo: new Float64Array(MEMO_SIZE).fill(Number.NaN), last: 0, transition: 0, transitionSamples: 0, age: 0, remaining: Infinity, releaseOverride: 0,
+      ampLevels: buffer(), filterLevels: buffer(), sounds: 0, letGo: 0, hiss: buffer(), randoms: buffer(), draftPhase: 0, filterSteady: false, last: 0, transition: 0, transitionSamples: 0, age: 0, remaining: Infinity, releaseOverride: 0,
       random: 0, randomPhase: 0, layer: 0, samplePosition: 0, sampleData: null, sampleScale: 0, sampleLoopFrames: null, sampleLevel: -1,
     }));
     this.refreshDerived();
@@ -179,6 +203,7 @@ export class SynthCore {
   setSample(sample: SynthSample | null, time?: number): void {
     if (this.later(time, { sample, keep: true })) return;
     this.sample = sample && sample.data.length > 1 && sample.rate > 0 ? sample : null;
+    this.plan = null;
     if (this.sample && !this.sample.frame) {
       for (const data of [this.sample.data, ...(this.sample.zones ?? []).map(zone => zone.data)]) {
         if (this.sampleCopies.has(data)) continue;
@@ -226,6 +251,7 @@ export class SynthCore {
 
   private refreshDerived(): void {
     const p = this.params, d = this.derived, sr = this.sampleRate;
+    this.plan = null;
     // The attack aims above 1 so it arrives in the stated time; decay and release settle to 1% and 0.1%.
     d.attack = approachCoefficient(clamp(p.attack, 0.001, 10, 0.01), sr, 1.47);
     d.decay = approachCoefficient(clamp(p.decay, 0.002, 10, 0.2), sr, 4.6);
@@ -358,8 +384,8 @@ export class SynthCore {
         voice.phase1[u] = (u * 0.37) % 1;
         voice.phase2[u] = (u * 0.61) % 1;
       }
-      voice.phaseSub = 0;
-      voice.fmPhase = [0, 0, 0, 0];
+      voice.phaseSub[0] = 0;
+      voice.fmPhase.fill(0);
       voice.fmFeedback = 0;
       voice.filter.reset();
       voice.filter2.reset();
@@ -503,358 +529,404 @@ export class SynthCore {
     }
   }
 
-  // One sample of a voice whose oscillators are both plain saws, every copy of them: what the loop in `render`
-  // makes, number for number (synthFast.test.ts), without asking of each copy what is true of them all. It is a
-  // function of its own so that the browser's compiler can keep it whole. `level2` under 0 is no second oscillator.
-  private saws(v: Voice, step: number, level1: number, level2: number, osc2Mod: number): number {
-    const { unisonCount, unisonRatios, unisonLevels, osc2Ratio } = this.derived, { phase1, phase2 } = v;
-    let source = 0;
-    for (let u = 0; u < unisonCount; u++) {
-      const step1 = step * unisonRatios[u], level = unisonLevels[u];
-      phase1[u] = wrap(phase1[u] + step1);
-      source += sawtooth(phase1[u], step1) * level1 * level;
-      if (level2 < 0) continue;
-      const step2 = step1 * osc2Ratio * osc2Mod;
-      phase2[u] = wrap(phase2[u] + step2);
-      source += sawtooth(phase2[u], step2) * level2 * level;
-    }
-    return source;
-  }
-
-  // The same for oscillators of any shape.
-  private plain(v: Voice, step: number, level1: number, level2: number, osc2Mod: number, pulseWidth: number): number {
-    const { unisonCount, unisonRatios, unisonLevels, osc2Ratio } = this.derived, { phase1, phase2 } = v, { oscType, osc2Type } = this.params;
-    let source = 0;
-    for (let u = 0; u < unisonCount; u++) {
-      const step1 = step * unisonRatios[u], level = unisonLevels[u];
-      phase1[u] = wrap(phase1[u] + step1);
-      source += oscillator(oscType, phase1[u], step1, pulseWidth) * level1 * level;
-      if (level2 < 0) continue;
-      const step2 = step1 * osc2Ratio * osc2Mod;
-      phase2[u] = wrap(phase2[u] + step2);
-      source += oscillator(osc2Type, phase2[u], step2) * level2 * level;
-    }
-    return source;
-  }
-
   private render(left: Float32Array, right: Float32Array): void {
     if (this.tailLimit < this.voices.length) this.trimTails();
-    const p = this.params, s = this.smoothed, d = this.derived, sr = this.sampleRate, k = this.smoothing;
-    const maxCutoff = Math.min(20000, sr * 0.45);
-    const fm = p.engine === 'fm';
-    // The sample engine, when it has a recording. Without one the lane plays its oscillators.
-    const sample = p.engine === 'sample' ? this.sample : null;
-    const sampleLoop = p.sampleLoop;
-    // The part that goes round, as shares of the recording. The whole of it unless the sound says.
-    const loopFrom = clamp(p.sampleLoopStart, 0, 1, 0), loopTo = Math.max(loopFrom, clamp(p.sampleLoopEnd, 0, 1, 1));
-    // The longest a loop's end is faded into what comes before its start: a hundredth of a second.
-    const loopFade = sample ? sample.rate * 0.01 : 0;
-    // How many of the recording's frames one cycle of a note is worth, at the note it was recorded at.
-    const sampleScale = sample ? sample.rate / (440 * 2 ** ((clamp(sample.root ?? p.sampleRoot, 0, 127, 60) - 69) / 12)) : 0;
-    // A table of single cycles: how long each is, how many there are, how fast they are stepped
-    // through, and how much of each step is a crossfade into the next.
-    const tableFrame = sample?.frame ? Math.floor(sample.frame) : 0;
-    const tableFrames = tableFrame > 1 ? Math.floor(sample!.data.length / tableFrame) : 0;
-    const tableScan = clamp(p.sampleScan, 0, 40, 2) / sr, tableFade = clamp(p.sampleFade, 0, 1, 1);
-    const osc2Level = p.osc2Enabled ? clamp(p.osc2Level, 0, 1) : 0;
-    const oscLevel = clamp(p.oscLevel, 0, 1, 1), subLevel = clamp(p.subLevel, 0, 1), noiseLevel = clamp(p.noiseLevel, 0, 1);
-    // Ring modulation and sync both need the second oscillator running, whether or not it is heard itself.
-    const ringLevel = p.osc2Enabled ? clamp(p.ringLevel, 0, 1, 0) : 0;
-    const sync = p.osc2Enabled && p.osc2Sync;
-    const secondRuns = osc2Level > 0 || ringLevel > 0;
-    const lfoRates = [clamp(p.lfo1Rate, 0, 100) / sr, clamp(p.lfo2Rate, 0, 100) / sr];
-    const lfoDepths = [p.lfo1Enabled ? clamp(p.lfo1Depth, 0, 1) : 0, p.lfo2Enabled ? clamp(p.lfo2Depth, 0, 1) : 0];
-    const lfoTargets = [p.lfo1Target, p.lfo2Target];
-    const lfoWaves = [p.lfo1Waveform, p.lfo2Waveform];
-    const lfoRetrigger = [p.lfo1Retrigger, p.lfo2Retrigger];
-    const sharedLfo = [0, 0];
-    // Two oscillators with nothing between them, as most sounds have, are made in `plain`, or if both are saws in `saws`.
-    const apart = !secondRuns || (!sync && ringLevel === 0);
-    const bothSaws = p.oscType === 'sawtooth' && (!secondRuns || p.osc2Type === 'sawtooth');
-    const velocityAmp = clamp(p.velocityAmp, 0, 1, 1), velocityFilter = clamp(p.velocityFilter, 0, 1);
-    const envAmount = clamp(p.filterEnvAmount, -1, 1), keyTracking = clamp(p.filterKeyTracking, 0, 1);
-    const fmRatio = clamp(p.fmRatio, 0.25, 16, 2), fmIndex = clamp(p.fmIndex, 0, 1), fmFeedback = clamp(p.fmFeedback, 0, 1);
-    const algorithm = Math.round(clamp(p.fmAlgorithm, 0, 3));
-    const ladder = p.filterModel === 'ladder' && p.filterType === 'lowpass';
-    const ms20 = p.filterModel === 'ms20' && p.filterType === 'lowpass';
-    // A high-pass before the filter. Under 20 Hz there is none, and the sound is what it was before there could be.
-    const highpassCutoff = clamp(p.filterHighpass, 0, maxCutoff, 0);
-    const highpassG = highpassCutoff >= 20 ? svfCoefficient(highpassCutoff, sr) : 0;
-    // The second layer. With one layer nothing here is used, and the sound is what it was before there could be two.
-    const layered = p.layerEnabled;
-    const layerBrightness = clamp(p.layerBrightness, -3, 3, 0), layerWidth = clamp(p.layerWidth, 0, 1, 0);
-
-    for (let i = 0; i < left.length; i++) {
-      while (this.pending.length && this.pending[0].frame <= this.frame + i) this.startNote(this.pending.shift()!);
-      s.gain += (clamp(p.gain, 0, 2, s.gain) - s.gain) * k;
-      s.pan += (clamp(p.pan, -1, 1, s.pan) - s.pan) * k;
-      s.spread += (clamp(p.spread, 0, 1, s.spread) - s.spread) * k;
-      s.detune += (clamp(p.detune, -1200, 1200, s.detune) - s.detune) * k;
-      s.filterFreq += (clamp(p.filterFreq, 20, maxCutoff, s.filterFreq) - s.filterFreq) * k;
-      s.filterQ += (clamp(p.filterQ, 0.1, 20, s.filterQ) - s.filterQ) * k;
-      s.pulseWidth += (clamp(p.pulseWidth, 0.05, 0.95, s.pulseWidth) - s.pulseWidth) * k;
-      if (this.bend !== this.bendTarget) this.bend = Math.abs(this.bendTarget - this.bend) < 1e-5 ? this.bendTarget : this.bend + (this.bendTarget - this.bend) * k;
-      if (this.wheel !== this.wheelTarget) this.wheel = Math.abs(this.wheelTarget - this.wheel) < 1e-5 ? this.wheelTarget : this.wheel + (this.wheelTarget - this.wheel) * k;
-      if (this.pressure !== this.pressureTarget) this.pressure = Math.abs(this.pressureTarget - this.pressure) < 1e-5 ? this.pressureTarget : this.pressure + (this.pressureTarget - this.pressure) * k;
-      const bendOctaves = this.bend * BEND_SEMITONES / 12;
-      this.globalLfoPhase[0] = wrap(this.globalLfoPhase[0] + lfoRates[0]);
-      this.globalLfoPhase[1] = wrap(this.globalLfoPhase[1] + lfoRates[1]);
-
-      for (let n = 0; n < 2; n++) if (!lfoRetrigger[n] && lfoDepths[n] !== 0) sharedLfo[n] = lfoShape(lfoWaves[n], this.globalLfoPhase[n]) * lfoDepths[n];
-
-      let l = 0, r = 0;
-      for (let index = 0; index < this.voices.length; index++) {
-        const v = this.voices[index];
-        if (!v.active) continue;
-        if (--v.remaining <= 0) this.release(v);
-        const second = layered && v.layer === 1;
-        const amp = v.amp.tick(second ? d.layerAttack : d.attack, d.decay, d.sustain, v.releaseOverride || d.release);
-        if (v.amp.stage === 'off') { v.active = false; v.last = 0; continue; }
-        const filterEnv = v.filterEnv.tick(d.filterAttack, d.filterDecay, d.filterSustain, v.releaseOverride || d.filterRelease);
-        if (d.glideStep) v.frequency = v.frequency < v.targetFrequency ? Math.min(v.targetFrequency, v.frequency * d.glideStep) : Math.max(v.targetFrequency, v.frequency / d.glideStep);
-        else v.frequency += (v.targetFrequency - v.frequency) * d.glide;
-
-        let pitchMod = 0, filterMod = 0, ampMod = 1, pulseMod = 0;
-        for (let n = 0; n < 2; n++) {
-          if (lfoRetrigger[n]) v.lfoPhase[n] = wrap(v.lfoPhase[n] + lfoRates[n]);
-          if (lfoDepths[n] === 0) continue;
-          const value = lfoRetrigger[n] ? lfoShape(lfoWaves[n], v.lfoPhase[n]) * lfoDepths[n] : sharedLfo[n];
-          if (lfoTargets[n] === 'pitch') pitchMod += value;
-          else if (lfoTargets[n] === 'vibrato') pitchMod += value / 12;
-          else if (lfoTargets[n] === 'filter') filterMod += value;
-          else if (lfoTargets[n] === 'amp') ampMod *= 1 - (lfoDepths[n] - value) * 0.5;
-          else if (lfoTargets[n] === 'pulseWidth') pulseMod += value * 0.45;
-        }
-
-        // The routes. With none, every sum here is nothing and every product one, and the sound is what it was.
-        let osc2Mod = 1, fmMod = 0, panMod = 0, routedFilter = 0;
-        if (this.routeCount > 0) {
-          let osc2Octaves = 0;
-          for (let r = 0; r < this.routeCount; r++) {
-            const source = this.routeSource[r], depth = this.routeDepth[r];
-            // Each source as it swings (-1 to 1) and as an amount (0 to 1).
-            let swing: number, amount: number;
-            if (source <= 1) {
-              swing = lfoShape(lfoWaves[source], lfoRetrigger[source] ? v.lfoPhase[source] : this.globalLfoPhase[source]);
-              amount = (swing + 1) * 0.5;
-            } else if (source === 2) { amount = amp; swing = amp; }
-            else if (source === 3) { amount = filterEnv; swing = filterEnv; }
-            else if (source === 4) { amount = v.velocity; swing = v.velocity; }
-            else if (source === 5) { swing = clamp(v.keyOctaves * 0.5, -1, 1); amount = (swing + 1) * 0.5; }
-            else if (source === 7) { swing = this.wheel; amount = this.wheel; }
-            else if (source === 8) { swing = this.pressure; amount = this.pressure; }
-            else {
-              // Random: a new value each time the first LFO comes round, held until the next.
-              const phase = lfoRetrigger[0] ? v.lfoPhase[0] : this.globalLfoPhase[0];
-              if (phase < v.randomPhase) v.random = this.chance.next();
-              v.randomPhase = phase;
-              swing = v.random;
-              amount = (swing + 1) * 0.5;
-            }
-            const destination = this.routeDestination[r];
-            if (destination === 0) pitchMod += depth * swing;
-            else if (destination === 1) osc2Octaves += depth * 3 * swing;
-            else if (destination === 2) routedFilter += depth * 4 * swing;
-            else if (destination === 3) ampMod *= 1 - Math.abs(depth) * (1 - (depth >= 0 ? amount : 1 - amount));
-            else if (destination === 4) pulseMod += depth * 0.45 * swing;
-            else if (destination === 5) panMod += depth * swing;
-            else fmMod += depth * swing;
-          }
-          if (osc2Octaves !== 0) osc2Mod = fastExp2(osc2Octaves);
-        }
-
-        const memo = v.memo, exponent = s.detune / 1200 + pitchMod + bendOctaves;
-        if (exponent !== memo[MEMO_PITCH]) { memo[MEMO_PITCH] = exponent; memo[MEMO_PITCH + 1] = fastExp2(exponent); }
-        const step = clamp((second ? v.frequency * d.layerRatio : v.frequency) * memo[MEMO_PITCH + 1] / sr, 0.000001, 0.45);
-        let source: number;
-        if (fm) {
-          v.fmEnv += (0.2 - v.fmEnv) * d.fmDecay;
-          const depth = (fmMod === 0 ? fmIndex : clamp(fmIndex + fmMod, 0, 1)) * v.fmEnv * (0.4 + 0.6 * v.velocity);
-          const ph = v.fmPhase;
-          ph[0] = wrap(ph[0] + step);
-          ph[1] = wrap(ph[1] + step * fmRatio);
-          ph[2] = wrap(ph[2] + step * 1.003);
-          ph[3] = wrap(ph[3] + step * fmRatio);
-          const opD = fastSinTurns(ph[3] + v.fmFeedback * fmFeedback * (2.5 / TWO_PI));
-          v.fmFeedback = opD;
-          if (algorithm === 0) {
-            const opC = fastSinTurns((ph[2] + depth * 0.5 * opD));
-            const opB = fastSinTurns((ph[1] + depth * opC));
-            source = fastSinTurns((ph[0] + depth * opB));
-          } else if (algorithm === 1) {
-            source = 0.5 * (fastSinTurns((ph[0] + depth * fastSinTurns(ph[1])))
-              + fastSinTurns((ph[2] + depth * opD)));
-          } else if (algorithm === 2) {
-            source = fastSinTurns((ph[0] + depth * (fastSinTurns(ph[1]) + fastSinTurns(ph[2]) + opD) / 2));
-          } else {
-            source = 0.4 * (fastSinTurns(ph[0]) + fastSinTurns(ph[2])
-              + depth * (fastSinTurns(ph[1]) + opD));
-          }
-        } else if (sample) {
-          if (tableFrames > 0) {
-            const data = sample.data;
-            v.phase1[0] = wrap(v.phase1[0] + step);
-            const place = v.phase1[0] * tableFrame, index = Math.floor(place), next = (index + 1) % tableFrame, part = place - index;
-            const position = v.samplePosition, cycle = Math.floor(position) % tableFrames, first = cycle * tableFrame;
-            source = data[first + index] + (data[first + next] - data[first + index]) * part;
-            if (tableFrames > 1) {
-              // Each cycle is held, then crossfaded into the next over the last part of its turn.
-              const turn = position - Math.floor(position);
-              const blend = tableFade <= 0 ? 0 : clamp((turn - (1 - tableFade)) / tableFade, 0, 1, 0);
-              if (blend > 0) {
-                const after = ((cycle + 1) % tableFrames) * tableFrame;
-                source += (data[after + index] + (data[after + next] - data[after + index]) * part - source) * blend;
-              }
-              v.samplePosition = (position + tableScan) % tableFrames;
-            }
-          } else {
-            const data = v.sampleData ?? sample.data, end = data.length - 1;
-            const advance = step * (v.sampleData ? v.sampleScale : sampleScale);
-            // Within an octave above its own pitch the recording is read as it is. Faster than
-            // that, a copy with its top taken out is read, and the copy is changed only once the
-            // speed is plainly past the next octave, so a vibrato across one does not flicker.
-            const wanted = advance < 2 ? 0 : advance < 4 ? 1 : advance < 8 ? 2 : 3;
-            if (wanted !== v.sampleLevel && (v.sampleLevel < 0 || advance >= 2.2 * 2 ** v.sampleLevel || advance < 0.9 * 2 ** v.sampleLevel)) v.sampleLevel = wanted;
-            const copy = v.sampleLevel > 0 ? this.sampleCopies.get(data)?.[v.sampleLevel - 1] : undefined;
-            const read = copy ?? data, shrink = copy ? 1 / 2 ** v.sampleLevel : 1;
-            let at = v.samplePosition, lead = -1, leadMix = 0;
-            if (sampleLoop) {
-              // A loop too short to hold a sample is the whole recording. A recording with a loop of its
-              // own (a SoundFont's) goes round that, unless the sound's loop points have been moved.
-              const own = v.sampleLoopFrames && loopFrom === 0 && loopTo === 1 ? v.sampleLoopFrames : null;
-              const whole = !own && (loopTo - loopFrom) * end < 2;
-              const from = own ? own[0] : whole ? 0 : loopFrom * end, round = own ? Math.min(own[1], end) : whole ? end : loopTo * end;
-              if (at >= round) at = from + (at - round) % (round - from);
-              // The last of the loop is faded into what the recording has just before the loop's
-              // start, which is what leads into the start, so the join does not click. A loop from
-              // the very beginning has nothing before it and goes round as it is.
-              const fade = Math.min(from, (round - from) / 2, loopFade);
-              if (fade >= 1 && at > round - fade) {
-                leadMix = (at - (round - fade)) / fade;
-                lead = at - (round - from);
-              }
-            }
-            if (at < end) {
-              const place = at * shrink, index = Math.floor(place), here = read[index];
-              source = here + ((read[index + 1] ?? here) - here) * (place - index);
-              if (lead >= 0) {
-                const led = lead * shrink, before = Math.floor(led), then = read[before];
-                source += (then + ((read[before + 1] ?? then) - then) * (led - before) - source) * leadMix;
-              }
-            } else {
-              // Played once and finished: the voice is let go, so a held key does not keep it from
-              // another note. With the second oscillator sounding beside it, the note goes on.
-              source = 0;
-              if (!secondRuns) this.release(v);
-            }
-            v.samplePosition = at + advance;
-          }
-          source *= oscLevel;
-          if (secondRuns) {
-            const step2 = clamp(step * d.osc2Ratio * osc2Mod, 0.000001, 0.45);
-            v.phase2[0] = wrap(v.phase2[0] + step2);
-            source += oscillator(p.osc2Type, v.phase2[0], step2) * osc2Level;
-          }
-        } else {
-          const ratio2 = d.osc2Ratio * osc2Mod, lowest = step * d.unisonRatios[0], highest = step * d.unisonRatios[d.unisonCount - 1];
-          // Away from both ends of the range a step can have, none of the copies needs holding inside it.
-          if (apart && lowest > 0.00001 && highest < 0.4 && (!secondRuns || (lowest * ratio2 > 0.00001 && highest * ratio2 < 0.4))) {
-            const level2 = secondRuns ? osc2Level : -1;
-            source = bothSaws ? this.saws(v, step, oscLevel, level2, osc2Mod)
-              : this.plain(v, step, oscLevel, level2, osc2Mod, clamp(s.pulseWidth + pulseMod, 0.05, 0.95, 0.5));
-          } else {
-            const pulseWidth = clamp(s.pulseWidth + pulseMod, 0.05, 0.95, 0.5);
-            source = 0;
-            for (let u = 0; u < d.unisonCount; u++) {
-              const step1 = clamp(step * d.unisonRatios[u], 0.000001, 0.45);
-              v.phase1[u] = wrap(v.phase1[u] + step1);
-              const level = d.unisonLevels[u];
-              const first = oscillator(p.oscType, v.phase1[u], step1, pulseWidth);
-              source += first * oscLevel * level;
-              if (secondRuns) {
-                const step2 = clamp(step1 * d.osc2Ratio * osc2Mod, 0.000001, 0.45);
-                // Synced, it starts again when the first has just come round, as far into its wave as the
-                // first is past the start of its own, so the restart does not jitter from sample to sample.
-                v.phase2[u] = sync && v.phase1[u] < step1 ? (v.phase1[u] / step1 * step2) % 1 : wrap(v.phase2[u] + step2);
-                const second = oscillator(p.osc2Type, v.phase2[u], step2);
-                source += second * osc2Level * level;
-                if (ringLevel > 0) source += first * second * ringLevel * level;
-              }
-          }
-          }
-          if (subLevel > 0) {
-            v.phaseSub = wrap(v.phaseSub + step * 0.5);
-            source += oscillator('square', v.phaseSub, step * 0.5) * subLevel;
-          }
-          if (noiseLevel > 0) source += this.noise.next() * noiseLevel;
-          source *= d.mixScale;
-        }
-
-        if (d.driveGain > 1) source = fastTanh(source * d.driveGain) * d.driveMakeup;
-        let octaves = (filterMod === 0 ? 0 : clamp(filterMod, -1, 1) * 2) + envAmount * 5 * filterEnv
-          + keyTracking * v.keyOctaves + velocityFilter * 3 * (v.velocity - 0.5) + routedFilter;
-        if (second) octaves += layerBrightness;
-        // Run the filter twice per sample: cheap 2x oversampling keeps resonance clean near Nyquist.
-        if (octaves !== memo[MEMO_OCTAVES]) { memo[MEMO_OCTAVES] = octaves; memo[MEMO_OCTAVES + 1] = fastExp2(octaves); }
-        const cutoff = clamp(s.filterFreq * memo[MEMO_OCTAVES + 1], 20, maxCutoff, 1000);
-        if (cutoff !== memo[MEMO_CUTOFF]) { memo[MEMO_CUTOFF] = cutoff; memo[MEMO_CUTOFF + 1] = svfCoefficient(cutoff, sr * 2); }
-        const g = memo[MEMO_CUTOFF + 1];
-        const damping = 1 / s.filterQ;
-        if (highpassG > 0) {
-          // The MS-20's high-pass has the same peak as its low-pass and distorts the same way; any other is plain.
-          v.highpass.tick(source, highpassG, ms20 ? damping + MS20_HOLD * v.highpass.bp * v.highpass.bp : Math.SQRT2);
-          source = v.highpass.hp;
-        }
-        const midpoint = (v.previousInput + source) * 0.5;
-        let filtered: number;
-        if (ladder) {
-          const feedback = ladderFeedback(s.filterQ);
-          v.ladder.tick(midpoint, g, feedback);
-          filtered = v.ladder.tick(source, g, feedback);
-          v.previousInput = source;
-        } else if (ms20) {
-          v.filter.tick(midpoint, g, damping + MS20_HOLD * v.filter.bp * v.filter.bp);
-          v.filter.tick(source, g, damping + MS20_HOLD * v.filter.bp * v.filter.bp);
-          v.previousInput = source;
-          filtered = v.filter.lp;
-        } else {
-          v.filter.tick(midpoint, g, damping);
-          if (d.twoStage) v.filter2.tick(v.filter.output(p.filterType, midpoint, damping), g, SECOND_STAGE_DAMPING);
-          v.filter.tick(source, g, damping);
-          v.previousInput = source;
-          filtered = v.filter.output(p.filterType, source, damping);
-          if (d.twoStage) {
-            v.filter2.tick(filtered, g, SECOND_STAGE_DAMPING);
-            filtered = v.filter2.output(p.filterType, filtered, SECOND_STAGE_DAMPING);
-          }
-        }
-
-        const velocityGain = 1 - velocityAmp * (1 - v.velocity);
-        let value = filtered * amp * ampMod * velocityGain * s.gain * VOICE_LEVEL;
-        let place = panMod;
-        if (layered) {
-          value *= second ? d.layerSecond : d.layerFirst;
-          place += second ? layerWidth : -layerWidth;
-        }
-        if (v.transitionSamples > 0) {
-          const blend = v.transitionSamples / this.transitionLength;
-          value = value * (1 - blend) + v.transition * blend;
-          v.transitionSamples--;
-        }
-        v.last = value;
-        if (s.pan !== memo[MEMO_PLACE] || s.spread !== memo[MEMO_PLACE + 1] || place !== memo[MEMO_PLACE + 2] || v.keyOctaves !== memo[MEMO_PLACE + 3]) {
-          memo[MEMO_PLACE] = s.pan; memo[MEMO_PLACE + 1] = s.spread; memo[MEMO_PLACE + 2] = place; memo[MEMO_PLACE + 3] = v.keyOctaves;
-          const angle = (clamp(s.pan + clamp(v.keyOctaves / 3 - 0.25, -1, 1) * s.spread + place, -1, 1) + 1) * Math.PI / 4;
-          if (angle !== memo[MEMO_ANGLE]) { memo[MEMO_ANGLE] = angle; memo[MEMO_ANGLE + 1] = Math.cos(angle); memo[MEMO_ANGLE + 2] = Math.sin(angle); }
-        }
-        l += value * memo[MEMO_ANGLE + 1];
-        r += value * memo[MEMO_ANGLE + 2];
-      }
-      left[i] = fastTanh(l);
-      right[i] = fastTanh(r);
+    for (let at = 0; at < left.length;) {
+      while (this.pending.length && this.pending[0].frame <= this.frame + at) this.startNote(this.pending.shift()!);
+      // A chunk ends where the next note begins, so every note in it sounds or falls silent by itself.
+      const next = this.pending.length ? this.pending[0].frame - this.frame : Infinity;
+      const length = Math.min(left.length - at, CHUNK, next - at);
+      this.chunk(left, right, at, length);
+      at += length;
     }
     // The lane's own effects. With none switched on this is one comparison and the block is as it was.
-    this.inserts.process(left, right, p);
+    this.inserts.process(left, right, this.params);
     this.frame += left.length;
   }
+
+  // One run of samples with the same notes in it from end to end.
+  private chunk(left: Float32Array, right: Float32Array, from: number, length: number): void {
+    const p = this.params, s = this.smoothed, c = this.controls, k = this.smoothing;
+    const plan = this.plan ??= makePlan(p, this.sample, this.sampleRate, this.routeSource, this.routeDestination, this.routeCount);
+    s.gain = c.gain.glide(s.gain, clamp(p.gain, 0, 2, s.gain), k, length);
+    s.pan = c.pan.glide(s.pan, clamp(p.pan, -1, 1, s.pan), k, length);
+    s.spread = c.spread.glide(s.spread, clamp(p.spread, 0, 1, s.spread), k, length);
+    s.detune = c.detune.glide(s.detune, clamp(p.detune, -1200, 1200, s.detune), k, length);
+    s.filterFreq = c.filterFreq.glide(s.filterFreq, clamp(p.filterFreq, 20, plan.maxCutoff, s.filterFreq), k, length);
+    s.filterQ = c.filterQ.glide(s.filterQ, clamp(p.filterQ, 0.1, 20, s.filterQ), k, length);
+    s.pulseWidth = c.pulseWidth.glide(s.pulseWidth, clamp(p.pulseWidth, 0.05, 0.95, s.pulseWidth), k, length);
+    this.bend = c.bend.settle(this.bend, this.bendTarget, k, length);
+    this.wheel = c.wheel.settle(this.wheel, this.wheelTarget, k, length);
+    this.pressure = c.pressure.settle(this.pressure, this.pressureTarget, k, length);
+    for (let n = 0; n < 2; n++) this.globalLfoPhase[n] = turn(this.globalPhases[n], this.globalLfoPhase[n], plan.lfoRates[n], length);
+
+    let playing = false;
+    for (const voice of this.voices) if (voice.active) { playing = true; this.envelopes(voice, plan, length); }
+    if (!playing) {
+      left.fill(0, from, from + length);
+      right.fill(0, from, from + length);
+      return;
+    }
+    for (let n = 0; n < 2; n++) if (plan.lfoUsed[n] && !plan.lfoRetrigger[n]) shape(this.globalSwings[n], plan.lfoWaves[n], this.globalPhases[n], length);
+    if (plan.hisses || plan.random) this.draw(plan, length);
+
+    const { mixLeft, mixRight } = this;
+    mixLeft.fill(0, 0, length);
+    mixRight.fill(0, 0, length);
+    for (const voice of this.voices) {
+      if (!voice.active) continue;
+      if (voice.sounds > 0) this.sound(voice, plan, length);
+      if (voice.sounds < length) { voice.active = false; voice.last = 0; }
+    }
+    for (let i = 0; i < length; i++) {
+      left[from + i] = fastTanh(mixLeft[i]);
+      right[from + i] = fastTanh(mixRight[i]);
+    }
+  }
+
+  // Both of a voice's envelopes, let go on the sample its time runs out.
+  private envelopes(v: Voice, plan: Plan, length: number): void {
+    const gate = Math.max(0, v.remaining - 1);
+    v.remaining -= length;
+    v.letGo = v.amp.stage === 'release' ? 0 : length;
+    const opening = v.filterEnv.stage;
+    let end = this.runEnvelopes(v, plan, 0, Math.min(gate, length));
+    if (gate < length && end === gate) {
+      if (v.amp.stage !== 'release') v.letGo = gate;
+      this.release(v);
+      end = this.runEnvelopes(v, plan, gate, length);
+    }
+    v.sounds = end;
+    const resting = v.filterEnv.stage;
+    v.filterSteady = opening === resting && (resting === 'sustain' || resting === 'off') && v.filterLevels[0] === v.filterLevels[Math.max(0, end - 1)];
+  }
+
+  private runEnvelopes(v: Voice, plan: Plan, from: number, to: number): number {
+    const d = this.derived;
+    const end = v.amp.run(v.ampLevels, from, to, plan.layered && v.layer === 1 ? d.layerAttack : d.attack, d.decay, d.sustain, v.releaseOverride || d.release);
+    const silent = v.filterEnv.run(v.filterLevels, from, end, d.filterAttack, d.filterDecay, d.filterSustain, v.releaseOverride || d.filterRelease);
+    if (silent < end) v.filterLevels.fill(0, silent, end);
+    return end;
+  }
+
+  // The noise and the random source have one sequence each for the whole lane, taken in turn by the voices on
+  // every sample, so it is dealt out before the voices are made one by one.
+  private draw(plan: Plan, length: number): void {
+    const held = plan.lfoRetrigger[0];
+    for (let i = 0; i < length; i++) {
+      for (const v of this.voices) {
+        if (!v.active || i >= v.sounds) continue;
+        if (plan.random) {
+          // Random: a new value each time the first LFO comes round, held until the next.
+          const phase = held ? (v.draftPhase = wrap((i === 0 ? v.lfoPhase[0] : v.draftPhase) + plan.lfoRates[0])) : this.globalPhases[0][i];
+          if (phase < v.randomPhase) v.random = this.chance.next();
+          v.randomPhase = phase;
+          v.randoms[i] = v.random;
+        }
+        if (plan.hisses) v.hiss[i] = this.noise.next();
+      }
+    }
+  }
+
+  // What the LFOs and the routes do to a voice, from one sample to another. Only what the sound moves is filled in,
+  // and nothing else is looked at.
+  private modulate(v: Voice, plan: Plan, from: number, to: number): void {
+    const m = this.moves, { lfoDepths, lfoTargets, lfoRetrigger } = plan;
+    if (plan.movesPitch) m.pitch.fill(0, from, to);
+    if (plan.movesFilter) m.filter.fill(0, from, to);
+    if (plan.movesRoutedFilter) m.routedFilter.fill(0, from, to);
+    if (plan.movesAmp) m.amp.fill(1, from, to);
+    if (plan.movesPulse) m.pulse.fill(0, from, to);
+    if (plan.movesOsc2) m.osc2.fill(0, from, to);
+    if (plan.movesPan) m.pan.fill(0, from, to);
+    if (plan.movesFm) m.fm.fill(0, from, to);
+    for (let n = 0; n < 2; n++) {
+      const depth = lfoDepths[n], swings = lfoRetrigger[n] ? this.ownSwings[n] : this.globalSwings[n], target = lfoTargets[n];
+      if (depth === 0) continue;
+      if (target === 'pitch') for (let i = from; i < to; i++) m.pitch[i] += swings[i] * depth;
+      else if (target === 'vibrato') for (let i = from; i < to; i++) m.pitch[i] += swings[i] * depth / 12;
+      else if (target === 'filter') for (let i = from; i < to; i++) m.filter[i] += swings[i] * depth;
+      else if (target === 'amp') for (let i = from; i < to; i++) m.amp[i] *= 1 - (depth - swings[i] * depth) * 0.5;
+      else if (target === 'pulseWidth') for (let i = from; i < to; i++) m.pulse[i] += swings[i] * depth * 0.45;
+    }
+    for (let r = 0; r < this.routeCount; r++) {
+      const source = this.routeSource[r], depth = this.routeDepth[r], destination = this.routeDestination[r];
+      // Each source as it swings (-1 to 1) and as an amount (0 to 1). The LFOs, the key and the random one swing;
+      // the rest are amounts, and swing as far as they are.
+      const swinging = source <= 1 || source === 5 || source === 6, key = clamp(v.keyOctaves * 0.5, -1, 1);
+      const values = source <= 1 ? (lfoRetrigger[source] ? this.ownSwings[source] : this.globalSwings[source]) : source === 2 ? v.ampLevels : source === 3 ? v.filterLevels
+        : source === 6 ? v.randoms : source === 7 ? this.controls.wheel.at : source === 8 ? this.controls.pressure.at : null;
+      const still = source === 4 ? v.velocity : key;
+      for (let i = from; i < to; i++) {
+        const swing = values ? values[i] : still;
+        if (destination === 0) m.pitch[i] += depth * swing;
+        else if (destination === 1) m.osc2[i] += depth * 3 * swing;
+        else if (destination === 2) m.routedFilter[i] += depth * 4 * swing;
+        else if (destination === 3) {
+          const amount = swinging ? (swing + 1) * 0.5 : swing;
+          m.amp[i] *= 1 - Math.abs(depth) * (1 - (depth >= 0 ? amount : 1 - amount));
+        } else if (destination === 4) m.pulse[i] += depth * 0.45 * swing;
+        else if (destination === 5) m.pan[i] += depth * swing;
+        else m.fm[i] += depth * swing;
+      }
+    }
+    if (plan.movesOsc2) for (let i = from; i < to; i++) m.osc2[i] = m.osc2[i] !== 0 ? fastExp2(m.osc2[i]) : 1;
+  }
+
+  // One voice's part of the chunk, added to the mix.
+  private sound(v: Voice, plan: Plan, length: number): void {
+    const c = this.controls, d = this.derived, m = this.moves, { source } = this, second = plan.layered && v.layer === 1;
+    for (let n = 0; n < 2; n++) {
+      if (!plan.lfoRetrigger[n]) continue;
+      v.lfoPhase[n] = turn(this.ownPhases[n], v.lfoPhase[n], plan.lfoRates[n], v.sounds);
+      if (plan.lfoUsed[n]) shape(this.ownSwings[n], plan.lfoWaves[n], this.ownPhases[n], v.sounds);
+    }
+    this.modulate(v, plan, 0, v.sounds);
+    this.pitch(v, plan, second, v.sounds);
+
+    if (plan.kind === 'fm') this.operators(v, plan);
+    else if (plan.kind === 'oscillators') this.oscillators(v, plan);
+    else {
+      if (plan.kind === 'cycles') v.samplePosition = readCycles(source, v.sounds, plan.sample!.data, plan.frame, plan.frames, plan.scan, plan.fade, v.phase1, this.steps.at, v.samplePosition);
+      else this.recording(v, plan, length);
+      for (let i = 0; i < v.sounds; i++) source[i] *= plan.oscLevel;
+      if (plan.secondRuns) addOscillator(source, v.sounds, plan.type2, v.phase2, 0, this.steps.at, 1, true, d.osc2Ratio, plan.movesOsc2 ? m.osc2 : null, null, plan.osc2Level, 1);
+    }
+    // A recording that ran out may have ended the voice sooner than its envelope would.
+    const count = v.sounds;
+    if (d.driveGain > 1) for (let i = 0; i < count; i++) source[i] = fastTanh(source[i] * d.driveGain) * d.driveMakeup;
+    const tone = this.filter(v, plan, second, count);
+
+    const { mixLeft, mixRight } = this, { ampLevels } = v, gains = c.gain.at, velocityGain = 1 - plan.velocityAmp * (1 - v.velocity);
+    // The level, in place: from here `source` is the voice as it is heard.
+    if (plan.movesAmp) for (let i = 0; i < count; i++) source[i] = tone[i * 2 + 1] * ampLevels[i] * m.amp[i] * velocityGain * gains[i] * VOICE_LEVEL;
+    else for (let i = 0; i < count; i++) source[i] = tone[i * 2 + 1] * ampLevels[i] * velocityGain * gains[i] * VOICE_LEVEL;
+    if (plan.layered) { const share = second ? d.layerSecond : d.layerFirst; for (let i = 0; i < count; i++) source[i] *= share; }
+    for (let i = 0; i < count && v.transitionSamples > 0; i++) {
+      const blend = v.transitionSamples / this.transitionLength;
+      source[i] = source[i] * (1 - blend) + v.transition * blend;
+      v.transitionSamples--;
+    }
+    if (count > 0) v.last = source[count - 1];
+
+    const apart = plan.layered ? (second ? plan.layerWidth : -plan.layerWidth) : 0, reach = clamp(v.keyOctaves / 3 - 0.25, -1, 1);
+    const angleAt = (pan: number, spread: number, place: number) => (clamp(pan + reach * spread + place, -1, 1) + 1) * Math.PI / 4;
+    if (c.pan.steady && c.spread.steady && !plan.movesPan) {
+      const angle = angleAt(c.pan.at[0], c.spread.at[0], 0 + apart), l = Math.cos(angle), r = Math.sin(angle);
+      for (let i = 0; i < count; i++) { mixLeft[i] += source[i] * l; mixRight[i] += source[i] * r; }
+    } else {
+      for (let i = 0; i < count; i++) {
+        const angle = angleAt(c.pan.at[i], c.spread.at[i], (plan.movesPan ? m.pan[i] : 0) + apart);
+        mixLeft[i] += source[i] * Math.cos(angle);
+        mixRight[i] += source[i] * Math.sin(angle);
+      }
+    }
+  }
+
+  // How far the voice's oscillators move on each sample: its note, gliding, bent and moved.
+  private pitch(v: Voice, plan: Plan, second: boolean, length: number): void {
+    const { detune, bend } = this.controls, { steps } = this, d = this.derived, moved = plan.movesPitch ? this.moves.pitch : null, target = v.targetFrequency;
+    const onward = (frequency: number) => (d.glideStep ? (frequency < target ? Math.min(target, frequency * d.glideStep) : Math.max(target, frequency / d.glideStep))
+      : frequency + (target - frequency) * d.glide);
+    const exponentAt = (i: number) => detune.at[i] / 1200 + (moved ? moved[i] : 0) + bend.at[i] * BEND_SEMITONES / 12;
+    const stepOf = (frequency: number, factor: number) => clamp((second ? frequency * d.layerRatio : frequency) * factor / this.sampleRate, MIN_STEP, MAX_STEP);
+    if (!moved && detune.steady && bend.steady && onward(v.frequency) === v.frequency) {
+      steps.hold(stepOf(v.frequency, fastExp2(exponentAt(0))), length);
+      return;
+    }
+    let { frequency } = v, known = Number.NaN, factor = 1;
+    for (let i = 0; i < length; i++) {
+      frequency = onward(frequency);
+      const exponent = exponentAt(i);
+      if (exponent !== known) { known = exponent; factor = fastExp2(exponent); }
+      steps.at[i] = stepOf(frequency, factor);
+    }
+    v.frequency = frequency;
+    steps.steady = false;
+  }
+
+  private oscillators(v: Voice, plan: Plan): void {
+    const d = this.derived, { source, widths } = this, steps = this.steps.at, length = v.sounds, bends = plan.movesOsc2 ? this.moves.osc2 : null;
+    if (plan.type1 === 'square' || !plan.apart) {
+      const own = this.controls.pulseWidth.at, moved = plan.movesPulse ? this.moves.pulse : null;
+      for (let i = 0; i < length; i++) widths[i] = clamp(own[i] + (moved ? moved[i] : 0), 0.05, 0.95, 0.5);
+    }
+    source.fill(0, 0, length);
+    for (let u = 0; u < d.unisonCount; u++) {
+      const ratio = d.unisonRatios[u], level = d.unisonLevels[u];
+      if (!plan.apart) {
+        addJoined(source, length, plan.type1, plan.type2, v.phase1, v.phase2, u, steps, ratio, d.osc2Ratio, bends, widths, plan.sync, plan.oscLevel, plan.osc2Level, plan.ringLevel, level);
+        continue;
+      }
+      addOscillator(source, length, plan.type1, v.phase1, u, steps, ratio, false, 1, null, widths, plan.oscLevel, level);
+      if (plan.secondRuns) addOscillator(source, length, plan.type2, v.phase2, u, steps, ratio, true, d.osc2Ratio, bends, null, plan.osc2Level, level);
+    }
+    if (plan.subLevel > 0) addOscillator(source, length, 'square', v.phaseSub, 0, steps, 0.5, false, 1, null, null, plan.subLevel, 1);
+    if (plan.hisses) for (let i = 0; i < length; i++) source[i] += v.hiss[i] * plan.noiseLevel;
+    for (let i = 0; i < length; i++) source[i] *= d.mixScale;
+  }
+
+  private operators(v: Voice, plan: Plan): void {
+    const { fmDecay } = this.derived, depths = this.widths, moved = plan.movesFm ? this.moves.fm : null, touch = 0.4 + 0.6 * v.velocity;
+    for (let i = 0; i < v.sounds; i++) {
+      v.fmEnv += (0.2 - v.fmEnv) * fmDecay;
+      depths[i] = (!moved || moved[i] === 0 ? plan.fmIndex : clamp(plan.fmIndex + moved[i], 0, 1)) * v.fmEnv * touch;
+    }
+    v.fmFeedback = addOperators(this.source, v.sounds, plan.algorithm, v.fmPhase, this.steps.at, plan.fmRatio, depths, plan.fmFeedback, v.fmFeedback);
+  }
+
+  // A recording, read at the speed of the note. Played once and finished, it lets the voice go.
+  private recording(v: Voice, plan: Plan, length: number): void {
+    const { source } = this, steps = this.steps.at, data = v.sampleData ?? plan.sample!.data, end = data.length - 1, scale = v.sampleData ? v.sampleScale : plan.sampleScale, { loopFrom, loopTo } = plan;
+    // A loop too short to hold a sample is the whole recording. A recording with a loop of its
+    // own (a SoundFont's) goes round that, unless the sound's loop points have been moved.
+    const own = v.sampleLoopFrames && loopFrom === 0 && loopTo === 1 ? v.sampleLoopFrames : null;
+    const whole = !own && (loopTo - loopFrom) * end < 2;
+    const from = own ? own[0] : whole ? 0 : loopFrom * end, round = own ? Math.min(own[1], end) : whole ? end : loopTo * end;
+    // The last of the loop is faded into what the recording has just before the loop's
+    // start, which is what leads into the start, so the join does not click. A loop from
+    // the very beginning has nothing before it and goes round as it is.
+    const fade = Math.min(from, (round - from) / 2, plan.loopFade);
+    for (let i = 0; i < v.sounds; i++) {
+      const advance = steps[i] * scale;
+      // Within an octave above its own pitch the recording is read as it is. Faster than
+      // that, a copy with its top taken out is read, and the copy is changed only once the
+      // speed is plainly past the next octave, so a vibrato across one does not flicker.
+      const wanted = advance < 2 ? 0 : advance < 4 ? 1 : advance < 8 ? 2 : 3;
+      if (wanted !== v.sampleLevel && (v.sampleLevel < 0 || advance >= 2.2 * 2 ** v.sampleLevel || advance < 0.9 * 2 ** v.sampleLevel)) v.sampleLevel = wanted;
+      const copy = v.sampleLevel > 0 ? this.sampleCopies.get(data)?.[v.sampleLevel - 1] : undefined;
+      const read = copy ?? data, shrink = copy ? 1 / 2 ** v.sampleLevel : 1;
+      let at = v.samplePosition, lead = -1, leadMix = 0, sample = 0;
+      if (plan.sampleLoop) {
+        if (at >= round) at = from + (at - round) % (round - from);
+        if (fade >= 1 && at > round - fade) {
+          leadMix = (at - (round - fade)) / fade;
+          lead = at - (round - from);
+        }
+      }
+      if (at < end) {
+        const place = at * shrink, index = Math.floor(place), here = read[index];
+        sample = here + ((read[index + 1] ?? here) - here) * (place - index);
+        if (lead >= 0) {
+          const led = lead * shrink, before = Math.floor(led), then = read[before];
+          sample += (then + ((read[before + 1] ?? then) - then) * (led - before) - sample) * leadMix;
+        }
+      } else if (!plan.secondRuns && i < v.letGo) {
+        // The voice is let go, so a held key does not keep it from another note, and fades from the next sample on.
+        // With the second oscillator sounding beside it, the note goes on.
+        v.amp.level = v.ampLevels[i]; v.amp.stage = 'release';
+        v.filterEnv.level = v.filterLevels[i]; v.filterEnv.stage = 'release';
+        v.releaseOverride = 0;
+        v.letGo = i;
+        v.filterSteady = false;
+        v.sounds = this.runEnvelopes(v, plan, i + 1, length);
+        this.modulate(v, plan, i + 1, v.sounds);
+      }
+      source[i] = sample;
+      v.samplePosition = at + advance;
+    }
+  }
+
+  // The filter. Returns the sound at twice the rate, the second of each two samples being the one to hear: run
+  // twice a sample, cheap 2x oversampling keeps resonance clean near Nyquist.
+  private filter(v: Voice, plan: Plan, second: boolean, length: number): Float64Array {
+    const c = this.controls, { source, doubled, filtered, coefficients, dampings } = this, m = this.moves, rate = this.sampleRate * 2;
+    const swept = plan.movesFilter ? m.filter : null, routed = plan.movesRoutedFilter ? m.routedFilter : null, levels = v.filterLevels, envelope = plan.envAmount * 5;
+    const tracked = plan.keyTracking * v.keyOctaves, touched = plan.velocityFilter * 3 * (v.velocity - 0.5);
+    const octavesAt = (i: number) => {
+      const octaves = (swept && swept[i] !== 0 ? clamp(swept[i], -1, 1) * 2 : 0) + envelope * levels[i] + tracked + touched + (routed ? routed[i] : 0);
+      return second ? octaves + plan.layerBrightness : octaves;
+    };
+    const cutoffOf = (frequency: number, power: number) => clamp(frequency * power, 20, plan.maxCutoff, 1000);
+    if (!swept && !routed && c.filterFreq.steady && (envelope === 0 || v.filterSteady)) coefficients.hold(svfCoefficient(cutoffOf(c.filterFreq.at[0], fastExp2(octavesAt(0))), rate), length);
+    else {
+      let knownOctaves = Number.NaN, power = 1, knownCutoff = Number.NaN, g = 0;
+      for (let i = 0; i < length; i++) {
+        const octaves = octavesAt(i);
+        if (octaves !== knownOctaves) { knownOctaves = octaves; power = fastExp2(octaves); }
+        const cutoff = cutoffOf(c.filterFreq.at[i], power);
+        if (cutoff !== knownCutoff) { knownCutoff = cutoff; g = svfCoefficient(cutoff, rate); }
+        coefficients.at[i] = g;
+      }
+      coefficients.steady = false;
+    }
+    const peaks = c.filterQ.at;
+    if (c.filterQ.steady) dampings.hold(plan.ladder ? ladderFeedback(peaks[0]) : 1 / peaks[0], length);
+    else { for (let i = 0; i < length; i++) dampings.at[i] = plan.ladder ? ladderFeedback(peaks[i]) : 1 / peaks[i]; dampings.steady = false; }
+    if (plan.highpassG > 0) {
+      for (let i = 0; i < length; i++) {
+        // The MS-20's high-pass has the same peak as its low-pass and distorts the same way; any other is plain.
+        v.highpass.tick(source[i], plan.highpassG, plan.ms20 ? 1 / peaks[i] + MS20_HOLD * v.highpass.bp * v.highpass.bp : Math.SQRT2);
+        source[i] = v.highpass.hp;
+      }
+    }
+    let before = v.previousInput;
+    for (let i = 0; i < length; i++) {
+      const now = source[i];
+      doubled[i * 2] = (before + now) * 0.5;
+      doubled[i * 2 + 1] = now;
+      before = now;
+    }
+    v.previousInput = before;
+    const steady = coefficients.steady && dampings.steady;
+    if (plan.ladder) { v.ladder.run(doubled, filtered, length * 2, coefficients.at, dampings.at, 1, steady); return filtered; }
+    if (plan.ms20) {
+      for (let i = 0; i < length * 2; i++) {
+        v.filter.tick(doubled[i], coefficients.at[i >> 1], dampings.at[i >> 1] + MS20_HOLD * v.filter.bp * v.filter.bp);
+        filtered[i] = v.filter.lp;
+      }
+      return filtered;
+    }
+    v.filter.run(doubled, filtered, length * 2, coefficients.at, dampings.at, 1, steady, this.params.filterType);
+    if (!this.derived.twoStage) return filtered;
+    v.filter2.run(filtered, doubled, length * 2, coefficients.at, SECOND_STAGE, 1, coefficients.steady, this.params.filterType);
+    return doubled;
+  }
 }
+
+// What a sound is made of, and what moves in it, worked out from its parameters.
+function makePlan(p: VoiceParams, laneSample: SynthSample | null, sr: number, routeSource: Int8Array, routeDestination: Int8Array, routeCount: number) {
+  const maxCutoff = Math.min(20000, sr * 0.45);
+  // The sample engine, when it has a recording. Without one the lane plays its oscillators.
+  const sample = p.engine === 'sample' ? laneSample : null;
+  // A table of single cycles: how long each is, how many there are, how fast they are stepped
+  // through, and how much of each step is a crossfade into the next.
+  const frame = sample?.frame ? Math.floor(sample.frame) : 0, frames = frame > 1 ? Math.floor(sample!.data.length / frame) : 0;
+  // The part that goes round, as shares of the recording. The whole of it unless the sound says.
+  const loopFrom = clamp(p.sampleLoopStart, 0, 1, 0), loopTo = Math.max(loopFrom, clamp(p.sampleLoopEnd, 0, 1, 1));
+  const osc2Level = p.osc2Enabled ? clamp(p.osc2Level, 0, 1) : 0;
+  // Ring modulation and sync both need the second oscillator running, whether or not it is heard itself.
+  const ringLevel = p.osc2Enabled ? clamp(p.ringLevel, 0, 1, 0) : 0, sync = p.osc2Enabled && p.osc2Sync, secondRuns = osc2Level > 0 || ringLevel > 0;
+  const lfoDepths = [p.lfo1Enabled ? clamp(p.lfo1Depth, 0, 1) : 0, p.lfo2Enabled ? clamp(p.lfo2Depth, 0, 1) : 0], lfoTargets = [p.lfo1Target, p.lfo2Target];
+  const routes = Array.from({ length: routeCount }, (_, r) => ({ source: routeSource[r], destination: routeDestination[r] }));
+  const sweeps = (...targets: string[]) => lfoDepths.some((depth, n) => depth !== 0 && targets.includes(lfoTargets[n])), goesTo = (destination: number) => routes.some(route => route.destination === destination);
+  const kind: 'fm' | 'cycles' | 'recording' | 'oscillators' = p.engine === 'fm' ? 'fm' : !sample ? 'oscillators' : frames > 0 ? 'cycles' : 'recording';
+  const noiseLevel = clamp(p.noiseLevel, 0, 1), lowpass = p.filterType === 'lowpass';
+  // A high-pass before the filter. Under 20 Hz there is none, and the sound is what it was before there could be.
+  const highpassCutoff = clamp(p.filterHighpass, 0, maxCutoff, 0);
+  return {
+    kind, maxCutoff, sample, frame, frames, scan: clamp(p.sampleScan, 0, 40, 2) / sr, fade: clamp(p.sampleFade, 0, 1, 1),
+    sampleLoop: p.sampleLoop, loopFrom, loopTo,
+    // The longest a loop's end is faded into what comes before its start: a hundredth of a second.
+    loopFade: sample ? sample.rate * 0.01 : 0,
+    // How many of the recording's frames one cycle of a note is worth, at the note it was recorded at.
+    sampleScale: sample ? sample.rate / (440 * 2 ** ((clamp(sample.root ?? p.sampleRoot, 0, 127, 60) - 69) / 12)) : 0,
+    type1: p.oscType, type2: p.osc2Type, oscLevel: clamp(p.oscLevel, 0, 1, 1), osc2Level, ringLevel, sync, secondRuns,
+    // Two oscillators with nothing between them, as in most sounds, are made one after the other.
+    apart: !secondRuns || (!sync && ringLevel === 0),
+    subLevel: clamp(p.subLevel, 0, 1), noiseLevel, hisses: kind === 'oscillators' && noiseLevel > 0,
+    lfoRates: [clamp(p.lfo1Rate, 0, 100) / sr, clamp(p.lfo2Rate, 0, 100) / sr], lfoDepths, lfoTargets,
+    lfoWaves: [p.lfo1Waveform, p.lfo2Waveform], lfoRetrigger: [p.lfo1Retrigger, p.lfo2Retrigger],
+    lfoUsed: [0, 1].map(n => lfoDepths[n] !== 0 || routes.some(route => route.source === n)),
+    random: routes.some(route => route.source === 6),
+    movesPitch: sweeps('pitch', 'vibrato') || goesTo(0), movesOsc2: goesTo(1), movesFilter: sweeps('filter'), movesRoutedFilter: goesTo(2),
+    movesAmp: sweeps('amp') || goesTo(3), movesPulse: sweeps('pulseWidth') || goesTo(4), movesPan: goesTo(5), movesFm: goesTo(6),
+    velocityAmp: clamp(p.velocityAmp, 0, 1, 1), velocityFilter: clamp(p.velocityFilter, 0, 1),
+    envAmount: clamp(p.filterEnvAmount, -1, 1), keyTracking: clamp(p.filterKeyTracking, 0, 1),
+    fmRatio: clamp(p.fmRatio, 0.25, 16, 2), fmIndex: clamp(p.fmIndex, 0, 1), fmFeedback: clamp(p.fmFeedback, 0, 1), algorithm: Math.round(clamp(p.fmAlgorithm, 0, 3)),
+    ladder: p.filterModel === 'ladder' && lowpass, ms20: p.filterModel === 'ms20' && lowpass, highpassG: highpassCutoff >= 20 ? svfCoefficient(highpassCutoff, sr) : 0,
+    // The second layer. With one layer nothing here is used, and the sound is what it was before there could be two.
+    layered: p.layerEnabled, layerBrightness: clamp(p.layerBrightness, -3, 3, 0), layerWidth: clamp(p.layerWidth, 0, 1, 0),
+  };
+}
+type Plan = ReturnType<typeof makePlan>;

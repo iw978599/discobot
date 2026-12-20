@@ -73,7 +73,7 @@ class GuestPlayer extends AudioWorkletProcessor {
   constructor() {
     super();
     this.port.onmessage = ({ data }: MessageEvent<GuestPlayerMessage>) => {
-      if (data.type === 'clear') { this.filledTo = 0; return; }
+      if (data.type === 'clear') { this.filledTo = 0; this.left.fill(0); this.right.fill(0); return; }
       const start = Math.round(data.frame), length = data.left.length;
       // Too late to play any of it, or absurdly far ahead: drop it.
       if (start + length <= currentFrame || start > currentFrame + this.size - length) return;
@@ -91,6 +91,8 @@ class GuestPlayer extends AudioWorkletProcessor {
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const output = outputs[0];
     if (!output?.length) return true;
+    // Everything that came has been read, and cleared behind: silence, which is what an output is to begin with.
+    if (currentFrame >= this.filledTo) return true;
     const left = output[0], right = output[1] || output[0];
     for (let index = 0; index < left.length; index++) {
       const frame = currentFrame + index, slot = frame % this.size;
