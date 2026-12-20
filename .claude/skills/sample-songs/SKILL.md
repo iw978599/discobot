@@ -57,7 +57,11 @@ new project. The strip on an empty project lists them all (`StarterUnit.tsx`).
   playing (a scene that does not is muted, and the voice goes silent), and keep its `volume` so the
   voice is as loud as it was. A guest's gesture loop in beats is timed by the host's beat count, which
   runs on through every scene, so write it a bar or two long (or short of a beat) to land on the bar
-  wherever the scene starts.
+  wherever the scene starts. Discobot Rack (Copper Meridian, `songs/discobotRack.ts`) plays a lane's notes: its
+  patch holds a `discobot-lane` module for the lane, the lane's own preset is heard only where the guest is not
+  allowed, and a lane gives it one note at a time. Keep the same module ids in every scene, or it starts afresh.
+  It can be measured, unlike the others: its engine (`RackEngine` in its repository) runs in Node, and its
+  `readPatch` shows whether it takes the patch as written. It changes a note above two octaves from C4 to a C.
 - **Song**: `order`, scenes with repeats; `kit`, `drums` (per-drum settings such
   as `percType`, `cymbalType` or a drum's own `reverbSend`/`delaySend`, where 1 is the
   default and is not stored), `drumSends`, `effects` laid over the defaults.

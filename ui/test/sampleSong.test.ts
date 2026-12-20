@@ -183,10 +183,10 @@ test('every sample song moves a drum by automation in at least one scene, and th
   }
 });
 
-test('three songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
+test('four songs play a guest instrument, offered by name, whose settings and level change from scene to scene', async () => {
   const { FEATURED_GUESTS } = await import('../src/services/guests.ts');
   const withGuests = SAMPLE_SONGS.filter(song => song.guests?.length);
-  assert.deepEqual(withGuests.map(song => song.id), ['glass-arithmetic', 'cathedral', 'silver-satellite']);
+  assert.deepEqual(withGuests.map(song => song.id), ['glass-arithmetic', 'copper-meridian', 'cathedral', 'silver-satellite']);
   for (const song of withGuests) {
     const made = await service();
     assert.deepEqual((await made.importProject(build(made, song))).ok, true);
@@ -237,6 +237,32 @@ test('the math rock song loops its guitars at lengths the bar does not divide by
   const scenes = made.getScenes().scenes as Scene[];
   assert.deepEqual(scenes.map(scene => scene.signature), ['7/8', '7/8', '5/4', '7/8', undefined, '7/8']);
   assert.deepEqual(scenes[1].laneLoops, { 2: 10, 3: 12 }, 'ten and twelve against a bar of fourteen');
+});
+
+test('the Berlin school song has Discobot Rack play its bass and hear its choir, on one patch whose knobs alone change', async () => {
+  const song = SAMPLE_SONGS.find(entry => entry.id === 'copper-meridian')!;
+  const made = await service();
+  assert.equal((await made.importProject(build(made, song))).ok, true);
+  const rack = made.snapshot().guests[0], scenes = made.getScenes().scenes as Scene[];
+  assert.equal(rack.name, 'Discobot Rack');
+  interface Patch { version: number; modules: Array<{ id: string; type: string; knobs: Record<string, number>; data?: { steps: Array<{ volts: number }> } }>; cables: Array<{ id: string; from: { module: string; jack: string }; to: { module: string; jack: string } }> }
+  const heard = scenes.filter(scene => !scene.guestMix![rack.id].muted), patches = heard.map(scene => scene.guests![rack.id] as unknown as Patch);
+  const shape = (patch: Patch) => JSON.stringify([patch.modules.map(({ id, type }) => [id, type]), patch.cables]);
+  for (const patch of patches) {
+    assert.equal(patch.version, 1);
+    assert.equal(shape(patch), shape(patches[0]), 'the same modules and cables, so the rack carries on from scene to scene');
+    const ids = patch.modules.map(module => module.id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const { from, to } of patch.cables) assert.ok(ids.includes(from.module) && ids.includes(to.module), `${from.module} to ${to.module}`);
+    assert.equal(new Set(patch.cables.map(({ to }) => `${to.module}.${to.jack}`)).size, patch.cables.length, 'one cable to an input');
+    // Lanes are counted from 0 there, and its modes are Play and Listen.
+    assert.deepEqual(patch.modules.filter(module => module.type === 'discobot-lane').map(module => [module.knobs.lane, module.knobs.mode]), [[0, 0], [2, 1]]);
+    for (const { volts } of patch.modules.find(module => module.type === 'sequencer')!.data!.steps) assert.ok(volts >= -2 && volts <= 2, 'within the two octaves its sequencer reaches');
+  }
+  for (const scene of scenes) {
+    assert.equal(scene.signature ?? '4/4', '4/4', 'its sequencer counts sixteen steps on through every scene');
+    if (scene.guestMix![rack.id].muted) assert.equal(played(scene.lanes[1]).length, 0, 'the lane it plays rests while it is switched off');
+  }
 });
 
 test('the IDM song gives its drums to Axis Stack on its Grit set, with a gesture loop in beats in each scene that holds drums', async () => {

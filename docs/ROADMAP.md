@@ -1550,16 +1550,19 @@ V19. **Colour schemes, a light one among them.** Done: Studio (as before, the
     Project menu's Colour Scheme, kept in this browser.
 V20. **A searchable list of keyboard shortcuts.** Done: Shift + ? or Help's
     Keyboard Shortcuts button.
+V28. **A song for the rack.** Done (asked for 2026-12-19): Copper Meridian, Berlin school in E minor,
+   with the guest Discobot Rack playing the bass lane. Not verified by ear.
 V27. **Racks in Discobot's accounts.** Built (asked for 2026-12-19, `docs/RACK_API.md`): Discobot Rack
    can keep racks in a Discobot account, share them and open a live room for one, and signing in
-   or out in either app counts for both. Open: putting migration 0006 and then the server live,
-   which the owner is asked about first, and the rack's own side. No list of racks in the studio.
+   or out in either app counts for both. The server has been live with
+   it, migration 0006 included, since 2026-12-19. No list of racks in the studio.
 V26. **A lane's notes played by a guest.** Built (asked for 2026-12-19, to the contract in the
    `discobot-rack` repository): the guest protocol's `notes`. A lane's steps, chords, arpeggiator
    and live keys play a guest, heard through the lane's own level, pan and sends, or a guest only
    listens. One address on Discobot's own site is let in for it, the rack's. The rack is
-   published and on the list of guests. Open: the rack's own side of the protocol, then trying
-   the two together, by ear.
+   published and on the list of guests. Its own side is built, and the sample
+   song Copper Meridian (Berlin school) has it play a lane and listen to another. Open: hearing
+   the two together.
 V25. **A manual.** Done (asked for 2026-12-19): Help is now one, as data in
    `services/manual.ts`, with "How do I…" answers, sections for notes, automation,
    projects, exporting, MIDI, layouts and faults, and a search that shows only the
