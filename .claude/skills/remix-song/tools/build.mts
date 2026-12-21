@@ -19,7 +19,8 @@ import { setup } from '../../../../ui/test/helpers/store.ts';
 // A cut from lib-<tempo>.json: its name, the bar of the scene (from 0), how loud, the beat its first word lands on (as
 // sung if left out), and whether it goes on the echo track.
 export type Line = [name: string, bar: number, gain?: number, beat?: number, echo?: boolean];
-// A scene, and what is sung in it: cuts, or a section of the recording (its id in analysis.json) with the singing untouched.
+// A scene, and what is sung in it: cuts, or a section of the recording with the singing untouched:
+// its id in analysis.json, or '@bar+bars' (from 0) where the sections are not cut as the song is.
 export type Plan = Array<[scene: string, sung?: Line[] | string]>;
 export interface Mix {
   song: SampleSong; plans: Record<string, Plan>;
@@ -41,14 +42,15 @@ const A = JSON.parse(readFileSync(`${W}/analysis.json`, 'utf8')), size = new Map
 const barOf = (id: string) => size.get(id)!.steps * 15 / size.get(id)!.tempo, seconds = plan.reduce((s, [id]) => s + size.get(id)!.bars * barOf(id), 0);
 const sung = new Float32Array(Math.ceil((seconds + 8) * SR)), far = new Float32Array(sung.length); let tick = 0, time = 0;
 // One clip starting on a whole tick at or before `exact` (ticks into the scene), the rest made up inside the recording so it sounds exactly in time.
-const place = (id: string, exact: number, sampleId: string, data: Float32Array, offset: number, length: number, gain: number, echo: boolean, name: string, fades = [.005, .03]) => {
+const place = (id: string, exact: number, sampleId: string, data: Float32Array, offset: number, length: number, gain: number, echo: boolean, name: string, fades = [.005, .03], rate = RATE) => {
   const one = barOf(id) / (size.get(id)!.steps * 2), start = Math.max(-tick, Math.floor(exact + 1e-6)); let late = (start - exact) * one, from = offset + late, long = length - late;
-  if (from < 0) { const more = Math.ceil(-from / one - 1e-6); return place(id, start + more, sampleId, data, from + more * one, long - more * one, gain, echo, name, fades); }
+  if (from < 0) { const more = Math.ceil(-from / one - 1e-6); return place(id, start + more, sampleId, data, from + more * one, long - more * one, gain, echo, name, fades, rate); }
   if (long < .02) return;
   (echo ? echoes : clips).push({ id: randomUUID(), sampleId, at: tick + start, offset: +from.toFixed(4), length: +long.toFixed(4), gain, fadeIn: fades[0], fadeOut: fades[1], name });
-  const to = echo ? far : sung, w = Math.round((time + start * one) * SR); for (let k = 0; k < long * SR && w + k < to.length; k++) if (w + k >= 0) to[w + k] += (data[Math.round((from + k / SR) * RATE)] ?? 0) * volume * gain;
+  const to = echo ? far : sung, w = Math.round((time + start * one) * SR); for (let k = 0; k < long * SR && w + k < to.length; k++) if (w + k >= 0) to[w + k] += (data[Math.round((from + k / SR) * rate)] ?? 0) * volume * gain;
 };
 let lib: any, take: any[] | undefined;
+const sectionOf = (what: string) => { const m = /^@(\d+)\+(\d+)$/.exec(what), s = m ? { bar: +m[1], bars: +m[2], start: A.bars[+m[1]], end: A.bars[Math.min(A.bars.length - 1, +m[1] + +m[2])] } : A.sections.find((x: any) => x.id === what); if (!s) throw new Error(`no section ${what}`); return s; };
 for (const [id, what] of plan) {
   const { bars, steps, tempo } = size.get(id)!;
   if (Array.isArray(what)) {
@@ -61,12 +63,14 @@ for (const [id, what] of plan) {
   } else if (what) {
     if (!take) {
       // Only where there is singing is carried: a file has room for about three minutes of it.
-      const all: Array<[number, number]> = []; for (const w of A.lyrics) { const last = all.at(-1); if (last && w.start - last[1] < 2.5) last[1] = w.end + .6; else all.push([Math.max(0, w.start - .5), w.end + .6]); }
-      const stem = wav(`${W}/vocal-${RATE}.wav`).data; take = []; const wanted = A.sections.filter((s: any) => plan.some(([, sings]) => sings === s.id)); for (const [a, z] of all) { if (!wanted.some((s: any) => a < s.end && z > s.start)) continue; const data = stem.slice(Math.round(a * RATE), Math.round(z * RATE)); take.push({ a, z, data, id: await wrap(`Vocal ${take.length + 1}.wav`, new Uint8Array(encodeWav([data], RATE))) }); }
+      const all: Array<[number, number]> = []; for (const w of A.lyrics) { const last = all.at(-1); if (last && w.start - last[1] < 1.4) last[1] = w.end + .6; else all.push([Math.max(0, w.start - .5), w.end + .6]); }
+      take = []; const all2: Array<[number, number]> = [], wanted = plan.flatMap(([, sings]) => (typeof sings === 'string' ? [sectionOf(sings)] : [])); for (const [a, z] of all) { if (!wanted.some((s: any) => a < s.end && z > s.start)) continue; all2.push([a, z]); }
+      // A long song's singing is carried with a little less top, so that all of it fits.
+      const long = all2.reduce((s, [a, z]) => s + z - a, 0), rate = long * RATE * 2 < 11.8e6 ? RATE : 24000, stem = wav(`${W}/vocal-${rate}.wav`).data; for (const [a, z] of all2) { const data = stem.slice(Math.round(a * rate), Math.round(z * rate)); take.push({ a, z, data, rate, id: await wrap(`Vocal ${take.length + 1}.wav`, new Uint8Array(encodeWav([data], rate))) }); }
     }
-    const section = A.sections.find((s: any) => s.id === what); if (!section) throw new Error(`no section ${what}`);
+    const section = sectionOf(what);
     // Cut every two bars and started again on the bar, so a recording without a click stays with a steady part.
-    for (let bar = 0; bar < Math.min(bars, section.bars); bar += 2) { const a = A.bars[section.bar + bar], z = A.bars[section.bar + Math.min(bar + 2, section.bars)]; for (const r of take) { const from = Math.max(a, r.a), to = Math.min(z, r.z); if (to - from > .05) place(id, bar * steps * 2 + (from - a) / barOf(id) * steps * 2, r.id, r.data, from - r.a, to - from, 1, false, `${what} bar ${bar + 1}`, [.008, .008]); } }
+    for (let bar = 0; bar < Math.min(bars, section.bars); bar += 2) { const a = A.bars[section.bar + bar], z = A.bars[section.bar + Math.min(bar + 2, section.bars)]; for (const r of take) { const from = Math.max(a, r.a), to = Math.min(z, r.z); if (to - from > .05) place(id, bar * steps * 2 + (from - a) / barOf(id) * steps * 2, r.id, r.data, from - r.a, to - from, 1, false, `${what} bar ${bar + 1}`, [.008, .008], r.rate); } }
   }
   tick += bars * steps * 2; time += bars * barOf(id);
 }

@@ -40,6 +40,10 @@ Settle each doubt from the evidence, not by asking. What went wrong before, and 
   belonged on the 1. Chords change on the 1; so do most bass notes. If a whole section's bass sits a step or two before
   the bar, move that section's line, not the notes. A chord played just ahead of the bar goes on the 1 in the song.
 - **No click**: the tempo drifts and differs between sections. Give each scene its section's `bpm`.
+- **The tempo changes gear** (a jam at a new speed): `beats` looks for it and says so. If it is missed, chords drift
+  across the bars and the bass falls every three steps.
+- Sections found a bar early or late, or a pair run together: count in bars from the chord rounds, and name the singing
+  by bars (`'@139+8'`) instead of by section.
 - A drum pattern that seems to change every bar may be in threes (3+3+3+3+4), or the grid may be out.
 - The same section played several times: trust what the repeats agree on, not one pass.
 - Notes the splitter smears (a quiet solo, guitar in with piano) are a guess. Tell the owner which.
@@ -49,7 +53,8 @@ Settle each doubt from the evidence, not by asking. What went wrong before, and 
 
 The song as recorded, on Discobot's instruments, with the singing as it was sung: **not tuned, not stretched**. A
 module (as below) whose scenes follow the sections, each with its own `tempo`, and whose plan names the section for its
-singing: `['v1', 's04']`. Bass, chords, lead and drums come from `parts` and `chords`, cleaned up: regular repeats,
+singing: `['v1', 's04']`, or by bars from 0, `['v1', '@7+8']`. Fold the repeats of a part on one another and keep what
+most of them play. Bass, chords, lead and drums come from `parts` and `chords`, cleaned up: regular repeats,
 nothing outside the chords but passing notes. Keep the recording's order, lengths and build-ups.
 
 ## 4. A remix
@@ -121,6 +126,8 @@ Work from what makes the style, never from a tune: nobody else's melody, riff, l
 
 - `build.mts` must say OPENS CLEANLY. Its loudest scene with the voice should peak 0.5 to 0.7 (`preview.py`), the voice
   about 7 dB under the music where both sound, its reverb about 14 dB under it, and the top end near -22 dB.
+- Balance before levels: the bass and the kick lead in anything danced to. The first mix of a remix has had a wah guitar
+  or the drums twice as loud as the bass. A lane's `gain` stops at 2, after `level`: raise `level` and lower the others.
 - `(no recording found)` beside a lane means the preview plays the wrong sound there, not the project.
 - The regular version: the same length as the recording within a bar or two, and the right chord under each bar.
 - `python -I tools/hear.py <models>/whisper $W/out-short-robot-drop.wav` must come close to the vocoder's words.
