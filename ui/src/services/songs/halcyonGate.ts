@@ -1,7 +1,7 @@
 import type { Hits, Placed, SampleSong } from '../sampleSong';
-import { at, bars, every, held, louder, points, ramp, rising, vibrato } from './helpers';
+import { at, bars, every, held, inKey, louder, moved, points, ramp, rising, vibrato } from './helpers';
 
-// Halcyon Gate: uplifting trance in A minor, after the way the genre builds and breaks, on a tune of its own.
+// Halcyon Gate: uplifting trance in F sharp minor (written in A minor and moved down three semitones), a tone higher from the climax, after the way the genre builds and breaks, on a tune of its own.
 // A rolling bass ducked under the kick, a pluck looping every twelve sixteenths against the bar so its accent
 // walks, a supersaw lead whose filter opens across the whole song (an envelope, not a scene's
 // automation), a breakdown with the pad swelling on another instrument, and a build whose tempo climbs from
@@ -48,9 +48,12 @@ const ROLL: Hits[] = bars(8, bar => ({
 }));
 const OUT: Hits[] = bars(8, bar => (bar < 6 ? GROOVE : bar === 6 ? { kick: [0, 4, 8, 12], closedHH: HATS } : { kick: [0] }));
 
-export const HALCYON_GATE: SampleSong = {
+// The climax and what follows, a tone above the rest.
+const raised = (lane: Placed[][]) => lane.map(bar => moved(bar, 2));
+
+export const HALCYON_GATE: SampleSong = inKey({
   id: 'halcyon-gate', name: 'Halcyon Gate', genre: 'Trance',
-  hint: 'Uplifting trance in A minor at 138 BPM, rising to 140 in the build: a rolling bass ducked under the kick, a pluck looping every twelve sixteenths so its accent walks across the bar, a supersaw theme whose filter opens across the whole song, a breakdown where the pad swells on another instrument, a snare roll rising in pitch while the low end is cut away for the drop, and a shaker on a drum row of its own',
+  hint: 'Uplifting trance in F sharp minor at 138 BPM, rising to 140 in the build: a rolling bass ducked under the kick, a pluck looping every twelve sixteenths so its accent walks across the bar, a supersaw theme whose filter opens across the whole song, a breakdown where the pad swells on another instrument, a snare roll rising in pitch while the low end is cut away for the drop, and a shaker on a drum row of its own',
   tempo: 138, kit: 'tr-909', drumVolume: 0.5, level: 0.6,
   lanes: [
     { preset: 'builtin-bass-virus', name: 'Rolling Bass', sound: { duck: 0.65, fxSends: { reverb: 0 } } },
@@ -98,16 +101,16 @@ export const HALCYON_GATE: SampleSong = {
       drumAutomation: { snare: { tune: points(STEPS, { 0: -0.5, 127: 0.7 }), reverbSend: ramp(STEPS, 0.3, 1) } }, drumRamps: { snare: ['tune'] },
       automation: { 5: { cutoff: ramp(STEPS, 400, 9000) } },
       fx: { 'eq.low': points(STEPS, { 0: 0, 96: -4, 127: -10 }), 'reverb.mix': points(STEPS, { 0: 0.25, 127: 0.5 }) }, fxRamps: ['eq.low', 'reverb.mix'] },
-    // Everything, at 140, the riser's lane now a bell playing a counter-melody.
-    { id: 'gate-climax', name: 'Climax', color: 'red', bars: 8, tempo: 140, shares: { 1: 'roll', 2: 'pluck', 4: 'theme' },
+    // Everything, at 140 and a tone higher, the riser's lane now a bell playing a counter-melody.
+    { id: 'gate-climax', name: 'Climax', color: 'red', bars: 8, tempo: 140, laneBars: { 2: 1 }, loops: { 2: 12 }, shares: { 1: 'roll-raised', 2: 'pluck-raised' },
       sounds: { 5: { preset: 'builtin-pluck-bell', sound: { gain: 0.8 } } },
-      lanes: { 3: pad(0.7), 5: COUNTER }, drums: withCrash(every(8, LIFT)),
+      lanes: { 1: raised(roll()), 2: raised(PLUCK), 3: raised(pad(0.7)), 4: raised(THEME), 5: raised(COUNTER) }, drums: withCrash(every(8, LIFT)),
+      automation: { 2: { cutoff: points(16, { 0: 1800, 6: 3200, 11: 1800 }) } }, ramps: { 2: ['cutoff'] },
       fx: { 'eq.low': held(STEPS, 0) } },
     // Down again to 138 by the end, the theme gone, the drums thinning.
-    { id: 'gate-outro', name: 'Outro', color: 'blue', bars: 8, tempo: 140, tempoTo: 138, shares: { 1: 'roll', 2: 'pluck' }, lanes: { 3: louder(pad(), 0.7) }, drums: OUT,
+    { id: 'gate-outro', name: 'Outro', color: 'blue', bars: 8, tempo: 140, tempoTo: 138, shares: { 1: 'roll-raised', 2: 'pluck-raised' }, lanes: { 3: raised(louder(pad(), 0.7)) }, drums: OUT,
       automation: { 3: { level: ramp(STEPS, 0.7, 0.05) } } },
   ],
   // 112 bars at 138 to 140 BPM: three minutes and fifteen seconds.
   order: [['gate-intro', 2], ['gate-groove', 2], ['gate-lift', 1], ['gate-breakdown', 2], ['gate-build', 1], ['gate-climax', 4], ['gate-outro', 2]],
-};
-
+}, -3);

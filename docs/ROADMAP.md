@@ -22,6 +22,15 @@ for.
 
 ### 0. Finishing what is built
 
+Done 2026-12-21: **the sample songs in keys of their own**, and a twelfth,
+**Rubber Chicken**, a funk song built on its bass line. The owner heard the
+songs as much the same in key, and three were in A minor, two in E minor and
+two in D minor. Halcyon Gate is now in F sharp minor and goes up a tone for its
+climax, Harbour Static in F minor, Paper Clicks in E major and Silver Satellite
+in C sharp minor; a test holds every song to a key no other has. Not verified by
+ear. Asked about the same day and waiting on the owner's word: a voice that
+speaks typed words through a vocoder.
+
 Done 2026-12-21: **the style book as a second look**, switched from the header
 (New Look / Classic Look; `docs/agents/style-book.md`). Classic is the default
 and unchanged. Open, for the owner: whether a phone's drum rows give up their

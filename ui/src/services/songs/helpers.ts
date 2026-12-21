@@ -1,5 +1,5 @@
 import { transposeNote } from '../../utils/midiExport';
-import type { Hits, Placed } from '../sampleSong';
+import type { Hits, Placed, SampleSong } from '../sampleSong';
 import { FEATURED_GUESTS } from '../guests';
 
 // What the songs in this folder are written with (docs: .claude/skills/sample-songs). Steps are sixteenths of
@@ -37,3 +37,9 @@ export const rising = (from: number, to: number, steps: number[]): Array<[number
   steps.map((step, index) => [step, Number((from + (to - from) * index / Math.max(1, steps.length - 1)).toFixed(3))]);
 // The address of one of the guest instruments offered by name.
 export const featured = (name: string) => FEATURED_GUESTS.find(guest => guest.name === name)!.url;
+// A song written in one key and played in another: every note of every lane moved by so many semitones. Only for a
+// song whose guests play no notes of their own, since a guest's settings are not moved.
+export const inKey = (song: SampleSong, semitones: number): SampleSong => ({
+  ...song,
+  scenes: song.scenes.map(scene => ({ ...scene, lanes: Object.fromEntries(Object.entries(scene.lanes).map(([lane, notes]) => [lane, notes!.map(bar => moved(bar, semitones))])) })),
+});

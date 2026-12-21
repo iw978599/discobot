@@ -1,7 +1,7 @@
 import type { Hits, Placed, SampleSong } from '../sampleSong';
-import { at, bars, every, louder, perStep, points, ramp } from './helpers';
+import { at, bars, every, inKey, louder, perStep, points, ramp } from './helpers';
 
-// Harbour Static: dub techno in D minor, after the Berlin records that made a chord and its echo the whole
+// Harbour Static: dub techno in F minor (written in D minor and moved up three semitones), after the Berlin records that made a chord and its echo the whole
 // song. One minor-ninth stab looping every twelve sixteenths against the four-four kick, its echo thrown into
 // the reverb by the effects' automation, a sub bass under it, wind for tape hiss, and a melodica-like lead
 // answering through the delay. The stab's filter and the delay's level move across the whole song by
@@ -29,9 +29,9 @@ const HATS: Array<[number, number, number, number]> = bars(16, (step): [number, 
 const PULSE: Hits = { kick: [0, 4, 8, 12], openHH: at(0.45, 2, 6, 10, 14) };
 const DEEP: Hits = { ...PULSE, closedHH: HATS, extra1: [[4, 0.7], [12, 0.7], [15, 0.35, 1, 0.4]], extra2: bars(16, (step): [number, number] => [step, step % 2 ? 0.25 : 0.4]) };
 
-export const HARBOUR_STATIC: SampleSong = {
+export const HARBOUR_STATIC: SampleSong = inKey({
   id: 'harbour-static', name: 'Harbour Static', genre: 'Dub techno',
-  hint: 'Dub techno in D minor at 118 BPM, after the Berlin records that made one chord and its echo the whole song: a minor-ninth stab looping every twelve sixteenths against the kick, its echo thrown into the reverb by the effects\' automation, a sub bass, wind for tape hiss, organ off-beats in the deep section, a melodica answering through the delay, a rim and a shaker on drum rows of their own, envelopes moving the stab\'s filter and the delay across the song, and a last section slowing from 118 to 112',
+  hint: 'Dub techno in F minor at 118 BPM, after the Berlin records that made one chord and its echo the whole song: a minor-ninth stab looping every twelve sixteenths against the kick, its echo thrown into the reverb by the effects\' automation, a sub bass, wind for tape hiss, organ off-beats in the deep section, a melodica answering through the delay, a rim and a shaker on drum rows of their own, envelopes moving the stab\'s filter and the delay across the song, and a last section slowing from 118 to 112',
   tempo: 118, kit: 'tr-909', drumVolume: 0.5, level: 0.55,
   lanes: [
     { preset: 'builtin-bass-sub', name: 'Sub', sound: { gain: 3.4, duck: 0.3, fxSends: { reverb: 0 } } },
@@ -79,5 +79,4 @@ export const HARBOUR_STATIC: SampleSong = {
   ],
   // 112 bars at 118 BPM, the last sixteen slowing to 112: three minutes and fifty seconds.
   order: [['harbour-haze', 2], ['harbour-pulse', 2], ['harbour-stab', 3], ['harbour-deep', 2], ['harbour-return', 3], ['harbour-fade', 2]],
-};
-
+}, 3);

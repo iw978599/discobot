@@ -1,7 +1,7 @@
 import type { Hits, Placed, SampleSong } from '../sampleSong';
 import { at, bars, every, louder, perStep, points, ramp } from './helpers';
 
-// Paper Clicks: microhouse in E minor, after the clicks-and-cuts house of the early two-thousands. Small sounds
+// Paper Clicks: microhouse in E major, after the clicks-and-cuts house of the early two-thousands. Small sounds
 // looping at lengths that never meet: a blip every five sixteenths, a kalimba every eleven, felt-piano chords
 // every twenty-eight, all against the bar's sixteen, so the pattern is never the same twice. Notes and hits are
 // left to chance, the hats double now and then, a rim, a shaker and a bongo sit on drum rows of their own, and
@@ -10,15 +10,15 @@ import { at, bars, every, louder, perStep, points, ramp } from './helpers';
 const STEPS = 8 * 16;
 // The bass: short notes, swung.
 const BASS: Placed[][] = bars(2, bar => (bar === 0
-  ? [[0, 'E1', 1, 0.95], [3, 'E1', 1, 0.6], [7, 'G1', 1, 0.8], [10, 'E1', 1, 0.75], [13, 'D1', 1, 0.7]]
-  : [[0, 'E1', 1, 0.95], [3, 'E1', 1, 0.6], [6, 'B0', 1, 0.75], [10, 'C1', 2, 0.8], [14, 'D1', 1, 0.7]]));
-const BLIP: Placed[][] = [[[0, 'B4', 1, 0.8], [2, 'E5', 1, 0.5, { probability: 0.7 }], [3, 'D5', 1, 0.6, { ratchet: 2 }]]];
-const KALIMBA: Placed[][] = [[[0, 'E5', 2, 0.8], [3, 'G5', 1, 0.6], [5, 'B5', 2, 0.7], [8, 'D6', 1, 0.5, { probability: 0.6 }], [9, 'F#5', 2, 0.65]]];
+  ? [[0, 'E1', 1, 0.95], [3, 'E1', 1, 0.6], [7, 'G#1', 1, 0.8], [10, 'E1', 1, 0.75], [13, 'D#1', 1, 0.7]]
+  : [[0, 'E1', 1, 0.95], [3, 'E1', 1, 0.6], [6, 'B0', 1, 0.75], [10, 'C#1', 2, 0.8], [14, 'D#1', 1, 0.7]]));
+const BLIP: Placed[][] = [[[0, 'B4', 1, 0.8], [2, 'E5', 1, 0.5, { probability: 0.7 }], [3, 'D#5', 1, 0.6, { ratchet: 2 }]]];
+const KALIMBA: Placed[][] = [[[0, 'E5', 2, 0.8], [3, 'G#5', 1, 0.6], [5, 'B5', 2, 0.7], [8, 'D#6', 1, 0.5, { probability: 0.6 }], [9, 'F#5', 2, 0.65]]];
 // Two chords that go round every twenty-eight sixteenths, a bar and three quarters.
-const FELT: Placed[][] = [[[0, ['E3', 'G3', 'B3', 'D4', 'F#4'], 6, 0.7, { strum: 0.05 }], [10, ['B3', 'D4', 'F#4'], 2, 0.45, { probability: 0.5 }]],
-  [[0, ['C3', 'E3', 'G3', 'B3', 'D4'], 6, 0.65, { strum: 0.05 }]]];
-const GLASS: Placed[][] = bars(8, bar => (bar % 4 === 0 ? [[0, bar % 8 ? ['C5', 'G5'] : ['B4', 'F#5'], 16, 0.55]] : []));
-const BLEEPS: Placed[][] = bars(8, bar => [[(bar * 5) % 16, ['E6', 'B6', 'G6', 'D7'][bar % 4], 1, 0.6], [(bar * 7 + 3) % 16, 'E7', 1, 0.4, { ratchet: 3 }]]);
+const FELT: Placed[][] = [[[0, ['E3', 'G#3', 'B3', 'D#4', 'F#4'], 6, 0.7, { strum: 0.05 }], [10, ['B3', 'D#4', 'F#4'], 2, 0.45, { probability: 0.5 }]],
+  [[0, ['C#3', 'E3', 'G#3', 'B3', 'D#4'], 6, 0.65, { strum: 0.05 }]]];
+const GLASS: Placed[][] = bars(8, bar => (bar % 4 === 0 ? [[0, bar % 8 ? ['C#5', 'G#5'] : ['B4', 'F#5'], 16, 0.55]] : []));
+const BLEEPS: Placed[][] = bars(8, bar => [[(bar * 5) % 16, ['E6', 'B6', 'G#6', 'D#7'][bar % 4], 1, 0.6], [(bar * 7 + 3) % 16, 'E7', 1, 0.4, { ratchet: 3 }]]);
 
 // Hats on every sixteenth, most left to chance, a few doubled.
 const HATS: Hits['closedHH'] = bars(16, (step): [number, number, number, number] => [step, step % 4 === 2 ? 0.45 : 0.22, step === 7 || step === 15 ? 2 : 1, step % 4 === 2 ? 1 : 0.6]);
@@ -33,7 +33,7 @@ const swaying = (bars: number) => perStep(bars, 16, (_, step) => Number((Math.si
 
 export const PAPER_CLICKS: SampleSong = {
   id: 'paper-clicks', name: 'Paper Clicks', genre: 'Microhouse',
-  hint: 'Microhouse in E minor at 124 BPM, after the clicks-and-cuts house of the early two-thousands: a blip looping every five sixteenths, a kalimba every eleven and felt-piano chords every twenty-eight against the bar\'s sixteen, so the pattern never repeats; notes and hits left to chance and doubled now and then; a rim, a shaker and a bongo on drum rows of their own, the shaker swaying across the stereo field step by step; computer bleeps in the break, and a filter opening across the whole song',
+  hint: 'Microhouse in E major at 124 BPM, after the clicks-and-cuts house of the early two-thousands: a blip looping every five sixteenths, a kalimba every eleven and felt-piano chords every twenty-eight against the bar\'s sixteen, so the pattern never repeats; notes and hits left to chance and doubled now and then; a rim, a shaker and a bongo on drum rows of their own, the shaker swaying across the stereo field step by step; computer bleeps in the break, and a filter opening across the whole song',
   tempo: 124, kit: 'tr-707', drumSwing: 0.18, drumVolume: 0.8, level: 0.85,
   lanes: [
     { preset: 'builtin-bass-101', name: 'Click Bass', swing: true, sound: { duck: 0.35, fxSends: { reverb: 0 } } },
