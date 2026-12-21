@@ -54,6 +54,10 @@ Settle each doubt from the evidence, not by asking. What went wrong before, and 
 
 ## 3. The regular version
 
+Start from the draft `tools/regular.ts` makes from the analysis alone (build it as the module, with the work folder after
+it): every section as scenes at its own tempo, the bass and drums as heard, the chords in the guitar's rhythm, the
+singing as recorded. Copy it beside the analysis and clean what is wrong.
+
 The song as recorded, on Discobot's instruments, with the singing as it was sung: **not tuned, not stretched**. A
 module (as below) whose scenes follow the sections, each with its own `tempo`, and whose plan names the section for its
 singing: `['v1', 's04']`, or by bars from 0, `['v1', '@7+8']`. Fold the repeats of a part on one another and keep what
@@ -88,6 +92,10 @@ What the owner has said, which holds until they say otherwise:
   or two under it) for its words to be understood; high chords alone blur them.
 
 ### The module
+
+`tools/kit.ts` gives a module the recording's chords and sung lines for any stretch of bars: `const { chords, sung } =
+load(W, tempo)`; a scene that carries bars 24 to 31 takes `chords(24, 8)` and `sung(24, 8)`, so the harmony under the
+voice is the song's own. `voice`, `root`, `tones`, `play` and `hold` voice the chords.
 
 ```ts
 import type { Mix } from '<repo>/.claude/skills/remix-song/tools/build.mts';
@@ -135,6 +143,8 @@ Work from what makes the style, never from a tune: nobody else's melody, riff, l
   or the drums twice as loud as the bass. A lane's `gain` stops at 2, after `level`: raise `level` and lower the others.
 - `(no recording found)` beside a lane means the preview plays the wrong sound there, not the project.
 - The regular version: the same length as the recording within a bar or two, and the right chord under each bar.
+- Hear what the vocoder says, every time, and change the words if a mishearing could be offensive: "they're not human"
+  was heard as a slur, "they are not human" word for word. Bright presets (`pluck-pro`) push the top end over by 7 dB.
 - `python -I tools/hear.py <models>/whisper $W/out-short-robot-drop.wav` must come close to the vocoder's words.
 - The words of a new cut: read its text in what `vocals.py` prints, and look at any marked as stretched a lot.
 
