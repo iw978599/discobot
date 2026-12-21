@@ -73,3 +73,19 @@ test('nothing runs off the side in the new look, in the rack or the desk', async
   await ready(page);
   await expect.poll(over).toBeLessThanOrEqual(0);
 });
+
+test('the top bar is one line, its words and the Scene and Song switch are whole, and the open drum can be read', async ({ page }) => {
+  await look(page, 'New Look');
+  await page.evaluate(() => document.fonts.ready);
+  if (!onPhone(page)) {
+    const [play, last] = [(await page.getByRole('button', { name: /Play All/ }).boundingBox())!, (await page.getByRole('button', { name: 'Classic Look', exact: true }).boundingBox())!];
+    expect(last.y, 'the last button is beside Play, not under it').toBeLessThan(play.y + play.height);
+    const main = page.getByRole('group', { name: 'Mixer Main', exact: true }), synths = page.getByRole('group', { name: 'Mixer Synths', exact: true });
+    expect(Math.abs((await main.boundingBox())!.y - (await synths.boundingBox())!.y), 'the mixer is one row').toBeLessThanOrEqual(1);
+  }
+  const cut = await page.getByRole('group', { name: 'Play mode', exact: true }).getByRole('button').evaluateAll(found => found.filter(button => button.scrollWidth > button.clientWidth).length);
+  expect(cut, 'Scene and Song').toBe(0);
+  const name = page.locator('.drum-grid-row.selected .drum-name');
+  const [ink, tag] = await name.evaluate((element) => { const page = getComputedStyle(element.closest('.rack-page')!), probe = document.createElement('i'); probe.style.color = page.getPropertyValue('--text-on'); element.append(probe); const on = getComputedStyle(probe).color; probe.remove(); return [getComputedStyle(element).color, on]; });
+  expect(ink, 'a dark word on the drum\'s colour').toBe(tag);
+});

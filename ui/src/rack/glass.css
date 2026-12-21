@@ -328,7 +328,7 @@
 :root[data-look="glass"] {
   /* Lettering: sentence case, no wide spacing. What is written in capitals in the markup is set right
      here where it can be, and by SectionName where it cannot. */
-  .rack-page { font-family: var(--panel-font); font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--text-plain); }
+  .rack-page { font-family: var(--panel-font); font-weight: 500; letter-spacing: normal; word-spacing: 0.08em; text-transform: none; color: var(--text-plain); }
   :is(.rack-plate b, .rack-plate h1, .rack-dialog-header h2, .effects-panel-header h3, .tour-card h2) { font-size: var(--type-title); font-weight: 650; letter-spacing: -0.01em; line-height: 1.1; text-transform: none; }
   :is(.rack-menu-head, .tour-count, .owner-tools h4, .rack-dialog-body h3, .account-field > label, .export-choice legend, .shared-eyebrow, .shared-card h1, .shared-card .rack-btn,
     .rack-dialog-body .rack-btn, .app-alert .rack-btn, .live-people .rack-btn, .export-status .rack-btn, .guest-ask .rack-btn, .rack-dialog-overlay.small .rack-dialog, .song-timeline-entry,
@@ -337,6 +337,7 @@
     .mode-toggle button, .rack [data-unit][data-present]::after) { text-transform: none; letter-spacing: normal; }
   .shared-card h1 { font-weight: 650; letter-spacing: -0.02em; }
   :is(.synth-waveform-selector label, .model-selector-wrap label, .arp-controls > .octave-shift-value) {
+    display: inline-block;
     text-transform: lowercase; letter-spacing: normal; font-family: var(--panel-font); font-weight: 500; color: var(--text-label);
     &::first-letter { text-transform: uppercase; }
   }
@@ -462,7 +463,7 @@
   .drum-grid-row:is(:last-child, :has(+ .drum-add-row)) .drum-cells { padding-bottom: 6px; border-radius: 0 0 var(--corner-glass) var(--corner-glass); }
   .drum-add-row { margin-top: 8px; }
   .drum-name { border-radius: var(--corner-control); border-left: 6px solid var(--drum-color); color: var(--text-plain); font-weight: 550; text-align: left; padding: 0 6px; }
-  .drum-grid-row.selected .drum-name { border-color: var(--drum-color); }
+  .drum-grid-row.selected .drum-name { border-color: var(--drum-color); color: var(--text-on); }
   .drum-selected-dot { display: none; }
   :is(.drum-strip-name, .drum-send-name) b { padding: 3px 8px; border-radius: var(--corner-step); background: var(--drum-color); color: var(--text-on); font-size: var(--type-label); font-weight: 650; }
 
@@ -488,6 +489,8 @@
   .glass-dial .dial-ring { stroke: var(--surface-display); stroke-width: 7; }
   .glass-dial .dial-unlit { stroke: var(--surface-well); stroke-width: 4; }
   .glass-dial .dial-lit { stroke: var(--on); stroke-width: 4; }
+  /* In High Contrast the unlit ring is a line, since its fill is all but black. */
+  &[data-scheme="contrast"] .glass-dial .dial-unlit { stroke: var(--edge-step); stroke-width: 1.5; }
   .glass-dial .dial-cap { fill: var(--surface-control); stroke: var(--edge-control); }
   .glass-dial .dial-pointer { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
   :is(.knob-rotary, .drum-knob-rotary) { width: 42px; height: 42px; transform: none; border-radius: 50%; cursor: ns-resize; }
@@ -567,7 +570,7 @@
   .mixer-desk { gap: 6px 10px; }
   .mixer-group { padding: 0; background: none; border: 0; }
   .mixer-strips { gap: 4px; }
-  .mixer-strip { width: 58px; padding: 6px 3px; border-top: 0; justify-content: flex-start; }
+  .mixer-strip { width: 54px; padding: 6px 2px; border-top: 0; justify-content: flex-start; }
   .mixer-name { height: auto; min-height: 4.2em; gap: 3px; }
   .mixer-name b { box-sizing: border-box; width: 100%; padding: 4px 1px; border-radius: var(--corner-step); background: var(--surface-control); color: var(--text); font-weight: 650; font-stretch: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mixer-strip[data-drum] .mixer-name b { background: var(--drum-color); color: var(--text-on); }
@@ -581,7 +584,7 @@
   .mixer-strip :is(.knob, .fader) { width: 100%; }
   .mixer-strip :is(.knob-value-input, .fader-value) { box-sizing: border-box; width: 100%; height: 20px; padding: 0; field-sizing: fixed; }
   .mixer-picture { border-top: 0; width: 140px; }
-  .mixer-picture .scope-canvas { height: 150px; }
+  .mixer-picture .scope-canvas { height: 84px; }
 
   /* Dialogs. */
   .rack-dialog { border-radius: var(--corner-panel); }
@@ -600,12 +603,22 @@
     :is(.rack select, .rack input[type="number"]) { min-height: 26px; padding-block: 0; }
     .song-module :is(select, input) { min-height: 32px; }
     .rack-btn:is(.unit-help, .unit-fold) { min-height: 0; padding: 0; font-size: var(--type-caption); box-shadow: none; }
-    :is(.rack-ms, .rack-ms.small) button { width: 26px; height: 26px; }
-    .mode-toggle { width: auto; }
-    .mode-toggle button { width: auto; height: 32px; padding: 0 12px; font-size: var(--type-label); }
+    .rack-ms button { width: 26px; height: 26px; }
+    .rack-ms.mode-toggle { width: auto; }
+    .rack-ms.mode-toggle button { width: auto; height: 32px; padding: 0 12px; font-size: var(--type-label); }
+    .mixer-ms { gap: 2px; }
+    .mixer-ms .rack-btn { width: 24px; padding: 0; }
     .scene-chip { min-height: 32px; padding: 0 12px; }
-    .transport .brand { min-width: 128px; }
+    /* The bar is one line on a screen 1280 wide. */
+    .transport .brand { min-width: 0; width: auto; }
+    .transport:not(.desk-bar) .rack-btn { padding: 0 8px; }
+    .transport:not(.desk-bar) .rack-btn.play-all-button { min-width: 96px; }
     .play-all-button { min-width: 108px; min-height: 46px; }
+    .transport:not(.desk-bar) .tempo-led { padding: 0 9px; }
+    .metronome-switches { gap: 0; }
+    .metronome-switches > .rack-btn, .metronome-more > .rack-btn { border-radius: 0; margin-left: -1px; }
+    .metronome-switches > .rack-btn:first-child { border-radius: var(--corner-control) 0 0 var(--corner-control); margin-left: 0; }
+    .metronome-more > .rack-btn { border-radius: 0 var(--corner-control) var(--corner-control) 0; }
     .step-cell { height: 38px; }
     .fader-slot { height: 132px; }
 
@@ -614,7 +627,7 @@
     .synth-notes { display: grid; grid-template-columns: calc(var(--plate) + var(--side) + 12px) minmax(0, 1fr) var(--knobs); gap: 12px; align-items: start; }
     .synth-notes > .step-tools { display: contents; }
     .lane-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1; grid-row: 1; padding-right: 48px; }
-    .step-tools-swap { grid-column: 3; grid-row: 1; align-items: start; }
+    .step-tools-swap { grid-column: 3; grid-row: 1; align-items: start; padding-left: 8px; }
     .step-tools-controls {
       display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 8px; align-items: center;
       > label { grid-column: 1 / -1; display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; }
@@ -635,11 +648,18 @@
       &::-webkit-scrollbar { width: 12px; }
       &::-webkit-scrollbar-thumb { background: var(--edge-step); border: 3px solid var(--surface-display); border-radius: 6px; }
     }
-    /* The keys are three octaves wide and need the row to themselves. */
+    /* The keys have no steps over them, so they take both columns, under the tools and beside the picked step. */
     .synth-notes:has(.keyboard-container) {
-      > .keyboard-panel { grid-column: 1 / -1; grid-row: 3; }
+      grid-template-rows: auto auto 1fr;
+      > .keyboard-panel { grid-column: 1 / 3; grid-row: 3; }
       .lane-tools { grid-column: 1 / 3; padding-right: 0; }
+      .line-tools { grid-column: 1 / 3; }
+      .step-tools-swap { grid-row: 1 / 4; }
     }
+    /* With no automation on show the row is its menu and Auto; what they do is in Help. */
+    .auto-empty { display: none; }
+    .synth-module > .auto-row > .auto-tools { grid-column: 4; }
+    :is(.drum-auto, .fx-auto-row):has(> .auto-empty) { display: flex; }
 
     /* The drums: a line for the kit, then the names, the window and the picked step, then the row's tools. */
     .drum-machine { display: grid; grid-template-columns: minmax(0, 1fr) var(--knobs); gap: 10px 12px; align-items: start; }
@@ -677,6 +697,10 @@
     .effects-panel-header .unit-fold { top: 0; right: 32px; }
     .effects-grid { gap: 8px; }
     .effects-block { grid-template-columns: auto minmax(0, 1fr); align-content: start; }
+    /* A menu says what it is by what it shows; its name stays for a screen reader. */
+    .effects-toggle > span { display: none; }
+    .effects-row-head { flex-wrap: nowrap; justify-content: flex-end; }
+    .effects-row-head select { max-width: 110px; }
   }
 
   /* A narrow screen: the same glass, bigger targets, and dialogs that come up as sheets. */
