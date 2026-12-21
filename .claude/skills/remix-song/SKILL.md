@@ -80,6 +80,8 @@ What the owner has said, which holds until they say otherwise:
 - The voice sits in the mix, not on it, with reverb and echo that can be heard. Use `wetter: { reverb: 3.4, delay: 2 }`.
 - **Extended mixes have long stretches (about a minute) with no singing** but stabs and echoes. Begin and end on bare
   drums. Around seven minutes, a real breakdown, then the biggest chorus.
+- **Clear the way for a whole line**: no chop, and no chop's echo, in the two bars before it. Chops of the same words
+  running up to a line ("men, lives, men, sad" into "the sad lives…") were heard as cutting the line off.
 - Cut words must land where the ear puts them. A line's `mark` is where its first word starts, and `beat` puts *that*
   on the beat. A phrase keeps its own rhythm: find which of its words falls on the 1 and place the rest to suit.
 - The vocoder suits electronic remixes: a hook, or answers to the singer. It needs low notes in the chord (an octave
