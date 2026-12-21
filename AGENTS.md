@@ -403,7 +403,7 @@ npm run migrate --workspace=server  # Apply new database migrations to the live 
 - Sync samples (project files already carry them)
 
 ## Working Rules for Agents
-- Skills for this repository are in `.claude/skills/`: `add-project-field` (anything stored), `ship-change` (checks, commits, pull requests), `scripted-edits` (editing on Windows), `sample-songs` (the songs offered on an empty project) and `live-sessions` (editing together). Read the one that fits before starting.
+- Skills for this repository are in `.claude/skills/`: `add-project-field` (anything stored), `ship-change` (checks, commits, pull requests), `scripted-edits` (editing on Windows), `sample-songs` (the songs offered on an empty project), `remix-song` (a recording made into projects) and `live-sessions` (editing together). Read the one that fits before starting.
 - Keep this file under 100,000 characters: Claude Code loads it into every session through `CLAUDE.md` and warns past 150,000. A behaviour that belongs to one area goes in that area's file under `docs/agents/` (listed at the top of Behaviour Worth Knowing); only what any change could break belongs here. An area that outgrows its file gets a new one, added to that list.
 - `docs/HANDOFF.md`, when it exists, says where unfinished work stopped. Read it first and delete it when that work is merged. Questions it leaves for the owner go to the end of `docs/ROADMAP.md` first.
 - Reproduce a reported bug before fixing it, and see it fixed the same way afterwards. If it cannot be reproduced, say so; do not report a guess as a fix.
