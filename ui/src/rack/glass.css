@@ -333,7 +333,7 @@
   :is(.rack-menu-head, .tour-count, .owner-tools h4, .rack-dialog-body h3, .account-field > label, .export-choice legend, .shared-eyebrow, .shared-card h1, .shared-card .rack-btn,
     .rack-dialog-body .rack-btn, .app-alert .rack-btn, .live-people .rack-btn, .export-status .rack-btn, .guest-ask .rack-btn, .rack-dialog-overlay.small .rack-dialog, .song-timeline-entry,
     .save-state, .mixer-name, .shortcut-row kbd, .knob-label, .drum-knob-label, .effects-block h4, .piano-roll-header h2, .piano-roll-chord, .keyboard-header h2, .keyboard-quantize, .synth-column h3,
-    .synth-select, .synth-filter-type-select, .model-selector-wrap label, .drum-name, .dropouts-label, .sample-panel h2, .unit-tab, .rack select, .rack-dialog select, .preset-name-input,
+    .synth-select, .synth-filter-type-select, .drum-name, .dropouts-label, .sample-panel h2, .unit-tab, .rack select, .rack-dialog select, .preset-name-input,
     .mode-toggle button, .rack [data-unit][data-present]::after) { text-transform: none; letter-spacing: normal; }
   .shared-card h1 { font-weight: 650; letter-spacing: -0.02em; }
   :is(.synth-waveform-selector label, .model-selector-wrap label, .arp-controls > .octave-shift-value) {

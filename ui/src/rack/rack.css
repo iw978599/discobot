@@ -1009,6 +1009,8 @@ button.song-timeline-entry:hover { border-top-color: var(--hover); border-right-
 /* The top bar is one line where it fits. Where it does not (a desktop of the rack's least width) it
    goes on to a second line rather than squeeze a button; a phone sets its own bar, below. */
 .transport > .rack-row { flex-wrap: wrap; gap: 5px; }
+/* On the wide bar the buttons are a little closer, so that all of it is one line on a screen 1280 wide. */
+@media (min-width: 1060px) { .transport:not(.desk-bar) > .rack-row > .rack-btn:not(.go), .transport:not(.desk-bar) .rack-menu > .rack-btn { padding-left: 6px; padding-right: 6px; } }
 .account-tabs, .account-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .account-form { display: flex; flex-direction: column; gap: 10px; }
 .account-field { display: flex; flex-direction: column; gap: 3px; }
