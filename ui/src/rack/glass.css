@@ -613,7 +613,7 @@
     .transport .brand { min-width: 0; width: auto; }
     .transport:not(.desk-bar) .rack-btn { padding: 0 7px; }
     .transport:not(.desk-bar) .project-line { gap: 6px; }
-    .transport:not(.desk-bar) .save-state { width: 5.4em; }
+    .transport:not(.desk-bar) .save-state { width: 6.2em; }
     .transport:not(.desk-bar) .rack-btn.play-all-button { min-width: 96px; }
     .play-all-button { min-width: 108px; min-height: 46px; }
     .transport:not(.desk-bar) .tempo-led { padding: 0 9px; }
