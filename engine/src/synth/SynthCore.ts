@@ -1,5 +1,6 @@
 import { Adsr, Ladder, Noise, Svf, approachCoefficient, wrap, finiteClamp as clamp, fastExp2, fastTanh, halve, ladderFeedback, noteFrequency, svfCoefficient } from '../dsp';
 import { InsertChain } from './inserts';
+import { Vocoder } from './vocoder';
 import { CHUNK, MAX_STEP, MIN_STEP, Track, addJoined, addOperators, addOscillator, buffer, readCycles, shape, turn } from './stages';
 import { VoiceParams, createDefaultSynthParameters, toVoiceParams } from './voiceParams';
 
@@ -133,6 +134,8 @@ export class SynthCore {
   private scheduled: Array<{ frame: number; update?: ParamUpdate; sample?: SynthSample | null; keep?: boolean }> = [];
   private globalLfoPhase: [number, number] = [0, 0];
   private inserts: InsertChain;
+  // Made when a lane first speaks (`vocoding`), so any other lane is what it was.
+  private vocoder: Vocoder | null = null;
   private noise = new Noise();
   // The random source has a sequence of its own, so routing it never changes what the noise oscillator plays.
   private chance = new Noise(0x9e3779b9);
@@ -204,6 +207,7 @@ export class SynthCore {
     if (this.later(time, { sample, keep: true })) return;
     this.sample = sample && sample.data.length > 1 && sample.rate > 0 ? sample : null;
     this.plan = null;
+    this.vocoder?.setSpeech(this.sample && !this.sample.frame ? this.sample.data : null, this.sample?.rate ?? 0);
     if (this.sample && !this.sample.frame) {
       for (const data of [this.sample.data, ...(this.sample.zones ?? []).map(zone => zone.data)]) {
         if (this.sampleCopies.has(data)) continue;
@@ -228,7 +232,7 @@ export class SynthCore {
     if (!update) return;
     if (this.later(time, { update, ...(keep ? { keep } : {}) })) return;
     const p = this.params as unknown as Record<string, unknown>;
-    const signature = () => `${p.oscType}|${p.filterType}|${p.engine}|${p.osc2Type}|${p.filterSlope}|${p.unisonVoices}|${p.filterModel}|${p.layerEnabled}`;
+    const signature = () => `${p.oscType}|${p.filterType}|${p.engine}|${p.osc2Type}|${p.filterSlope}|${p.unisonVoices}|${p.filterModel}|${p.layerEnabled}|${p.sampleVocode !== 'off'}`;
     const before = signature();
     for (const [key, value] of Object.entries(update)) {
       if (!(key in p)) continue;
@@ -313,6 +317,14 @@ export class SynthCore {
     d.driveMakeup = 1 / (1 + drive * 1.6);
   }
 
+  // Whether the lane speaks: its recording gives its words to the oscillators in place of being played.
+  private get vocoding(): Vocoder | null {
+    const p = this.params, { sample } = this;
+    if (p.engine !== 'sample' || p.sampleVocode === 'off' || !sample || sample.frame) return null;
+    if (!this.vocoder) (this.vocoder = new Vocoder(this.sampleRate)).setSpeech(sample.data, sample.rate);
+    return this.vocoder;
+  }
+
   setBend(value: number): void {
     this.bendTarget = clamp(value, -1, 1, 0);
   }
@@ -338,6 +350,7 @@ export class SynthCore {
     const frequency = noteFrequency(message.note);
     const velocity = clamp(message.velocity ?? 1, 0, 1, 1);
     if (!frequency || velocity === 0) return;
+    this.vocoding?.strike(this.params.sampleVocode);
     const p = this.params;
     const remaining = Number.isFinite(message.duration)
       ? Math.max(1, Math.round(message.duration! * this.sampleRate)) : Infinity;
@@ -394,7 +407,7 @@ export class SynthCore {
       voice.previousInput = 0;
       voice.amp.reset();
       voice.filterEnv.reset();
-    } else if (this.params.engine === 'sample' && this.sample) {
+    } else if (this.params.engine === 'sample' && this.sample && !this.vocoding) {
       // A recording starts again from its beginning, so the jump is crossfaded.
       voice.transition = voice.last;
       voice.transitionSamples = this.transitionLength;
@@ -454,6 +467,7 @@ export class SynthCore {
   }
 
   allNotesOff(release = 0.03): void {
+    this.vocoder?.rewind();
     this.pending = [];
     const coefficient = approachCoefficient(clamp(release, 0.005, 2, 0.03), this.sampleRate, 6.9);
     for (const voice of this.voices) this.release(voice, coefficient);
@@ -531,12 +545,14 @@ export class SynthCore {
 
   private render(left: Float32Array, right: Float32Array): void {
     if (this.tailLimit < this.voices.length) this.trimTails();
+    const vocoder = this.vocoding;
     for (let at = 0; at < left.length;) {
       while (this.pending.length && this.pending[0].frame <= this.frame + at) this.startNote(this.pending.shift()!);
       // A chunk ends where the next note begins, so every note in it sounds or falls silent by itself.
       const next = this.pending.length ? this.pending[0].frame - this.frame : Infinity;
       const length = Math.min(left.length - at, CHUNK, next - at);
       this.chunk(left, right, at, length);
+      vocoder?.process(left, right, at, length);
       at += length;
     }
     // The lane's own effects. With none switched on this is one comparison and the block is as it was.
@@ -888,7 +904,8 @@ export class SynthCore {
 function makePlan(p: VoiceParams, laneSample: SynthSample | null, sr: number, routeSource: Int8Array, routeDestination: Int8Array, routeCount: number) {
   const maxCutoff = Math.min(20000, sr * 0.45);
   // The sample engine, when it has a recording. Without one the lane plays its oscillators.
-  const sample = p.engine === 'sample' ? laneSample : null;
+  // A lane that speaks plays them too: its recording is only heard through the vocoder.
+  const sample = p.engine === 'sample' && (p.sampleVocode === 'off' || laneSample?.frame) ? laneSample : null;
   // A table of single cycles: how long each is, how many there are, how fast they are stepped
   // through, and how much of each step is a crossfade into the next.
   const frame = sample?.frame ? Math.floor(sample.frame) : 0, frames = frame > 1 ? Math.floor(sample!.data.length / frame) : 0;

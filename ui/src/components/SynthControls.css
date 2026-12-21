@@ -263,3 +263,11 @@
 /* The glide's sync and its two switches, under the Glide knob (roadmap 18). */
 .synth-glide-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--text-label); font-size: var(--type-label); }
 .synth-glide-options label { display: inline-flex; align-items: center; gap: 4px; }
+
+/* The vocoder's words (VocoderBox): a wide field, then how they are said. The line under them keeps its height. */
+.vocoder-box { flex: 1 1 100%; }
+.vocoder-box .synth-column-controls { align-items: flex-end; }
+.vocoder-text { flex: 1 1 240px; align-items: stretch; }
+.vocoder-text .preset-name-input { width: 100%; box-sizing: border-box; }
+.vocoder-speak { align-self: center; }
+.vocoder-note { max-width: none; min-height: 1.4em; }

@@ -28,8 +28,13 @@ songs as much the same in key, and three were in A minor, two in E minor and
 two in D minor. Halcyon Gate is now in F sharp minor and goes up a tone for its
 climax, Harbour Static in F minor, Paper Clicks in E major and Silver Satellite
 in C sharp minor; a test holds every song to a key no other has. Not verified by
-ear. Asked about the same day and waiting on the owner's word: a voice that
+ear. Asked about the same day: a voice that
 speaks typed words through a vocoder.
+
+Done 2026-12-21, first version: **a vocoder that says typed words**, an engine
+of its own on the Osc page (`docs/agents/samples.md`). Not verified by ear. Open,
+if the owner likes the sound: a preset for it, a song that uses it, other
+languages, how sharp the bands are and singing a word longer than it is said.
 
 Done 2026-12-21: **the style book as a second look**, switched from the header
 (New Look / Classic Look; `docs/agents/style-book.md`). Classic is the default

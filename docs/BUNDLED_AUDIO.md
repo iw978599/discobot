@@ -250,6 +250,19 @@ Credit: Karoryfer Samples.
   models are named for how those instruments worked, and play none of their
   sounds.
 
+## The voice that speaks typed words
+
+`ui/public/speech/` holds a speech engine, not recordings (2026-12-21, at the
+owner's word): eSpeak NG, **GPL-3.0-or-later**, the licence of this project, at
+commit `e13b602ce0bd81bb5b84f03631819fb2820fe19f` of
+https://github.com/espeak-ng/espeak-ng, built for WebAssembly by the npm
+package `text2wav` 0.0.14 (its own few lines are MIT;
+https://github.com/abbr/text2wav.node.js). Only its English is carried.
+`scripts/build-speech.mjs` makes the files from that package, checks they are
+the ones that were read, and takes out the part that opened a disk through
+Node. `worker.js` beside them is ours. It is fetched the first time someone
+speaks, not at install.
+
 ## Adding to it
 
 A new sound needs a licence that clearly allows redistribution, read at its
