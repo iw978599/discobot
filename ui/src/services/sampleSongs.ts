@@ -1,6 +1,6 @@
 import type { Automation } from '../types';
 import type { Hits, Placed, SampleSong, SongGuest } from './sampleSong';
-import { featured, glide, held, ramp, up, vibrato } from './songs/helpers';
+import { featured, glide, held, inKey, ramp, up, vibrato } from './songs/helpers';
 import { HALCYON_GATE } from './songs/halcyonGate';
 import { VELVET_FILTER } from './songs/velvetFilter';
 import { HARBOUR_STATIC } from './songs/harbourStatic';
@@ -10,6 +10,7 @@ import { CONCRETE_CANOPY } from './songs/concreteCanopy';
 import { GLASS_ARITHMETIC } from './songs/glassArithmetic';
 import { COPPER_MERIDIAN } from './songs/copperMeridian';
 import { SKY_OPENS } from './songs/skyOpens';
+import { RUBBER_CHICKEN } from './songs/rubberChicken';
 
 // The songs offered on an empty project, each in another style and each showing off other parts of
 // the app: time signatures, the recorded instruments, strummed and inverted chords, swing, the
@@ -107,7 +108,7 @@ const CATHEDRAL: SampleSong = {
 };
 
 // ---------------------------------------------------------------- Silver Satellite (space disco, 4/4)
-// Five minutes in A minor, after the space disco of the late seventies and its revival: an octave
+// Five minutes in C sharp minor (written in A minor and moved up four semitones), after the space disco of the late seventies and its revival: an octave
 // bass bouncing between a note and the one above, four on the floor with open hats on the off-beats
 // and syndrum-style tom fills, a string machine through a slow phaser, a sequencer arpeggio into a
 // dotted-eighth echo, a clavinet chopping the off-beats, and a lead that glides between its notes
@@ -198,9 +199,9 @@ const RHYTHM_GUEST: SongGuest = { id: 'c0000000-0000-4000-8000-000000000002', ur
 
 const REENTRY_BEATS: Hits[] = [1, 0.8, 0.6, 0.4].map((level): Hits => ({ kick: [[0, level], [4, level], [8, level], [12, level]], openHH: OFFBEATS.map(([step]): [number, number] => [step, level * 0.4]) }));
 
-const SILVER_SATELLITE: SampleSong = {
+const SILVER_SATELLITE: SampleSong = inKey({
   id: 'silver-satellite', name: 'Silver Satellite', genre: 'Space disco, 5 minutes',
-  hint: 'Five minutes of space disco in A minor: a beatless countdown at its own 96 BPM, then 120 with an octave bass, four on the floor, a string machine through a phaser, a sequencer arpeggio, a clavinet, a gliding lead with a vibrato and tom fills, breaks made by muting parts in their scenes, instruments that change between scenes, and Logic Rhythm, a guest drum machine, playing another pattern in each of three scenes',
+  hint: 'Five minutes of space disco in C sharp minor: a beatless countdown at its own 96 BPM, then 120 with an octave bass, four on the floor, a string machine through a phaser, a sequencer arpeggio, a clavinet, a gliding lead with a vibrato and tom fills, breaks made by muting parts in their scenes, instruments that change between scenes, and Logic Rhythm, a guest drum machine, playing another pattern in each of three scenes',
   tempo: 120, kit: 'linndrum', drumVolume: 0.56, level: 0.53, guests: [RHYTHM_GUEST],
   lanes: [
     { preset: 'builtin-bass-101', name: 'Octave Bass', octaveShift: -1, sound: { duck: 0.3, fxSends: { reverb: 0 } } },
@@ -245,7 +246,7 @@ const SILVER_SATELLITE: SampleSong = {
       drums: [...Array<Hits>(7).fill(STAR_HATS), { ...STAR_HATS, ...DISCO_FILL, kick: DISCO_BEAT.kick }],
       mutes: { lanes: [1, 2], drums: ['kick', 'clap'] },
       automation: { 4: { auxBSend: held(32, 0.7), auxASend: held(32, 0.5) } } },
-    // The bridge: through F, G and E minor to the E major that leads home, the lead gliding over long notes.
+    // The bridge (as written): through F, G and E minor to the E major that leads home, the lead gliding over long notes.
     // The lead softer, for the long notes it glides between.
     { id: 'satellite-nebula', name: 'Nebula', color: 'pink', bars: 8,
       sounds: { 4: { preset: 'builtin-lead-soft', sound: { gain: 2, ...glide(0.1), ...vibrato(0.2, 6) } } },
@@ -282,6 +283,7 @@ const SILVER_SATELLITE: SampleSong = {
     ['satellite-orbit', 2], ['satellite-nebula', 2], ['satellite-starfield', 1], ['satellite-transmission', 1], ['satellite-hyperdrive', 3],
     ['satellite-orbit', 2], ['satellite-reentry', 1],
   ],
-};
+}, 4);
 
-export const SAMPLE_SONGS: SampleSong[] = [HALCYON_GATE, VELVET_FILTER, HARBOUR_STATIC, PAPER_CLICKS, SEVEN_CORNERS, CONCRETE_CANOPY, GLASS_ARITHMETIC, COPPER_MERIDIAN, SKY_OPENS, CATHEDRAL, SILVER_SATELLITE];
+// In the order they are offered. No two are in the same key, which sampleSong.test.ts holds them to.
+export const SAMPLE_SONGS: SampleSong[] = [HALCYON_GATE, VELVET_FILTER, RUBBER_CHICKEN, HARBOUR_STATIC, PAPER_CLICKS, SEVEN_CORNERS, CONCRETE_CANOPY, GLASS_ARITHMETIC, COPPER_MERIDIAN, SKY_OPENS, CATHEDRAL, SILVER_SATELLITE];

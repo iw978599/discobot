@@ -39,14 +39,13 @@ async function service() {
   await made.openLibrary(createMemoryLibrary());
   return made;
 }
-// A minor, with the one note of the G chord that is outside the five the tune uses.
 const played = (steps: SequencerStep[]) => steps.flatMap(step => stepNotes(step));
 
 const build = (made: LocalProjectService, song: SampleSong) => buildSampleSong(made.exportProject(), createBuiltInPresets(), song);
 
 const FIRST = SAMPLE_SONGS[0];
 
-test('Halcyon Gate opens as a new project of its own: trance in A minor on five named lanes, with its loop, tempos and envelopes', async () => {
+test('Halcyon Gate opens as a new project of its own: trance in F sharp minor on five named lanes, with its loop, tempos and envelopes', async () => {
   const made = await service();
   const before = made.snapshot().projectId;
   const file = build(made, FIRST);
@@ -62,10 +61,11 @@ test('Halcyon Gate opens as a new project of its own: trance in A minor on five 
   const scenes = made.getScenes().scenes as Scene[];
   const named = (name: string) => scenes.find(scene => scene.name === name)!;
   assert.deepEqual(scenes.map(scene => scene.name), ['Intro', 'Groove', 'Lift', 'Breakdown', 'Build', 'Climax', 'Outro']);
-  const A_MINOR = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+  // F sharp minor, and a tone higher, G sharp minor, from the climax on.
+  const LOW = new Set(['F#', 'G#', 'A', 'B', 'C#', 'D', 'E']), HIGH = new Set(['G#', 'A#', 'B', 'C#', 'D#', 'E', 'F#']);
   for (const scene of scenes) {
     const notes = [1, 2, 3, 4, 5].flatMap(lane => played(scene.lanes[lane] ?? []));
-    assert.ok(notes.length > 0 && notes.every(note => A_MINOR.has(note.replace(/\d+$/, ''))), `${scene.name} is in A minor`);
+    assert.ok(notes.length > 0 && notes.every(note => (['Climax', 'Outro'].includes(scene.name) ? HIGH : LOW).has(note.replace(/\d+$/, ''))), `${scene.name} is in its key`);
   }
   const [bass, , , lead] = state.synths;
   assert.ok(bass.synthParams.duck! > 0, 'the bass is pushed down by every kick');
@@ -215,6 +215,31 @@ test('every sample song plays all five lanes and lasts at least two minutes', as
     for (const lane of [1, 2, 3, 4, 5]) assert.ok(heard.some(scene => played(scene.lanes[lane]).length > 0 && !scene.mutes?.lanes?.[lane]?.muted), `${song.name} plays lane ${lane}`);
     const seconds = songSeconds(state.song, id => sceneBars(byId(id)), song.tempo, id => byId(id).signature ?? '4/4', id => byId(id));
     assert.ok(seconds >= 120, `${song.name} lasts two minutes: ${Math.round(seconds)} seconds`);
+  }
+});
+
+// The owner heard the songs as much the same in key (2026-12-21): six of the eleven shared one with another.
+test('no two sample songs are in the same key', () => {
+  const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const keys: Record<string, [tonic: string, third: 'major' | 'minor']> = {
+    'halcyon-gate': ['F#', 'minor'], 'velvet-filter': ['B', 'minor'], 'rubber-chicken': ['D#', 'major'], 'harbour-static': ['F', 'minor'], 'paper-clicks': ['E', 'major'],
+    'seven-corners': ['D', 'major'], 'concrete-canopy': ['G', 'minor'], 'glass-arithmetic': ['C', 'minor'], 'copper-meridian': ['E', 'minor'], 'the-sky-opens': ['D', 'minor'],
+    cathedral: ['A', 'minor'], 'silver-satellite': ['C#', 'minor'],
+  };
+  assert.deepEqual(SAMPLE_SONGS.map(song => song.id).sort(), Object.keys(keys).sort(), 'every song says its key here');
+  assert.equal(new Set(Object.values(keys).map(key => key.join(' '))).size, SAMPLE_SONGS.length, 'and each has its own');
+  // Two songs go up for their last chorus: their keys are the ones they are in until then.
+  const raised = ['gate-climax', 'gate-outro', 'chicken-up', 'chicken-roost'];
+  for (const song of SAMPLE_SONGS) {
+    // How long each note sounds in the song: its key note and the fifth above are among the most heard, and its own third more than the other.
+    const heard = new Map<string, number>(), scenes = withShares(song.scenes);
+    for (const [id, repeats] of song.order.filter(([entry]) => !raised.includes(entry))) for (const lane of Object.values(scenes.find(scene => scene.id === id)!.lanes)) for (const [, notes, length = 1] of lane!.flat()) {
+      for (const note of [notes].flat()) { const name = note.replace(/\d+$/, ''); heard.set(name, (heard.get(name) ?? 0) + length * repeats); }
+    }
+    const [tonic, mode] = keys[song.id], above = (semitones: number) => heard.get(NAMES[(NAMES.indexOf(tonic) + semitones) % 12]) ?? 0;
+    const most = [...heard.values()].sort((a, b) => b - a);
+    assert.ok(above(0) + above(7) >= most[2], `${song.name}: ${tonic} is its key note`);
+    assert.ok(mode === 'minor' ? above(3) > above(4) : above(4) > above(3), `${song.name} is ${mode}`);
   }
 });
 
