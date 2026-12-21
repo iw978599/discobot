@@ -3,6 +3,9 @@ import { AutomatedParams, AutomationPlayback } from './automatedParams';
 import { useAutomatedValue } from '../hooks/useAutomatedValue';
 import { useKnobInteraction } from './useKnobInteraction';
 import KnobSheet from './KnobSheet';
+import GlassDial from './GlassDial';
+import { dialHome } from '../services/glassDial';
+import { useGlass } from '../hooks/useLook';
 import './DrumKnob.css';
 
 interface DrumKnobProps {
@@ -39,6 +42,7 @@ export default function DrumKnob({
   param,
   format,
 }: DrumKnobProps) {
+  const glass = useGlass();
   const automated = useContext(AutomatedParams).has(param ?? '');
   const playing = useAutomatedValue(useContext(AutomationPlayback), automated ? param : undefined);
   const [localVal, setLocalVal] = useState(value);
@@ -94,7 +98,7 @@ export default function DrumKnob({
         aria-valuetext={computedDisplay}
         style={{ touchAction: 'none' }}
       >
-        <svg viewBox="0 0 44 44" className="drum-knob-svg">
+        {glass ? <GlassDial at={pct} home={dialHome(min, max)} className="drum-knob-svg" /> : <svg viewBox="0 0 44 44" className="drum-knob-svg">
           <circle cx="22" cy="22" r="18" fill="#2a2a2a" stroke="#4a4a4a" strokeWidth="2" />
           <circle cx="22" cy="22" r="14" fill="#1a1a1a" stroke="#3a3a3a" strokeWidth="1" />
           <line
@@ -107,7 +111,7 @@ export default function DrumKnob({
             strokeLinecap="round"
           />
           <circle cx={22 + 9 * Math.cos((svgDeg * Math.PI) / 180)} cy={22 + 9 * Math.sin((svgDeg * Math.PI) / 180)} r="2.5" fill="#f59e0b" />
-        </svg>
+        </svg>}
       </div>
       <span className="drum-knob-label" title={title}>{label}</span>
       <input

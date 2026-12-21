@@ -29,6 +29,8 @@ interface StripProps {
   name: string;
   under?: string;
   drum?: DrumRow;
+  // Which synth lane, for its track's colour in the Glass look.
+  lane?: number;
   // The guest this channel's voice is handed to, if any: it is not in the mix but heard through the guest.
   handedTo?: string;
   // `word` is what the fader sets, where the strip's name does not already say: "level", "volume".
@@ -42,10 +44,10 @@ interface StripProps {
 
 // One channel: its name, a pan knob if it has a pan, the fader, and mute and solo if it has them.
 // A part a channel does not have keeps its room, so the faders stand in one line across the desk.
-function Strip({ about, name, under, drum, handedTo, level, pan, muted, solo, onMute, onSolo }: StripProps) {
+function Strip({ about, name, under, drum, lane, handedTo, level, pan, muted, solo, onMute, onSolo }: StripProps) {
   const caption = handedTo ? `→ ${handedTo}` : under;
   return (
-    <div className="mixer-strip" role="group" aria-label={`Mixer ${about}`} data-drum={drum} data-muted={muted ? 'true' : undefined} data-handed={handedTo ? 'true' : undefined}>
+    <div className="mixer-strip" role="group" aria-label={`Mixer ${about}`} data-drum={drum} data-lane={lane} data-muted={muted ? 'true' : undefined} data-handed={handedTo ? 'true' : undefined}>
       <div className="mixer-name">
         <b>{name}</b>
         {caption && <span title={handedTo ? `Sent to the guest ${handedTo}, and heard through it` : caption}>{caption}</span>}
@@ -125,6 +127,7 @@ function MixerModule({ studio, channels, onHelp }: { studio: Studio; channels: M
               <Strip
                 key={lane.id}
                 about={`Synth ${lane.id}`}
+                lane={lane.id}
                 name={lane.name}
                 under={lane.model}
                 handedTo={handed[`synth:${lane.id}`]}

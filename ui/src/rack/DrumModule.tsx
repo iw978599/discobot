@@ -341,7 +341,7 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
                         aria-pressed={active}
                         tabIndex={gridStop.instrument === instrument && gridStop.step === step ? 0 : -1}
                         onFocus={() => setGridCursor(now => (now && now.instrument === instrument && now.step === step ? now : { instrument, step }))}
-                        style={active ? { opacity: 0.45 + velocity * 0.55 } : undefined}
+                        style={active ? { opacity: 0.45 + velocity * 0.55, '--strength': velocity } as CSSProperties : undefined}
                         onClick={(event) => handleStepClick(instrument, step, event.shiftKey)}
                         title={active ? `Velocity ${percentText(velocity)} · Chance ${percentText(chance)} · Repeats ${repeats} (Shift+click to select it without removing it)` : 'Shift+click to select without adding a hit'}
                       >
@@ -478,6 +478,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
             </select>
           </label>
         )}
+        {/* What to do with the row, then its picked step and knobs: two groups with no box of their own, which the Glass look places. */}
+        <div className="drum-strip-tools">
         <label className="drum-sound" title="Play an imported sample on this lane instead of its built-in sound. Volume, tune and pan still apply">
           Sound
           <select
@@ -611,6 +613,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
           <button className="rack-btn" title="Reverse pattern" aria-label="Reverse" onClick={() => rearrange((step) => perBar - 1 - step)}>⇄ Reverse</button>
           <button className="rack-btn" title={`Duplicate first ${perBar / 2} steps to last ${perBar / 2}`} aria-label="Repeat first half" onClick={() => rearrange((step) => (step >= perBar / 2 ? step - perBar / 2 : step))}>⇈ Repeat Half</button>
         </div>
+        </div>
+        <div className="drum-inspector">
         <div className="drum-step-details">
           <span className="step-tools-name">Step {selectedStep + 1}</span>
           <label>
@@ -733,6 +737,7 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
         <div className="drum-strip-toggles">
           <button className={`rack-btn ${showMore ? 'on' : ''}`} aria-pressed={showMore} onClick={() => setShowMore((value) => !value)} title="Show the humanize and pan knobs">More</button>
           <button className={`rack-btn ${showSends ? 'on' : ''}`} aria-pressed={showSends} onClick={() => setShowSends((value) => !value)} title="Show this drum's and the kit's effect sends, and the mute controls">Sends</button>
+        </div>
         </div>
       </div>
 

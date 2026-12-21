@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useKnobInteraction } from './useKnobInteraction';
 import KnobSheet from './KnobSheet';
+import { useGlass } from '../hooks/useLook';
+import { useNarrow } from '../hooks/useNarrow';
 import './Fader.css';
 
 // How far the cap travels along its slot, in pixels. Fader.css draws the slot this much longer
 // than the cap, and a drag crosses the whole range in the same distance, so the cap stays under
 // the pointer that moves it.
 export const FADER_TRAVEL = 100;
+// The Glass look's faders are longer, and longer still on a phone. glass.css reads the travel from
+// `--fader-travel`, so these are the only place it is written.
+const GLASS_TRAVEL = 112, GLASS_PHONE_TRAVEL = 222;
 
 interface FaderProps {
   // What a screen reader calls it. A fader has no label of its own: its strip is named above it.
@@ -27,6 +32,8 @@ interface FaderProps {
 // wheeled, stepped with the arrow keys and put back with a middle click exactly as a knob is, and
 // a finger's tap opens the same large slider.
 export default function Fader({ name, value, defaultValue, min = 0, max = 1, step = 0.01, displayValue, onChange, parseInputValue, hint }: FaderProps) {
+  const glass = useGlass(), narrow = useNarrow();
+  const travel = !glass ? FADER_TRAVEL : narrow ? GLASS_PHONE_TRAVEL : GLASS_TRAVEL;
   const [localVal, setLocalVal] = useState(value);
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -42,7 +49,7 @@ export default function Fader({ name, value, defaultValue, min = 0, max = 1, ste
   const { normalize, ...interaction } = useKnobInteraction(localVal, min, max, step, (next) => {
     setLocalVal(next);
     onChange(next);
-  }, false, openSheet, defaultValue, FADER_TRAVEL);
+  }, false, openSheet, defaultValue, travel);
 
   const commitInput = useCallback(() => {
     if (!isEditing) return;
@@ -72,7 +79,7 @@ export default function Fader({ name, value, defaultValue, min = 0, max = 1, ste
         aria-valuenow={localVal}
         aria-valuetext={displayValue}
         title={hint}
-        style={{ touchAction: 'none', '--fader-at': at } as CSSProperties}
+        style={{ touchAction: 'none', '--fader-at': at, '--fader-travel': `${travel}px` } as CSSProperties}
       >
         <span className="fader-groove" />
         {home !== null && <span className="fader-home" style={{ '--fader-at': home } as CSSProperties} />}

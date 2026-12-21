@@ -16,6 +16,8 @@ export const SCHEMES: Array<{ id: SchemeChoice; name: string; about: string }> =
 
 // The colour a browser draws its own bar in, for each scheme: the page behind the rack.
 const BAR_COLOUR: Record<SchemeId, string> = { studio: '#1a1a1a', daylight: '#c4c8cb', contrast: '#000000', midnight: '#060a13' };
+// The same in the Glass look (lookChoice.ts), whose schemes have values of their own in glass.css.
+const GLASS_BAR_COLOUR: Record<SchemeId, string> = { studio: '#140e12', daylight: '#c3bbbf', contrast: '#000000', midnight: '#030204' };
 
 const KEY = 'discobot_colour_scheme_v1';
 
@@ -35,7 +37,14 @@ function show(choice: SchemeChoice) {
   const scheme = resolveScheme(choice, deviceQuery()?.matches ?? false);
   if (scheme === 'studio') delete document.documentElement.dataset.scheme;
   else document.documentElement.dataset.scheme = scheme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOUR[scheme]);
+  showBarColour();
+}
+
+// Colours the browser's own bar for the scheme and the look on the page. The look calls it too.
+export function showBarColour() {
+  const { scheme, look } = document.documentElement.dataset;
+  const colours = look === 'glass' ? GLASS_BAR_COLOUR : BAR_COLOUR;
+  document.querySelector?.('meta[name="theme-color"]')?.setAttribute('content', colours[(scheme as SchemeId | undefined) ?? 'studio']);
 }
 
 let current: SchemeChoice = 'studio';

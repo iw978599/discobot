@@ -22,6 +22,12 @@ for.
 
 ### 0. Finishing what is built
 
+Done 2026-12-21: **the style book as a second look**, switched from the header
+(New Look / Classic Look; `docs/agents/style-book.md`). Classic is the default
+and unchanged. Open, for the owner: whether a phone's drum rows give up their
+mute and solo for wider steps, whether Midnight should stay blue in the new
+look, and whether the new look becomes the default.
+
 Done 2026-10-21: **Project → Start Live Session** sets up the current project
 with sign-in, an explicit account upload when needed, the existing username
 sharing controls and joining instructions. The rack and setup show connecting,

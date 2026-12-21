@@ -356,6 +356,8 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
           notes={synth.pattern && (
             <div className="synth-notes">
               <div className="step-tools">
+                {/* Two groups with no box of their own, which the Glass look places beside and under the roll. */}
+                <div className="lane-tools">
                 <label>
                   Length
                   <select
@@ -435,8 +437,11 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
                     onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                   />
                 </label>
+                </div>
+                <div className="line-tools">
                 <TransposeTool synthId={synthId} steps={synth.pattern.steps} onTranspose={semitones => studio.handleTransposeLane(synthId, semitones)} />
                 <RandomizeTool synthId={synthId} onRandomize={choice => studio.handleRandomizeLane(synthId, choice)} />
+                </div>
                 {/* The hint and the controls share one space, sized for whichever is taller. Selecting a
                     step then never changes the height of this row, which would move the piano roll
                     under a pointer that has just pressed a cell. */}

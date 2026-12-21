@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect, useMemo, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import Dialog from './Dialog';
+import { useGlass } from '../hooks/useLook';
 import { helpCount, searchManual } from '../services/helpSearch';
 import { MANUAL } from '../services/manual';
 
@@ -64,7 +65,7 @@ export function useTapTempo(onChange: (bpm: number) => void) {
 export function TapButton({ onTap }: { onTap: () => void }) {
   return (
     <button className="rack-btn tap-tempo-btn" onClick={onTap} title="Tap Tempo (Shift+T)">
-      TAP
+      {useGlass() ? 'Tap' : 'TAP'}
     </button>
   );
 }

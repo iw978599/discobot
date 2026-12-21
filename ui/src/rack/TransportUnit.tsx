@@ -15,6 +15,9 @@ import { enterKidsMode } from '../services/kids';
 import { CLICK_LEVEL, COUNT_IN_CHOICES, clickLevel, countInBars } from '../services/metronome';
 import { tracked } from '../studio/tracked';
 import DeskPeople from './DeskPeople';
+import LookSwitch from './LookSwitch';
+import { BarReadout, MetronomeMore } from './GlassTransport';
+import { useGlass } from '../hooks/useLook';
 
 interface TransportUnitProps {
   studio: Studio;
@@ -38,6 +41,7 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
   const [moreOpen, setMoreOpen] = useState(false);
   const user = useAccountUser();
   const narrow = useNarrow();
+  const glass = useGlass();
   const tapTempo = useTapTempo((bpm) => { void studio.handleTempoChange(bpm); });
   // Space plays and stops, unless it belongs to whatever has the keyboard: a button or link it
   // would press, a field it types in, a menu, or a dialog.
@@ -73,8 +77,8 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
   const tempo = (
     <TempoDisplay tempo={studio.externalTempo ?? studio.globalTempo} clock={studio.externalTempo !== null} onChange={(bpm) => { void studio.handleTempoChange(bpm); }} flash={tapTempo.flash} onTap={narrow ? undefined : tapTempo.tap} />
   );
-  const metronome = (
-    <div className="metronome-switches" role="group" aria-label="Metronome">
+  const clickSwitches = (
+    <>
       <button
         className={`rack-btn ${studio.metronome.click ? 'on' : ''}`}
         aria-pressed={studio.metronome.click}
@@ -91,6 +95,10 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
       >
         Count
       </button>
+    </>
+  );
+  const clickSettings = (
+    <>
       <select
         className="count-in-bars"
         aria-label="Count-in length"
@@ -112,15 +120,24 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
         color="#f1f1ee"
         tooltip="Click level: how loud the click and the count-in are, in this browser"
       />
+    </>
+  );
+  // The Glass look's wide bar keeps what is set once behind a button; everywhere else it is all in line.
+  const metronome = (
+    <div className="metronome-switches" role="group" aria-label="Metronome">
+      {clickSwitches}
+      {glass && !narrow ? <MetronomeMore>{clickSettings}</MetronomeMore> : clickSettings}
     </div>
   );
+  const undoIcon = <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h8.5a4.5 4.5 0 0 1 0 9H8" /></svg>;
+  const redoIcon = <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 4 4 4-4 4M17 8H8.5a4.5 4.5 0 0 0 0 9H12" /></svg>;
   const play = (
     <button className={`rack-btn go play-all-button ${studio.isAnyPlaying ? 'playing' : ''}`} onClick={() => { void studio.handleGlobalPlayStop(); }} title={`${studio.isAnyPlaying ? 'Stop' : 'Start'} every lane and the drums (Space)`}>
       {studio.isAnyPlaying ? '⏹ Stop All' : '▶ Play All'}
     </button>
   );
-  const undo = <button className="rack-btn" onClick={() => { void studio.handleUndo(); }} title="Undo (Ctrl/Cmd+Z)">Undo</button>;
-  const redo = <button className="rack-btn" onClick={() => { void studio.handleRedo(); }} title="Redo (Ctrl/Cmd+Shift+Z)">Redo</button>;
+  const undo = <button className="rack-btn" onClick={() => { void studio.handleUndo(); }} title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">{glass && !narrow ? undoIcon : 'Undo'}</button>;
+  const redo = <button className="rack-btn" onClick={() => { void studio.handleRedo(); }} title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo">{glass && !narrow ? redoIcon : 'Redo'}</button>;
   const projectMenu = (
     <Menu
       label="Project"
@@ -208,10 +225,10 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
           {play}
           {/* Drawn, not written: the bar has no room for the words, and a phone's faces do not all have the arrows. */}
           <button className="rack-btn bar-icon bar-history" onClick={() => { void studio.handleUndo(); }} aria-label="Undo" title="Undo">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h8.5a4.5 4.5 0 0 1 0 9H8" /></svg>
+            {undoIcon}
           </button>
           <button className="rack-btn bar-icon bar-history" onClick={() => { void studio.handleRedo(); }} aria-label="Redo" title="Redo">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 4 4 4-4 4M17 8H8.5a4.5 4.5 0 0 0 0 9H12" /></svg>
+            {redoIcon}
           </button>
           <button className="rack-btn bar-icon more-button" aria-haspopup="dialog" aria-expanded={moreOpen} aria-label="More controls" title="Project, Export, the metronome, volume, MIDI and Help" onClick={() => setMoreOpen(true)}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14" /></svg>
@@ -239,6 +256,7 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
                 {account && <div className="more-row">{account}<span>{accountHint}</span></div>}
                 <div className="more-row">{midi}<span>{midiStatus}. Imported samples are kept here too</span></div>
                 <div className="more-row">{help}<span>How to use Discobot, and the walkthrough</span></div>
+                <div className="more-row"><LookSwitch /><span>{glass ? 'Go back to the look the rack has always had' : 'Painted panels, with dark glass behind everything that lights up'}</span></div>
               </div>
               <p className="more-hint">To mute a synth lane or the drums without going to it, hold its switch on the bar along the bottom.</p>
             </Dialog>
@@ -282,6 +300,7 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
             {help}
             {mute}
             {volume}
+            <LookSwitch />
           </div>
         </div>
         {files}
@@ -299,9 +318,22 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
             <SaveState projectId={studio.projectId} />
           </div>
         </div>
-        {tempo}
-        {metronome}
-        {play}
+        {glass ? (
+          <>
+            {play}
+            <div className="readouts">
+              {tempo}
+              <BarReadout signature={studio.signature} playing={studio.isAnyPlaying} />
+            </div>
+            {metronome}
+          </>
+        ) : (
+          <>
+            {tempo}
+            {metronome}
+            {play}
+          </>
+        )}
         <div className="rack-grow" />
         {undo}
         {redo}
@@ -313,6 +345,7 @@ function TransportUnit({ studio, onOpenSettings, onOpenProjects, onShare, onStar
         {help}
         {mute}
         {volume}
+        <LookSwitch />
       </div>
       {files}
     </header>
