@@ -36,6 +36,13 @@ test('the header switches to the new look, which survives a reload, and back', a
   await expect.poll(() => chosen(page)).toBeNull();
 });
 
+test('the classic top bar is still one line with the switch on it', async ({ page }) => {
+  test.skip(onPhone(page), 'a phone has the rest of the bar in a sheet');
+  await page.evaluate(() => document.fonts.ready);
+  const [play, last] = [(await page.getByRole('button', { name: /Play All/ }).boundingBox())!, (await page.getByRole('button', { name: 'New Look', exact: true }).boundingBox())!];
+  expect(last.y, 'the last button is beside Play, not under it').toBeLessThan(play.y + play.height);
+});
+
 test('an effect\'s name is its switch, and a knob still turns', async ({ page }) => {
   await look(page, 'New Look');
   const drive = page.getByRole('switch', { name: 'Drive enabled', exact: true });

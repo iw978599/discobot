@@ -268,6 +268,6 @@
 .vocoder-box { flex: 1 1 100%; }
 .vocoder-box .synth-column-controls { align-items: flex-end; }
 .vocoder-text { flex: 1 1 240px; align-items: stretch; }
-.vocoder-text .preset-name-input { width: 100%; box-sizing: border-box; }
+.rack .vocoder-text .preset-name-input { width: 100%; box-sizing: border-box; }
 .vocoder-speak { align-self: center; }
 .vocoder-note { max-width: none; min-height: 1.4em; }
