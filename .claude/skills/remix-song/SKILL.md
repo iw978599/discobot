@@ -40,6 +40,9 @@ Settle each doubt from the evidence, not by asking. What went wrong before, and 
   belonged on the 1. Chords change on the 1; so do most bass notes. If a whole section's bass sits a step or two before
   the bar, move that section's line, not the notes. A chord played just ahead of the bar goes on the 1 in the song.
 - **No click**: the tempo drifts and differs between sections. Give each scene its section's `bpm`.
+- **The key is a summary.** A song may borrow a chord or lean on another mode in one part, and a voice tuned to the key
+  alone is bent a semitone out there. Each section has its own `scale`; check that the untouched voice agrees with it
+  wherever the band plays both neighbours, and do not put a line over a chord that has the other one.
 - **The tempo changes gear** (a jam at a new speed): `beats` looks for it and says so. If it is missed, chords drift
   across the bars and the bass falls every three steps.
 - Sections found a bar early or late, or a pair run together: count in bars from the chord rounds, and name the singing
