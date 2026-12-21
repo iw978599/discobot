@@ -8,6 +8,8 @@ import { DELAY_SYNCS, DELAY_SYNC_LABELS } from '../services/delayTime';
 import { CHORUS_DEFAULT, EFFECTS_DEFAULT, EQ_DEFAULT, EQ_RANGE_DB, MAX_PRE_DELAY, REVERB_KINDS, REVERB_KIND_LABELS, type ReverbKind } from '../services/effectSettings';
 import Knob from './Knob';
 import Toggle from './Toggle';
+import { NameSwitch } from './SectionName';
+import { useGlass } from '../hooks/useLook';
 import Menu from '../rack/Menu';
 import { CHORUS_PRESETS, DELAY_PRESETS, DRIVE_PRESETS, PHASER_PRESETS, REVERB_PRESETS } from '../services/effectPresets';
 import { DRIVE_KINDS } from '@discobot/engine';
@@ -46,6 +48,7 @@ const parseMs = (input: string): number | null => {
 const NONE: ReadonlySet<string> = new Set();
 
 function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView }: EffectsPanelProps) {
+  const glass = useGlass();
   const folded = useFolded('effects');
   const synced = Boolean(effectsLoop.delay.sync && effectsLoop.delay.sync !== 'off');
   const chorusSynced = Boolean(effectsLoop.chorus?.sync && effectsLoop.chorus.sync !== 'off');
@@ -94,10 +97,10 @@ function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView
       </div>
 
       {!folded && <div className="effects-grid">
-        <div className="effects-block" style={{ '--span': 3 } as CSSProperties}>
-          <h4>Drive</h4>
+        <div className="effects-block" data-off={!effectsLoop.drive.enabled} style={{ '--span': 3 } as CSSProperties}>
+          <h4>{glass ? <NameSwitch name="Drive" label="Drive enabled" checked={effectsLoop.drive.enabled} onChange={(on) => onChange({ drive: { ...effectsLoop.drive, enabled: on } })} /> : 'Drive'}</h4>
           <div className="effects-row-head">
-            <Toggle label="Drive enabled" checked={effectsLoop.drive.enabled} onChange={(on) => onChange({ drive: { ...effectsLoop.drive, enabled: on } })}>On</Toggle>
+            {!glass && <Toggle label="Drive enabled" checked={effectsLoop.drive.enabled} onChange={(on) => onChange({ drive: { ...effectsLoop.drive, enabled: on } })}>On</Toggle>}
             <label className="effects-toggle" title="How it clips: Classic is smooth, Overdrive soft and warm, Distortion hard, Fuzz hardest of all">
               <span>Kind</span>
               <select
@@ -140,10 +143,10 @@ function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView
           </div>
         </div>
 
-        <div className="effects-block" style={{ '--span': 4 } as CSSProperties}>
-          <h4>Phaser</h4>
+        <div className="effects-block" data-off={!effectsLoop.phaser.enabled} style={{ '--span': 4 } as CSSProperties}>
+          <h4>{glass ? <NameSwitch name="Phaser" label="Phaser enabled" checked={effectsLoop.phaser.enabled} onChange={(on) => onChange({ phaser: { ...effectsLoop.phaser, enabled: on } })} /> : 'Phaser'}</h4>
           <div className="effects-row-head">
-            <Toggle label="Phaser enabled" checked={effectsLoop.phaser.enabled} onChange={(on) => onChange({ phaser: { ...effectsLoop.phaser, enabled: on } })}>On</Toggle>
+            {!glass && <Toggle label="Phaser enabled" checked={effectsLoop.phaser.enabled} onChange={(on) => onChange({ phaser: { ...effectsLoop.phaser, enabled: on } })}>On</Toggle>}
             <label className="effects-toggle" title="Set the sweep to a note value so it stays in time when the tempo changes">
               <span>Sync</span>
               <select
@@ -210,10 +213,10 @@ function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView
           </div>
         </div>
 
-        <div className="effects-block" style={{ '--span': 5 } as CSSProperties}>
-          <h4>Delay</h4>
+        <div className="effects-block" data-off={!effectsLoop.delay.enabled} style={{ '--span': 5 } as CSSProperties}>
+          <h4>{glass ? <NameSwitch name="Delay" label="Delay enabled" checked={effectsLoop.delay.enabled} onChange={(on) => onChange({ delay: { ...effectsLoop.delay, enabled: on } })} /> : 'Delay'}</h4>
           <div className="effects-row-head">
-            <Toggle label="Delay enabled" checked={effectsLoop.delay.enabled} onChange={(on) => onChange({ delay: { ...effectsLoop.delay, enabled: on } })}>On</Toggle>
+            {!glass && <Toggle label="Delay enabled" checked={effectsLoop.delay.enabled} onChange={(on) => onChange({ delay: { ...effectsLoop.delay, enabled: on } })}>On</Toggle>}
             <label className="effects-toggle" title="Set the echo to a note value so it stays in time when the tempo changes">
               <span>Sync</span>
               <select
@@ -296,10 +299,10 @@ function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView
           </div>
         </div>
 
-        <div className="effects-block" style={{ '--span': 4 } as CSSProperties}>
-          <h4>Chorus</h4>
+        <div className="effects-block" data-off={!chorus.enabled} style={{ '--span': 4 } as CSSProperties}>
+          <h4>{glass ? <NameSwitch name="Chorus" label="Chorus enabled" checked={chorus.enabled} onChange={(on) => onChange({ chorus: { ...chorus, enabled: on } })} /> : 'Chorus'}</h4>
           <div className="effects-row-head">
-            <Toggle label="Chorus enabled" checked={chorus.enabled} onChange={(on) => onChange({ chorus: { ...chorus, enabled: on } })}>On</Toggle>
+            {!glass && <Toggle label="Chorus enabled" checked={chorus.enabled} onChange={(on) => onChange({ chorus: { ...chorus, enabled: on } })}>On</Toggle>}
             <label className="effects-toggle" title="Set the sweep to a note value so it stays in time when the tempo changes">
               <span>Sync</span>
               <select
@@ -358,10 +361,10 @@ function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView
           </div>
         </div>
 
-        <div className="effects-block" style={{ '--span': 4 } as CSSProperties}>
-          <h4>Reverb</h4>
+        <div className="effects-block" data-off={!effectsLoop.reverb.enabled} style={{ '--span': 4 } as CSSProperties}>
+          <h4>{glass ? <NameSwitch name="Reverb" label="Reverb enabled" checked={effectsLoop.reverb.enabled} onChange={(on) => onChange({ reverb: { ...effectsLoop.reverb, enabled: on } })} /> : 'Reverb'}</h4>
           <div className="effects-row-head">
-            <Toggle label="Reverb enabled" checked={effectsLoop.reverb.enabled} onChange={(on) => onChange({ reverb: { ...effectsLoop.reverb, enabled: on } })}>On</Toggle>
+            {!glass && <Toggle label="Reverb enabled" checked={effectsLoop.reverb.enabled} onChange={(on) => onChange({ reverb: { ...effectsLoop.reverb, enabled: on } })}>On</Toggle>}
             <label className="effects-toggle" title="Room is close and grainy; Hall is a smoother, denser tail; Spring is a guitar amplifier's">
               <span>Kind</span>
               <select
@@ -431,10 +434,10 @@ function EffectsPanel({ effectsLoop, onChange, onHelp, automated, automationView
           </div>
         </div>
 
-        <div className="effects-block" style={{ '--span': 4 } as CSSProperties}>
-          <h4>Master EQ</h4>
+        <div className="effects-block" data-off={!eq.enabled} style={{ '--span': 4 } as CSSProperties}>
+          <h4>{glass ? <NameSwitch name="Master EQ" label="Master EQ enabled" title="Shapes the whole mix, including the dry sound. Works whether or not the effects are enabled" checked={eq.enabled} onChange={(on) => onChange({ eq: { ...eq, enabled: on } })} /> : 'Master EQ'}</h4>
           <div className="effects-row-head">
-            <Toggle label="Master EQ enabled" title="Shapes the whole mix, including the dry sound. Works whether or not the effects are enabled" checked={eq.enabled} onChange={(on) => onChange({ eq: { ...eq, enabled: on } })}>On</Toggle>
+            {!glass && <Toggle label="Master EQ enabled" title="Shapes the whole mix, including the dry sound. Works whether or not the effects are enabled" checked={eq.enabled} onChange={(on) => onChange({ eq: { ...eq, enabled: on } })}>On</Toggle>}
           </div>
           <div className="effects-knobs">
             {([['low', 'Low', 'Bass, below about 120 Hz'], ['mid', 'Mid', 'The middle, around 1 kHz'], ['high', 'High', 'Treble, above about 6 kHz']] as const).map(([band, label, tooltip]) => (

@@ -24,6 +24,7 @@ import Knob from './Knob';
 import './SynthControls.css';
 import { MAX_LANE_NAME } from '../services/lanes';
 import Toggle from './Toggle';
+import SectionName, { SwitchedName } from './SectionName';
 
 interface SynthControlsProps {
   parameters: SynthParameters;
@@ -580,7 +581,7 @@ export default function SynthControls({
 
       <div className="synth-columns" data-tab={tab}>
         <div className="synth-column" data-tab={COLUMN_TABS['OSC']}>
-          <h3>OSC</h3>
+          <SectionName name="OSC" />
           <div className="synth-column-controls">
             <div className="synth-waveform-selector">
               <label>ENGINE</label>
@@ -644,7 +645,7 @@ export default function SynthControls({
 
         {isFm ? (
           <div className="synth-column" data-tab={COLUMN_TABS['FM']}>
-            <h3>FM</h3>
+            <SectionName name="FM" />
             <div className="synth-column-controls">
               <div className="synth-waveform-selector">
                 <label>ALGO</label>
@@ -715,7 +716,7 @@ export default function SynthControls({
           </div>
         ) : isSample ? (
           <div className="synth-column" data-tab="osc">
-            <h3>SAMPLE</h3>
+            <SectionName name="SAMPLE" />
             <div className="synth-column-controls">
               <div className="synth-waveform-selector">
                 <label>SOUND</label>
@@ -929,8 +930,7 @@ export default function SynthControls({
           <>
             <div className="synth-column" data-tab={COLUMN_TABS['OSC 2']}>
               <div className="synth-section-header">
-                <h3>OSC 2</h3>
-                <Toggle className="synth-toggle" label="Oscillator 2 enabled" checked={osc2.enabled} onChange={(on) => updateOscillator2({ enabled: on })}>On</Toggle>
+                <SwitchedName name="OSC 2" label="Oscillator 2 enabled" checked={osc2.enabled} onChange={(on) => updateOscillator2({ enabled: on })} />
               </div>
               <div className="synth-column-controls">
                 <div className="synth-waveform-selector">
@@ -979,7 +979,7 @@ export default function SynthControls({
             </div>
 
             <div className="synth-column" data-tab={COLUMN_TABS['MIX']}>
-              <h3>MIX</h3>
+              <SectionName name="MIX" />
               <div className="synth-column-controls">
                 <Knob
                   label="Osc 2"
@@ -1055,7 +1055,7 @@ export default function SynthControls({
               </div>
             </div>
             <div className="synth-column" data-tab="osc">
-              <h3>UNISON</h3>
+              <SectionName name="UNISON" />
               <div className="synth-column-controls">
                 <Knob
                   label="Voices"
@@ -1103,8 +1103,7 @@ export default function SynthControls({
 
         <div className="synth-column" data-tab="osc">
           <div className="synth-section-header">
-            <h3>LAYER</h3>
-            <Toggle className="synth-toggle" label="Second layer enabled" title="Play every note twice: a second layer of the same sound, tuned, filtered, faded in and placed differently. Half as many notes can sound at once" checked={layer.enabled} onChange={(on) => updateLayer({ enabled: on })}>On</Toggle>
+            <SwitchedName name="LAYER" label="Second layer enabled" title="Play every note twice: a second layer of the same sound, tuned, filtered, faded in and placed differently. Half as many notes can sound at once" checked={layer.enabled} onChange={(on) => updateLayer({ enabled: on })} />
           </div>
           <div className="synth-column-controls">
             <Knob
@@ -1181,7 +1180,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['FILTER']}>
-          <h3>FILTER</h3>
+          <SectionName name="FILTER" />
           <div className="synth-column-controls">
             <div className="synth-filter-type-row">
               <select
@@ -1256,7 +1255,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['FILTER MOD']}>
-          <h3>FILTER MOD</h3>
+          <SectionName name="FILTER MOD" />
           <div className="synth-column-controls">
             <Knob
               label="Env Amt"
@@ -1304,7 +1303,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['FILTER ENV']}>
-          <h3>FILTER ENV</h3>
+          <SectionName name="FILTER ENV" />
           <div className="synth-column-controls">
             <Knob
               label="F Attack"
@@ -1362,7 +1361,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['VOICE']}>
-          <h3>VOICE</h3>
+          <SectionName name="VOICE" />
           <div className="synth-column-controls">
             <div className="synth-waveform-selector">
               <label>MODE</label>
@@ -1408,8 +1407,7 @@ export default function SynthControls({
 
         <div className="synth-column" data-tab={COLUMN_TABS['LFO 1']}>
           <div className="synth-section-header">
-            <h3>LFO 1</h3>
-            <Toggle className="synth-toggle" label="LFO 1 enabled" checked={parameters.lfo1.enabled} onChange={(on) => updateLfo('lfo1', { enabled: on })}>On</Toggle>
+            <SwitchedName name="LFO 1" label="LFO 1 enabled" checked={parameters.lfo1.enabled} onChange={(on) => updateLfo('lfo1', { enabled: on })} />
           </div>
           <div className="synth-column-controls">
             <div className="synth-waveform-selector">
@@ -1445,7 +1443,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['LFO 1 MOD']}>
-          <h3>LFO 1 MOD</h3>
+          <SectionName name="LFO 1 MOD" />
           <div className="synth-column-controls">
             <div className="synth-lfo-rate-row">
               <div className="synth-waveform-selector">
@@ -1484,8 +1482,7 @@ export default function SynthControls({
 
         <div className="synth-column" data-tab={COLUMN_TABS['LFO 2']}>
           <div className="synth-section-header">
-            <h3>LFO 2</h3>
-            <Toggle className="synth-toggle" label="LFO 2 enabled" checked={parameters.lfo2.enabled} onChange={(on) => updateLfo('lfo2', { enabled: on })}>On</Toggle>
+            <SwitchedName name="LFO 2" label="LFO 2 enabled" checked={parameters.lfo2.enabled} onChange={(on) => updateLfo('lfo2', { enabled: on })} />
           </div>
           <div className="synth-column-controls">
             <div className="synth-waveform-selector">
@@ -1521,7 +1518,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['LFO 2 MOD']}>
-          <h3>LFO 2 MOD</h3>
+          <SectionName name="LFO 2 MOD" />
           <div className="synth-column-controls">
             <div className="synth-lfo-rate-row">
               <div className="synth-waveform-selector">
@@ -1559,7 +1556,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column synth-routing" data-tab={COLUMN_TABS['ROUTING']}>
-          <h3>ROUTING</h3>
+          <SectionName name="ROUTING" />
           <div className="synth-routes">
             {/* Each LFO's own target and depth, set here with the routes so everything that moves the
                 sound is in one list. It is the LFO's own setting, with its own targets (vibrato among
@@ -1656,7 +1653,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['ENV A']}>
-          <h3>ENV A</h3>
+          <SectionName name="ENV A" />
           <div className="synth-column-controls">
             <Knob
               label="Attack"
@@ -1690,7 +1687,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column synth-env-viz" data-tab={COLUMN_TABS['SHAPE']}>
-          <h3>SHAPE</h3>
+          <SectionName name="SHAPE" />
           <div className="synth-column-controls" style={{ justifyContent: 'center' }}>
             <svg viewBox="0 0 100 60" width="100%" style={{ maxWidth: 100 }}>
               {(() => {
@@ -1709,7 +1706,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['ENV B']}>
-          <h3>ENV B</h3>
+          <SectionName name="ENV B" />
           <div className="synth-column-controls">
             <Knob
               label="Sustain"
@@ -1743,7 +1740,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab="inserts">
-          <h3>INSERT TONE</h3>
+          <SectionName name="INSERT TONE" />
           <div className="synth-column-controls">
             <Knob
               label="Drive"
@@ -1774,7 +1771,7 @@ export default function SynthControls({
           </div>
         </div>
         <div className="synth-column" data-tab="inserts">
-          <h3>INSERT CHORUS</h3>
+          <SectionName name="INSERT CHORUS" />
           <div className="synth-column-controls">
             <Knob
               label="Mix"
@@ -1830,7 +1827,7 @@ export default function SynthControls({
           </div>
         </div>
         <div className="synth-column" data-tab="inserts">
-          <h3>INSERT DELAY</h3>
+          <SectionName name="INSERT DELAY" />
           <div className="synth-column-controls">
             <Knob
               label="Mix"
@@ -1887,7 +1884,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['FX SEND A']}>
-          <h3>FX SEND A</h3>
+          <SectionName name="FX SEND A" />
           <div className="synth-column-controls">
             <Knob
               label="Reverb"
@@ -1919,7 +1916,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['FX SEND B']}>
-          <h3>FX SEND B</h3>
+          <SectionName name="FX SEND B" />
           <div className="synth-column-controls">
             <Knob
               label="Drive"
@@ -1981,7 +1978,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab="sends">
-          <h3>KICK DUCK</h3>
+          <SectionName name="KICK DUCK" />
           <div className="synth-column-controls">
             <Knob
               label="Duck"
@@ -1999,7 +1996,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['MASTER']}>
-          <h3>MASTER</h3>
+          <SectionName name="MASTER" />
           <div className="synth-column-controls">
             <Knob
               label="Gain"
@@ -2032,7 +2029,7 @@ export default function SynthControls({
         </div>
 
         <div className="synth-column" data-tab={COLUMN_TABS['STEREO']}>
-          <h3>STEREO</h3>
+          <SectionName name="STEREO" />
           <div className="synth-column-controls">
             <Knob
               label="Pan"
@@ -2061,8 +2058,7 @@ export default function SynthControls({
               tooltip="Stereo spread - pans notes across stereo field based on pitch"
             />
             <div className="synth-section-header">
-              <h3 style={{ fontSize: '10px' }}>GLIDE</h3>
-              <Toggle className="synth-toggle" label="Portamento enabled" title={TOOLTIPS.portamentoEnable} checked={parameters.portamento.enabled} onChange={(on) => updatePortamento({ enabled: on })}>On</Toggle>
+              <SwitchedName name="GLIDE" style={{ fontSize: '10px' }} label="Portamento enabled" title={TOOLTIPS.portamentoEnable} checked={parameters.portamento.enabled} onChange={(on) => updatePortamento({ enabled: on })} />
             </div>
             <Knob
               label="Glide"

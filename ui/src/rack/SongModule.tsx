@@ -9,6 +9,7 @@ import ConfirmDialog from './ConfirmDialog';
 import SongPlaylist from './SongPlaylist';
 import TrackTimeline from './TrackTimeline';
 import { SCENE_COLORS, SCENE_COLOR_NAMES } from '../services/sceneColors';
+import { useGlass } from '../hooks/useLook';
 import UnitHelp, { UNIT_HELP } from './UnitHelp';
 import UnitFold, { useFolded } from './UnitFold';
 import { tracked } from '../studio/tracked';
@@ -21,6 +22,7 @@ function SongModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
   const { scenes, currentSceneId, song, playMode, songPosition, songStartEntry } = studio;
   const [view, setView] = useState<SongView>(storedSongView);
   const folded = useFolded('song');
+  const glass = useGlass();
   const showAs = (next: SongView) => { setView(next); storeSongView(next); };
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
@@ -107,7 +109,7 @@ function SongModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
             onChange={(event) => { if (current) void studio.handleSceneColor(current.id, event.target.value); }}
           >
             <option value="">None</option>
-            {SCENE_COLORS.map(color => <option key={color} value={color}>{SCENE_COLOR_NAMES[color]}</option>)}
+            {SCENE_COLORS.map(color => <option key={color} value={color}>{glass && color === 'teal' ? 'Sky' : SCENE_COLOR_NAMES[color]}</option>)}
           </select>
         </label>
         <label className="scene-color scene-time" title="The open scene's time signature: how long a bar is and where its beats fall. Every lane and the drums change with it. A shorter bar cuts off the steps at its end; Undo brings them back">

@@ -4,12 +4,15 @@ import App from './App';
 import './index.css';
 import { startColourScheme } from './services/colourScheme';
 import { startLayout } from './services/layoutChoice';
+import { startLook } from './services/lookChoice';
 import { startReceiveLink } from './services/receiveSounds';
 
 // This browser's colour scheme is put on the page before anything is drawn.
 startColourScheme();
 // So is its layout, the rack or the desk.
 startLayout();
+// And its look, Classic or Glass.
+startLook();
 // A page opened by another app to take its drum sounds (`#receive`) loses the mark at once.
 startReceiveLink();
 

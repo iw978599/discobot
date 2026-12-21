@@ -1089,3 +1089,83 @@ test('design shots: the desk layout', async ({ page }, info) => {
   }
   finish(walk);
 });
+
+// The Glass look (docs/agents/style-book.md), in each colour scheme.
+test('design shots: the new look', async ({ page }, info) => {
+  const walk = begin(page, info);
+  await open(page);
+  await ready(page);
+  await seed(walk);
+  await attempt(walk, 'glass: switch it on', async () => {
+    await more(page);
+    await page.getByRole('button', { name: 'New Look', exact: true }).click();
+    await less(page);
+  });
+  await attempt(walk, 'glass-select a step', () => lane(page, 1).getByRole('button', { name: /^Select step 1( |$)/ }).click());
+  const scheme = (id: string) => page.evaluate((name) => { if (name === 'studio') delete document.documentElement.dataset.scheme; else document.documentElement.dataset.scheme = name; }, id);
+  for (const id of ['studio', 'daylight', 'contrast', 'midnight']) {
+    await attempt(walk, `glass-rack-${id}`, async () => {
+      await scheme(id);
+      await whole(walk, `glass-rack-${id}`);
+    });
+  }
+  await scheme('studio');
+  await attempt(walk, 'glass-top', () => shot(walk, 'glass-top'));
+  await attempt(walk, 'glass-sound', async () => {
+    await level(page, 'Sound');
+    await near(walk, page.locator('.synth-controls-panel'), 'glass-sound', 12);
+  });
+  await attempt(walk, 'glass-keyboard', async () => {
+    await level(page, 'Notes');
+    await lane(page, 1).getByRole('button', { name: 'Keyboard', exact: true }).click();
+    await near(walk, page.locator('.synth-controls-panel'), 'glass-keyboard', 12);
+  });
+  if (!walk.phone) {
+    await attempt(walk, 'glass-drums', async () => {
+      const unit = page.locator('[data-unit="drums"]');
+      await unit.getByRole('button', { name: 'More', exact: true }).click();
+      await unit.getByRole('button', { name: 'Sends', exact: true }).click();
+      await tall(walk, () => unit.screenshot({ path: info.outputPath('glass-drums.png') }).then(() => {}));
+    });
+    await attempt(walk, 'glass-click-settings', async () => {
+      await page.getByRole('button', { name: 'Click level and count-in length', exact: true }).click();
+      await near(walk, page.locator('.metronome-panel'), 'glass-click-settings', 60);
+      await page.keyboard.press('Escape');
+    });
+  }
+  await attempt(walk, 'glass-project-menu', async () => {
+    await menu(page, 'Project');
+    await shot(walk, 'glass-project-menu');
+    await page.getByRole('menuitem', { name: 'All Projects', exact: true }).click();
+    await page.waitForTimeout(300);
+    await shot(walk, 'glass-projects');
+    await page.keyboard.press('Escape');
+  });
+  if (walk.phone) {
+    for (const unit of ['drums', 'synth-1', 'mixer', 'effects', 'song']) {
+      await attempt(walk, `glass-phone-${unit}`, async () => {
+        await page.evaluate(([key, value]) => localStorage.setItem(key, value), [UNIT_KEY, unit]);
+        await page.reload();
+        await ready(page);
+        await page.waitForTimeout(300);
+        await shot(walk, `glass-phone-${unit}`);
+      });
+    }
+  } else {
+    for (const width of [1100, 1920]) {
+      await attempt(walk, `glass-width-${width}`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(300);
+        await whole(walk, `glass-width-${width}`);
+      });
+    }
+  }
+  await attempt(walk, 'glass-desk', async () => {
+    await page.evaluate(() => localStorage.setItem('discobot_layout_v1', 'desk'));
+    await page.reload();
+    await ready(page);
+    await page.waitForTimeout(300);
+    await shot(walk, 'glass-desk');
+  });
+  finish(walk);
+});

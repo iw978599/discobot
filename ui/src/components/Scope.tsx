@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useGlass } from '../hooks/useLook';
 import './Scope.css';
 
 type ScopeMode = 'wave' | 'spectrum';
@@ -11,6 +12,8 @@ const LOW_HZ = 20, HIGH_HZ = 20000, FLOOR_DB = -100, CEILING_DB = -10;
 export default function Scope({ source, label }: { source: () => AnalyserNode | null; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<ScopeMode>('wave');
+  // The trace's colours are read from the page once, so another look starts the drawing again.
+  const glass = useGlass();
   const sourceRef = useRef(source);
   sourceRef.current = source;
 
@@ -87,7 +90,7 @@ export default function Scope({ source, label }: { source: () => AnalyserNode | 
       observer.disconnect();
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [mode]);
+  }, [mode, glass]);
 
   return (
     <div className="scope">

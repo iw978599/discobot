@@ -221,6 +221,7 @@ export const MANUAL: ManualSection[] = [
   {
     id: 'help-looks', title: 'Layout and colours', entries: [
       { title: 'Colour Scheme', text: 'In the Project menu: Studio, Daylight, High Contrast, Midnight, or Match This Device. It is this browser\'s, not the project\'s.' },
+      { title: 'New Look and Classic Look', text: 'The last button on the top bar, or on a phone in More controls, changes how the rack is drawn: **New Look** has painted panels with dark glass behind everything that lights up, and **Classic Look** goes back. It is this browser\'s, not the project\'s, and works with every colour scheme and with the desk.' },
       { title: 'Desk layout', text: '**Try the Desk Layout** in the Project menu puts everything on one screen: the tracks in a list with their steps, and a dock below that shows the track, the mixer or the effects. Press a track\'s name to open it in the dock, and drag the dock\'s edge to size it. **Patterns** and **Song** switch what the middle shows. **Back to the Rack** returns.' },
       { title: 'Folding units away', text: 'The **▾** in a unit\'s corner folds it down to its name plate. This browser remembers it.' },
       { title: 'Kids Mode', text: 'In the Project menu. Big pads, a picture grid for building a beat and one play button for a small child, on a page of its own that cannot change your projects. Hold “Hold to leave” for three seconds to come back.' },

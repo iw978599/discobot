@@ -9,6 +9,9 @@ import KnobSheet from './KnobSheet';
 import { AUTOMATED_HINT, AutomatedParams, AutomationPlayback } from './automatedParams';
 import { useAutomatedValue } from '../hooks/useAutomatedValue';
 import { describeValue } from '../services/automation';
+import GlassDial from './GlassDial';
+import { dialHome } from '../services/glassDial';
+import { useGlass } from '../hooks/useLook';
 import './Knob.css';
 
 interface KnobProps {
@@ -48,6 +51,7 @@ export default function Knob({
   ariaLabel = label,
   param,
 }: KnobProps) {
+  const glass = useGlass();
   const automated = useContext(AutomatedParams).has(param ?? '');
   // While the song plays, an automated knob shows the value its step plays; nothing is set.
   const view = useContext(AutomationPlayback);
@@ -121,7 +125,7 @@ export default function Knob({
         aria-disabled={disabled}
         style={{ touchAction: 'none' }}
       >
-        <svg viewBox={`0 0 ${s.svg} ${s.svg}`} className="knob-svg">
+        {glass ? <GlassDial at={pct} home={dialHome(min, max)} className="knob-svg" /> : <svg viewBox={`0 0 ${s.svg} ${s.svg}`} className="knob-svg">
           <circle
             cx={center}
             cy={center}
@@ -153,7 +157,7 @@ export default function Knob({
             r={s.dot}
             fill={disabled ? '#666' : color}
           />
-        </svg>
+        </svg>}
       </div>
 
       <span className="knob-label" title={tooltip}>{label}</span>

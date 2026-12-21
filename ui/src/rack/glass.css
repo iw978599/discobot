@@ -1,0 +1,735 @@
+/* The Glass look (services/lookChoice.ts, docs/agents/style-book.md): the style book's paint and glass. Panels are
+   painted; whatever lights up, and every figure, is on dark glass, which stays dark in every colour scheme, so the
+   lit colour never has to change to be read. Every rule is under :root[data-look="glass"], so the classic look,
+   which sets nothing, is as it was. */
+@font-face {
+  font-family: 'Instrument Sans Variable'; font-style: normal; font-display: swap; font-weight: 400 700; font-stretch: 75% 100%;
+  src: url('@fontsource-variable/instrument-sans/files/instrument-sans-latin-wdth-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Martian Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; font-stretch: 75% 112.5%;
+  src: url('@fontsource-variable/martian-mono/files/martian-mono-latin-wdth-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Doto Variable'; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url('@fontsource-variable/doto/files/doto-latin-wght-normal.woff2') format('woff2');
+}
+
+/* The names of rack.css with this look's values: Studio first, with what every scheme shares. */
+:root[data-look="glass"] .rack-page,
+:root[data-look="glass"] .rack-page [data-sample="studio"] {
+  color-scheme: dark;
+  /* Paint */
+  --surface-page: #140e12;
+  --surface-rail: #20181c;
+  --surface-panel: #392e34;
+  --surface-inset: #2e2529;
+  --surface-control: #4c4046;
+  --surface-hover: #564950;
+  --surface-field: #21191d;
+  /* Glass */
+  --surface-display: #051112;
+  --surface-well: #132425;
+  --edge-step: #566769;
+  --edge-beat: #899c9f;
+  --text-glass: #c6d4d6;
+  --text-glass-faint: #8c9c9d;
+  /* Edges */
+  --edge: #4f444a;
+  --edge-strong: #786a71;
+  --edge-faint: #483e43;
+  --edge-control: #6d5e66;
+  --edge-deep: #030707;
+  --edge-rail: #342b30;
+  /* Text */
+  --text: #f7f2f4;
+  --text-plain: #e7e1e4;
+  --text-label: #d6ced2;
+  --text-faint: #c4bbbf;
+  --text-on: #06120e;
+  /* States */
+  --on: #60eec7;
+  --on-bright: #acfbe1;
+  --on-deep: #20735e;
+  --lamp-off: #2d5045;
+  --value: #60eec7;
+  --lit: #f9fdfb;
+  --action: #f7f2f4;
+  --action-hover: #ffffff;
+  --action-text: #1b1417;
+  --focus: #ffffff;
+  --focus-glass: #ffffff;
+  --gap: #080506;
+  --select: #ffffff;
+  --hover: #cac1c6;
+  --danger: #f76689;
+  --danger-surface: #42151a;
+  --danger-ink: #fbdcdc;
+  --danger-word: #ff9fa3;
+  --shadow-control: 0 1px 2px rgb(0 0 0/.35);
+  --shadow-float: 0 16px 40px rgb(0 0 0/.55);
+  --shadow-lamp: 0 0 6px color-mix(in srgb,var(--on) 60%,transparent);
+  /* Names the classic look has that this one does not need told apart. */
+  --surface-panel-top: #392e34;
+  --surface-panel-bottom: #392e34;
+  --on-glow: rgba(96, 238, 199, 0.32);
+  --value-glow: transparent;
+  --shadow-lit: 0 0 0 0 transparent;
+  /* The edge of something that is on, on paint: the lit colour is too pale for a line there in Daylight. */
+  --edge-on: var(--on);
+  /* Identity: the same in every scheme, drawn on glass or as a filled tag */
+  --id-vermilion: #f6590c;
+  --id-tangerine: #f1932f;
+  --id-lemon: #f8e54e;
+  --id-lime: #8bdb40;
+  --id-sky: #60cdf6;
+  --id-blue: #4a89f2;
+  --id-violet: #bf98f4;
+  --id-pink: #f75fbf;
+  --drum-kick: var(--id-vermilion);
+  --drum-snare: var(--id-tangerine);
+  --drum-clap: var(--id-lemon);
+  --drum-closed-hat: var(--id-sky);
+  --drum-open-hat: var(--id-blue);
+  --drum-low-tom: var(--id-violet);
+  --drum-high-tom: var(--id-pink);
+  --drum-cymbal: var(--id-lime);
+  --drum-added: #a9b8ba;
+  --scene-red: var(--id-vermilion);
+  --scene-green: var(--id-lime);
+  --scene-blue: var(--id-blue);
+  --scene-teal: var(--id-sky);
+  --scene-violet: var(--id-violet);
+  --scene-pink: var(--id-pink);
+  --track-1: var(--id-lemon);
+  --track-2: var(--id-sky);
+  --track-3: var(--id-pink);
+  --track-4: var(--id-lime);
+  --track-5: var(--id-violet);
+  --track-guest: var(--id-tangerine);
+  --track-audio: var(--id-blue);
+  --person-0: var(--id-blue);
+  --person-1: var(--id-lime);
+  --person-2: var(--id-pink);
+  --person-3: var(--id-sky);
+  --person-4: var(--id-violet);
+  --person-5: var(--id-tangerine);
+  --person-6: var(--id-lemon);
+  --person-7: var(--id-vermilion);
+  /* Faces */
+  --panel-font: 'Instrument Sans Variable', 'Arial Narrow', system-ui, sans-serif;
+  --sentence-font: var(--panel-font);
+  --led-font: 'Martian Mono Variable', ui-monospace, monospace;
+  --display-font: 'Doto Variable', 'Martian Mono Variable', ui-monospace, monospace;
+  /* Sizes */
+  --type-caption: 12px;
+  --type-label: 13px;
+  --type-body: 15px;
+  --type-large: 17px;
+  --type-title: 20px;
+  --type-display: 30px;
+  --type-hero: 44px;
+  /* Corners */
+  --corner-panel: 8px;
+  --corner-glass: 6px;
+  --corner-control: 5px;
+  --corner-step: 3px;
+  /* Motion */
+  --move-fast: 90ms;
+  --move: 160ms cubic-bezier(.2,.7,.3,1);
+}
+:root[data-look="glass"][data-scheme="daylight"] .rack-page,
+:root[data-look="glass"] .rack-page [data-sample="daylight"] {
+  color-scheme: light;
+  /* Paint */
+  --surface-page: #c3bbbf;
+  --surface-rail: #d1cacd;
+  --surface-panel: #e7e1e4;
+  --surface-inset: #dcd5d9;
+  --surface-control: #f9f6f7;
+  --surface-hover: #ffffff;
+  --surface-field: #ffffff;
+  /* Glass */
+  --surface-display: #0d1b1d;
+  --surface-well: #1d2f31;
+  --edge-step: #607173;
+  --edge-beat: #92a6a8;
+  --text-glass: #cddbdc;
+  --text-glass-faint: #98a8aa;
+  /* Edges */
+  --edge: #bcb5b9;
+  --edge-strong: #80787c;
+  --edge-faint: #cbc5c8;
+  --edge-control: #a1989d;
+  --edge-deep: #5a5357;
+  --edge-rail: #bcb5b9;
+  /* Text */
+  --text: #1b1417;
+  --text-plain: #2c2428;
+  --text-label: #3e353a;
+  --text-faint: #51474c;
+  --text-on: #06120e;
+  /* States */
+  --on: #60eec7;
+  --on-bright: #acfbe1;
+  --on-deep: #1d6956;
+  --lamp-off: #32554a;
+  --value: #60eec7;
+  --lit: #f9fdfb;
+  --action: #20181c;
+  --action-hover: #3c3237;
+  --action-text: #fcf9fa;
+  --focus: #110b0e;
+  --focus-glass: #ffffff;
+  --gap: #ffffff;
+  --select: #ffffff;
+  --hover: #433a3f;
+  --danger: #b4144a;
+  --danger-surface: #fbd3d3;
+  --danger-ink: #621320;
+  --danger-word: #9e1231;
+  --shadow-control: 0 1px 2px rgb(40 20 35/.22);
+  --shadow-float: 0 16px 40px rgb(40 20 35/.3);
+  --shadow-lamp: 0 0 6px color-mix(in srgb,var(--on) 60%,transparent);
+  /* Names the classic look has that this one does not need told apart. */
+  --surface-panel-top: #e7e1e4;
+  --surface-panel-bottom: #e7e1e4;
+  --on-glow: rgba(96, 238, 199, 0.32);
+  --value-glow: transparent;
+  --shadow-lit: 0 0 0 0 transparent;
+  /* The edge of something that is on, on paint: the lit colour is too pale for a line there in Daylight. */
+  --edge-on: var(--on-deep);
+}
+:root[data-look="glass"][data-scheme="contrast"] .rack-page,
+:root[data-look="glass"] .rack-page [data-sample="contrast"] {
+  color-scheme: dark;
+  /* Paint */
+  --surface-page: #000000;
+  --surface-rail: #000000;
+  --surface-panel: #0b0b0b;
+  --surface-inset: #000000;
+  --surface-control: #1a1a1a;
+  --surface-hover: #303030;
+  --surface-field: #000000;
+  /* Glass */
+  --surface-display: #000000;
+  --surface-well: #161616;
+  --edge-step: #8c8c8c;
+  --edge-beat: #ffffff;
+  --text-glass: #ffffff;
+  --text-glass-faint: #d9d9d9;
+  /* Edges */
+  --edge: #bdbdbd;
+  --edge-strong: #ffffff;
+  --edge-faint: #8c8c8c;
+  --edge-control: #d4d4d4;
+  --edge-deep: #8c8c8c;
+  --edge-rail: #8c8c8c;
+  /* Text */
+  --text: #ffffff;
+  --text-plain: #ffffff;
+  --text-label: #f2f2f2;
+  --text-faint: #d9d9d9;
+  --text-on: #000000;
+  /* States */
+  --on: #7dffdc;
+  --on-bright: #c4ffee;
+  --on-deep: #00a888;
+  --lamp-off: #0d4a3d;
+  --value: #7dffdc;
+  --lit: #ffffff;
+  --action: #ffffff;
+  --action-hover: #d9d9d9;
+  --action-text: #000000;
+  --focus: #ffe600;
+  --focus-glass: #ffe600;
+  --gap: #000000;
+  --select: #ffffff;
+  --hover: #ffffff;
+  --danger: #ff6b81;
+  --danger-surface: #30000a;
+  --danger-ink: #ffe0e4;
+  --danger-word: #ff9dab;
+  --shadow-control: 0 0 0 0 transparent;
+  --shadow-float: 0 0 0 2px #ffffff;
+  --shadow-lamp: 0 0 0 0 transparent;
+  /* Names the classic look has that this one does not need told apart. */
+  --surface-panel-top: #0b0b0b;
+  --surface-panel-bottom: #0b0b0b;
+  --on-glow: rgba(125, 255, 220, 0.32);
+  --value-glow: transparent;
+  --shadow-lit: 0 0 0 0 transparent;
+  /* The edge of something that is on, on paint: the lit colour is too pale for a line there in Daylight. */
+  --edge-on: var(--on);
+}
+:root[data-look="glass"][data-scheme="midnight"] .rack-page,
+:root[data-look="glass"] .rack-page [data-sample="midnight"] {
+  color-scheme: dark;
+  /* Paint */
+  --surface-page: #030204;
+  --surface-rail: #07060a;
+  --surface-panel: #131118;
+  --surface-inset: #0d0b11;
+  --surface-control: #232028;
+  --surface-hover: #2f2c36;
+  --surface-field: #060509;
+  /* Glass */
+  --surface-display: #000303;
+  --surface-well: #071113;
+  --edge-step: #505e60;
+  --edge-beat: #738486;
+  --text-glass: #aebabc;
+  --text-glass-faint: #7c898b;
+  /* Edges */
+  --edge: #2c2a32;
+  --edge-strong: #54505b;
+  --edge-faint: #232027;
+  --edge-control: #413e48;
+  --edge-deep: #000001;
+  --edge-rail: #151318;
+  /* Text */
+  --text: #e5e3e9;
+  --text-plain: #d2d0d7;
+  --text-label: #bbb9c1;
+  --text-faint: #9f9da6;
+  --text-on: #030e0a;
+  /* States */
+  --on: #5ed7b5;
+  --on-bright: #90e9cd;
+  --on-deep: #1d6350;
+  --lamp-off: #1b3a30;
+  --value: #5ed7b5;
+  --lit: #eff3f1;
+  --action: #dfdde3;
+  --action-hover: #f5f4f7;
+  --action-text: #0c0a10;
+  --focus: #ffffff;
+  --focus-glass: #ffffff;
+  --gap: #010101;
+  --select: #f5f4f7;
+  --hover: #aca9b3;
+  --danger: #dd4c5e;
+  --danger-surface: #2c070c;
+  --danger-ink: #f4d1d1;
+  --danger-word: #f1878d;
+  --shadow-control: 0 1px 2px rgb(0 0 0/.6);
+  --shadow-float: 0 16px 40px rgb(0 0 0/.8);
+  --shadow-lamp: 0 0 6px color-mix(in srgb,var(--on) 60%,transparent);
+  /* Names the classic look has that this one does not need told apart. */
+  --surface-panel-top: #131118;
+  --surface-panel-bottom: #131118;
+  --on-glow: rgba(94, 215, 181, 0.32);
+  --value-glow: transparent;
+  --shadow-lit: 0 0 0 0 transparent;
+  /* The edge of something that is on, on paint: the lit colour is too pale for a line there in Daylight. */
+  --edge-on: var(--on);
+}
+
+:root[data-look="glass"] {
+  /* Lettering: sentence case, no wide spacing. What is written in capitals in the markup is set right
+     here where it can be, and by SectionName where it cannot. */
+  .rack-page { font-family: var(--panel-font); font-weight: 500; letter-spacing: normal; word-spacing: 0.08em; text-transform: none; color: var(--text-plain); }
+  :is(.rack-plate b, .rack-plate h1, .rack-dialog-header h2, .effects-panel-header h3, .tour-card h2) { font-size: var(--type-title); font-weight: 650; letter-spacing: -0.01em; line-height: 1.1; text-transform: none; }
+  :is(.rack-menu-head, .tour-count, .owner-tools h4, .rack-dialog-body h3, .account-field > label, .export-choice legend, .shared-eyebrow, .shared-card h1, .shared-card .rack-btn,
+    .rack-dialog-body .rack-btn, .app-alert .rack-btn, .live-people .rack-btn, .export-status .rack-btn, .guest-ask .rack-btn, .rack-dialog-overlay.small .rack-dialog, .song-timeline-entry,
+    .save-state, .mixer-name, .shortcut-row kbd, .knob-label, .drum-knob-label, .effects-block h4, .piano-roll-header h2, .piano-roll-chord, .keyboard-header h2, .keyboard-quantize, .synth-column h3,
+    .synth-select, .synth-filter-type-select, .model-selector-wrap label, .drum-name, .dropouts-label, .sample-panel h2, .unit-tab, .rack select, .rack-dialog select, .preset-name-input,
+    .mode-toggle button, .rack [data-unit][data-present]::after) { text-transform: none; letter-spacing: normal; }
+  .shared-card h1 { font-weight: 650; letter-spacing: -0.02em; }
+  :is(.synth-waveform-selector label, .model-selector-wrap label, .arp-controls > .octave-shift-value) {
+    display: inline-block;
+    text-transform: lowercase; letter-spacing: normal; font-family: var(--panel-font); font-weight: 500; color: var(--text-label);
+    &::first-letter { text-transform: uppercase; }
+  }
+  :is(.effects-block h4, .synth-column h3, .piano-roll-header h2, .keyboard-header h2) { font-size: 15px; font-weight: 650; color: var(--text); }
+  :is(.rack-hint, .rack-dialog-body, .rack-dialog-overlay.small .rack-dialog) { font-weight: 450; }
+
+  /* Paint: the rack is a rail with flat panels on it. */
+  .rack { padding: 10px; gap: 8px; border-radius: 0; background-image: none; }
+  .rack-unit { padding: 12px 14px; }
+  .rack-unit.selected { border-color: var(--edge-strong); }
+  .rack-plate[aria-pressed="true"] b { color: var(--text); }
+  :is(.synth-column, .effects-block, .mixer-strip, .rack-list-row, .scheme-choice, .shortcut-row, .song-list-row, .midi-panel, .sample-panel) { background: var(--surface-inset); border-radius: var(--corner-control); }
+  :is(.synth-column, .effects-block) { border: 0; padding: 8px 10px 10px; }
+  :is(.export-status, .rack-share, .rack-list-row.current, .scheme-choice:has(input:checked), .tour-card, .rack-dialog-overlay.sheet .rack-dialog, .desk-track-pick[aria-current="true"]) { border-color: var(--edge-on); }
+
+  /* Buttons. A disabled one goes flat with a dashed edge and keeps a word that can be read. */
+  .rack-btn { font-weight: 550; box-shadow: var(--shadow-control); transition: border-color var(--move-fast), background var(--move-fast); }
+  .rack-btn:active:not(:disabled) { transform: translateY(1px); }
+  .rack-btn.on { border-color: var(--on-deep); }
+  .rack-btn.go { font-weight: 650; font-size: var(--type-label); }
+  .rack-btn.go.playing { border-color: var(--on-deep); }
+  :is(.rack-btn, .rack-btn.go, .rack-btn.on):disabled { background: transparent; border: 1px dashed var(--edge-control); color: var(--text-faint); box-shadow: none; }
+  .rack-btn.danger:not(.on):not(:disabled) { color: var(--danger-word); border-color: var(--danger); }
+  .rack-menu-list button.danger:not(:hover):not(:focus-visible):not(:disabled) { color: var(--danger-word); }
+  .rack-menu-list { border-radius: var(--corner-panel); padding: 6px; }
+  .rack-menu-list button { border-radius: var(--corner-control); font-weight: 500; }
+  :is(.rack-ms button, .scene-chip, .mixer-ms .rack-btn, .desk-track-ms button) { border-radius: var(--corner-control); font-weight: 550; }
+  :is(.rack-ms button.on, .scene-chip.on) { border-color: var(--on-deep); }
+  .rack-ms button:not(.on) { color: var(--text-plain); }
+  .bar-icon svg, .transport .rack-btn > svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* A choice of view, or an open tab, is a lit line: a lit face is only for what changes the music. */
+  :is(.scope-modes, .song-view, .bar-tabs, .keyboard-panel-toggle > button[aria-label], .desk-view-switch) { gap: 0; }
+  :is(.scope-modes, .song-view, .bar-tabs, .desk-view-switch) > button, .keyboard-panel-toggle > :is([aria-label="Keyboard"], [aria-label="Piano Roll"]) {
+    box-shadow: none; border-radius: 0; margin-left: -1px;
+    &:first-child { border-radius: var(--corner-control) 0 0 var(--corner-control); margin-left: 0; }
+    &:last-child { border-radius: 0 var(--corner-control) var(--corner-control) 0; }
+    &:is(.on, .on:hover) {
+      background: var(--surface-control); border-color: var(--edge-control); color: var(--text);
+      box-shadow: inset 0 -4px 0 -1px var(--on), inset 0 -5px 0 -1px var(--on-deep);
+    }
+    &:is(:hover, :focus-visible) { position: relative; z-index: 1; border-color: var(--hover); }
+    &.on:focus-visible { box-shadow: 0 0 0 2px var(--gap), inset 0 -4px 0 -1px var(--on); }
+  }
+  .keyboard-panel-toggle > [aria-label="Piano Roll"] { border-radius: 0 var(--corner-control) var(--corner-control) 0; margin-left: -7px; }
+  .bar-tabs .rack-btn.playing:not(.on) { color: var(--text); border-color: var(--edge-on); }
+  :is(.synth-tabs, .synth-level-row) { border-bottom-color: var(--edge); }
+  .synth-level-row .synth-tabs { border-bottom: 0; }
+  :is(.synth-tabs button, .synth-controls-panel .synth-levels button, .desk-dock-tab) {
+    position: relative; min-width: 0; min-height: 34px; background: none; border: 0; border-radius: var(--corner-control); color: var(--text-label); font-weight: 550;
+    &:hover { background: none; color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+    &:is(.active, [aria-selected="true"]) { background: none; color: var(--text); }
+    &:is(.active, [aria-selected="true"])::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 4px; border-radius: 2px; background: var(--on); box-shadow: 0 0 0 1px var(--on-deep); }
+  }
+
+  /* A name that is a switch, with its lamp. */
+  .name-switch-head { margin: 0; }
+  .rack-btn.name-switch, .rack-btn.name-switch.on, .rack-btn.name-switch:hover:not(:disabled) {
+    display: inline-flex; align-items: center; gap: 9px; min-height: 26px; padding: 0 6px 0 4px; background: none; border-color: transparent; box-shadow: none;
+    font-size: 15px; font-weight: 650; color: var(--text-faint);
+  }
+  .rack-btn.name-switch.on { color: var(--text); }
+  .rack-btn.name-switch:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+  .rack-btn.name-switch:focus-visible { box-shadow: 0 0 0 2px var(--gap); }
+  .name-lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--lamp-off); box-shadow: 0 0 0 2px var(--surface-display); }
+  .name-switch.on .name-lamp { background: var(--on); box-shadow: 0 0 0 2px var(--surface-display), var(--shadow-lamp); }
+  :is(.rack-led, .midi-status-dot, .unit-tab-led) { border: 0; box-shadow: 0 0 0 2px var(--surface-display); }
+  :is(.rack-led.on, .midi-status-dot.connected, .unit-tab-led.lit) { box-shadow: 0 0 0 2px var(--surface-display), var(--shadow-lamp); }
+
+  /* Fields: one look, the browser's own number boxes too. */
+  :is(.rack select, .rack-dialog select, .rack input:is([type="number"], [type="text"]):not(.knob-value-input), .rack-dialog input:is([type="number"], [type="text"]), .rack .scene-name-input, .preset-name-input, .lane-name, .timeline-name) {
+    background-color: var(--surface-field); border: 1px solid var(--edge-control); border-radius: var(--corner-control); color: var(--text); font-family: var(--panel-font); font-weight: 500;
+    &::placeholder { color: var(--text-faint); opacity: 1; }
+    &:hover:not(:disabled) { border-color: var(--hover); }
+  }
+  .rack input[type="number"] { padding: 4px 8px; font-size: var(--type-label); }
+  :is(.rack select, .rack-dialog select) {
+    appearance: none; -webkit-appearance: none; padding-right: 24px; text-align: left; text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 50%, var(--text-label) 50%), linear-gradient(135deg, var(--text-label) 50%, transparent 50%);
+    background-size: 5px 5px; background-repeat: no-repeat; background-position: right 13px center, right 8px center;
+    &:disabled { color: var(--text-faint); border-style: dashed; }
+  }
+
+  /* Glass: whatever lights up, and every figure, is on a dark window, in every colour scheme. Inside one,
+     focus and hover take the colours that show on glass. */
+  :is(.step-row, .auto-strip, .drum-cells, .piano-roll-grid, .readouts, .desk-cells, .desk-song-lane, .timeline-lane) {
+    --focus: var(--focus-glass); --gap: var(--surface-display); --hover: var(--lit);
+  }
+  :is(.step-row, .auto-strip) { padding: 6px; background: var(--surface-display); border-radius: var(--corner-glass); box-shadow: 0 0 0 1px var(--edge-deep); }
+  :is(.desk-cells:not(.desk-cells-empty):not(.desk-guest-note), .desk-song-lane, .timeline-lane) { background-color: var(--surface-display); }
+  .desk-cell.ghost { background: var(--surface-well); }
+  .scope-canvas { --edge-faint: var(--edge-step); border-color: var(--edge-deep); border-radius: var(--corner-glass); }
+  :is(.rack-readout:not(:empty), .song-block-count, .song-list-place, .song-list-count, .song-list-bars b, .song-list-time b, .song-list-total b, .song-player-time, .midi-pad-note:not(.none), .tour-count, .account-code,
+    .keyboard-panel-toggle .octave-shift-value, .rack .keyboard-range, .piano-roll-window, .record-session-time, .dropouts-figure) {
+    background: var(--surface-display); color: var(--value); font-family: var(--led-font); font-stretch: 75%; font-weight: 500; letter-spacing: 0; border-color: var(--edge-deep); border-radius: var(--corner-step); padding: 3px 5px;
+  }
+  .dropouts-figure[data-dropouts] { color: var(--danger-word); }
+  &[data-scheme="daylight"] .dropouts-figure[data-dropouts] { color: #ff9fa3; }
+  .tour-count { align-self: flex-start; }
+  .account-code { padding: 12px 14px; }
+  .song-block.playing .song-block-count { color: var(--value); }
+  .project-name { color: var(--text-label); }
+
+  /* Steps. An empty one is an unlit cell; a lit one says its loudness along its foot. */
+  :is(.step-cell, .auto-cell, .drum-step-btn) { border-color: var(--edge-step); border-radius: var(--corner-step); font-stretch: 75%; font-weight: 600; }
+  :is(.step-cell, .auto-cell, .drum-step-btn).beat { border-color: var(--edge-beat); }
+  .step-cell.has-note { border-color: var(--on); }
+  .step-cell.has-slide.has-note { background: linear-gradient(90deg, var(--on) 70%, var(--on-bright)); }
+  .step-cell.held { border-color: var(--on-deep); }
+  .step-cell.chance { border: 2px dashed var(--surface-display); }
+  .step-velocity-bar { left: 4px; bottom: 4px; max-width: calc(100% - 8px); background: var(--text-on); opacity: 0.72; border-radius: 1px; }
+  .drum-step-btn.active { opacity: 1 !important; border-color: var(--drum-color); position: relative; }
+  .drum-step-btn.active::after { content: ''; position: absolute; left: 4px; bottom: 3px; width: calc((100% - 8px) * var(--strength, 1)); height: 3px; background: var(--text-on); opacity: 0.72; border-radius: 1px; }
+  .drum-step-btn.active.chance { border: 2px dashed var(--surface-display); }
+  .drum-step-btn.current { box-shadow: 0 0 0 1px var(--lit); }
+  .drum-step-indicator { color: var(--text-glass-faint); font-stretch: 75%; border-radius: 2px; }
+  .drum-step-indicator.active { background: var(--lit); color: var(--text-on); text-shadow: none; }
+
+  /* The drum grid: one window behind every row, with each drum's name beside it. */
+  .drum-grid { gap: 0; }
+  .drum-cells { padding: 2px 6px; background: var(--surface-display); }
+  .drum-grid-row.header .drum-cells { padding-top: 5px; border-radius: var(--corner-glass) var(--corner-glass) 0 0; }
+  .drum-grid-row:is(:last-child, :has(+ .drum-add-row)) .drum-cells { padding-bottom: 6px; border-radius: 0 0 var(--corner-glass) var(--corner-glass); }
+  .drum-add-row { margin-top: 8px; }
+  .drum-name { border-radius: var(--corner-control); border-left: 6px solid var(--drum-color); color: var(--text-plain); font-weight: 550; text-align: left; padding: 0 6px; }
+  .drum-grid-row.selected .drum-name { border-color: var(--drum-color); color: var(--text-on); }
+  .drum-selected-dot { display: none; }
+  :is(.drum-strip-name, .drum-send-name) b { padding: 3px 8px; border-radius: var(--corner-step); background: var(--drum-color); color: var(--text-on); font-size: var(--type-label); font-weight: 650; }
+
+  /* The piano roll. */
+  .piano-roll { padding: 0; background: none; border: 0; }
+  .piano-roll-grid { background: var(--surface-display); border: 0; border-radius: var(--corner-glass); }
+  .piano-roll-cell { background: var(--surface-well); }
+  .piano-roll-cell.active { background: var(--on); border-radius: 2px; }
+  .piano-roll-cell.active.late { background: linear-gradient(90deg, var(--surface-well) var(--late), var(--on) var(--late)); }
+  .piano-roll-cell.held { background: linear-gradient(var(--on-glow), var(--on-glow)), var(--surface-well); }
+  .piano-roll-corner, .piano-roll-step-header { background: var(--surface-display); color: var(--text-glass-faint); font-family: var(--led-font); font-stretch: 75%; }
+  .piano-roll-step-header.beat { color: var(--text-glass); }
+  .piano-roll-step-header.playing { background: var(--lit); color: var(--text-on); box-shadow: none; }
+  .piano-roll-note-label { background: #f2f0ee; color: #201a1e; font-family: var(--led-font); font-stretch: 75%; }
+  .piano-roll-note-label.sharp { background: #241e22; color: #efeaed; }
+  .piano-roll-note-label.out-of-scale { color: #6d646a; }
+  .piano-roll-note-label.sharp.out-of-scale { color: #a79ea4; }
+  .keyboard-container { background: none; border: 0; padding: 0; }
+
+  /* Knobs: a ring of glass that fills, round a painted cap. The figures of a row of knobs share one strip of glass. */
+  .glass-dial { width: 42px; height: 42px; filter: none; display: block; }
+  .glass-dial circle { fill: none; }
+  .glass-dial .dial-ring { stroke: var(--surface-display); stroke-width: 7; }
+  .glass-dial .dial-unlit { stroke: var(--surface-well); stroke-width: 4; }
+  .glass-dial .dial-lit { stroke: var(--on); stroke-width: 4; }
+  /* In High Contrast the unlit ring is a line, since its fill is all but black. */
+  &[data-scheme="contrast"] .glass-dial .dial-unlit { stroke: var(--edge-step); stroke-width: 1.5; }
+  .glass-dial .dial-cap { fill: var(--surface-control); stroke: var(--edge-control); }
+  .glass-dial .dial-pointer { fill: none; stroke: var(--text); stroke-width: 2.5; stroke-linecap: round; }
+  :is(.knob-rotary, .drum-knob-rotary) { width: 42px; height: 42px; transform: none; border-radius: 50%; cursor: ns-resize; }
+  :is(.knob-rotary, .drum-knob-rotary):hover .dial-cap { stroke: var(--hover); fill: var(--surface-hover); }
+  :is(.knob-label, .drum-knob-label) { font-family: var(--panel-font); font-size: var(--type-caption); font-stretch: 80%; font-weight: 500; }
+  :is(.knob-value-input, .drum-knob-value-input, .fader-value) {
+    background: var(--surface-display); border-radius: var(--corner-step); font-size: 11px; font-stretch: 75%; font-weight: 500; letter-spacing: 0;
+  }
+  :is(.knob-disabled, .effects-block[data-off="true"]) {
+    .knob-rotary { opacity: 1; }
+    .dial-lit { stroke: var(--edge-step); }
+    .dial-pointer { stroke: var(--text-faint); }
+    .knob-value-input { color: var(--text-glass-faint); }
+  }
+  :is(.effects-knobs, .drum-inspector .rack-knobs, .synth-module > .rack-row > .rack-knobs, .rack-knobs .synth-model-macro-grid) {
+    gap: 0;
+    :is(.knob, .drum-knob) { flex: 1 1 0; min-width: 44px; padding: 0; gap: 3px; }
+    :is(.knob-value-input, .drum-knob-value-input) { box-sizing: border-box; width: 100%; min-width: 0; height: 20px; padding: 0; border-radius: 0; field-sizing: fixed; }
+    :is(.knob, .drum-knob):first-child :is(.knob-value-input, .drum-knob-value-input) { border-radius: var(--corner-step) 0 0 var(--corner-step); }
+    :is(.knob, .drum-knob):last-child :is(.knob-value-input, .drum-knob-value-input) { border-radius: 0 var(--corner-step) var(--corner-step) 0; }
+  }
+  .rack-knobs .synth-model-macro-grid { flex: 4 1 0; }
+
+  /* Faders: the lit part of the slot is the level. Fader.tsx says how far the cap travels. */
+  .fader-slot { width: 34px; height: calc(var(--fader-travel) + 20px); --cap: 20px; }
+  .fader-groove { top: 0; bottom: 0; width: 10px; margin-left: -5px; border-radius: 5px; background: var(--surface-display); overflow: hidden; }
+  .fader-groove::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: 2px; height: calc((100% - 4px) * var(--fader-at)); border-radius: 2px; background: var(--on); }
+  .fader-home { bottom: calc(var(--cap) / 2 - 1px + var(--fader-at) * var(--fader-travel)); background: linear-gradient(to right, var(--edge-strong) 0 5px, transparent 5px calc(100% - 5px), var(--edge-strong) calc(100% - 5px)); }
+  .fader-cap { left: 0; right: 0; height: var(--cap); bottom: calc(var(--fader-at) * var(--fader-travel)); }
+  .fader-cap::after { left: 5px; right: 5px; background: var(--text); }
+  .fader-slot:hover .fader-cap { background: var(--surface-hover); }
+
+  /* Sliders. The lit part is drawn out from the thumb and cut off by the slider's own edge. */
+  :is(.rack, .rack-dialog, .shared-card) input[type="range"] {
+    appearance: none; -webkit-appearance: none; height: 26px; min-width: 0; margin: 0; background: none; border-radius: 5px; overflow: hidden; cursor: ew-resize; accent-color: var(--on);
+    --thumb: 14px; --thumb-tall: 22px;
+    &::-webkit-slider-runnable-track { height: 26px; border: 0; border-radius: 5px; background: linear-gradient(var(--surface-display), var(--surface-display)) center / 100% 10px no-repeat; }
+    &::-webkit-slider-thumb {
+      -webkit-appearance: none; width: var(--thumb); height: var(--thumb-tall); margin-top: calc((26px - var(--thumb-tall)) / 2); border-radius: 4px; border: 0; box-shadow: inset 0 0 0 1px var(--edge-strong);
+      background: var(--surface-control); border-image: linear-gradient(90deg, var(--on) 50%, transparent 0) 0 1 / calc(50% - 2px) 100vw / 0 100vw;
+    }
+    &::-moz-range-track { height: 10px; border: 0; border-radius: 5px; background: var(--surface-display); }
+    &::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--on); }
+    &::-moz-range-thumb { width: var(--thumb); height: var(--thumb-tall); box-sizing: border-box; border: 1px solid var(--edge-strong); border-radius: 4px; background: var(--surface-control); }
+    &:hover:not(:disabled)::-webkit-slider-thumb { background: var(--surface-hover); box-shadow: inset 0 0 0 1px var(--hover); }
+    &:disabled { opacity: 1; cursor: default; }
+    &:disabled::-webkit-slider-thumb { border-image: none; }
+  }
+  .knob-sheet-row input[type="range"] { height: 48px; --thumb: 28px; --thumb-tall: 44px; }
+  .knob-sheet-row input[type="range"]::-webkit-slider-runnable-track { height: 48px; }
+  .knob-sheet-row input[type="range"]::-webkit-slider-thumb { margin-top: 2px; }
+  .knob-sheet-value { font-family: var(--display-font); font-weight: 900; text-shadow: none; border-radius: var(--corner-glass); }
+
+  /* The top bar. */
+  .readouts { display: flex; align-items: center; }
+  .readouts .tempo-display-group { display: contents; }
+  .readouts .tap-tempo-btn { order: 3; margin-left: 5px; }
+  .tempo-led { height: 46px; align-items: center; gap: 6px; padding: 0 12px; border-radius: var(--corner-glass); box-sizing: border-box; }
+  .readouts .tempo-led:first-child { border-radius: var(--corner-glass) 0 0 var(--corner-glass); border-right: 0; }
+  .readouts .bar-readout { border-radius: 0 var(--corner-glass) var(--corner-glass) 0; border-left: 0; cursor: default; }
+  .tempo-led-label { order: 1; color: var(--text-glass-faint); font-family: var(--panel-font); }
+  .tempo-led-value, .rack .tempo-led-input { font-family: var(--display-font); font-size: var(--type-display); font-weight: 900; line-height: 1; text-shadow: none; letter-spacing: 0; }
+  .rack input.tempo-led-input { height: 46px; box-sizing: border-box; background: var(--surface-display); color: var(--value); border-color: var(--edge-deep); font-family: var(--display-font); }
+  .metronome-panel {
+    position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+    background: var(--surface-control); border: 1px solid var(--edge-strong); border-radius: var(--corner-panel); box-shadow: var(--shadow-float);
+  }
+  .mute-button { min-width: 0; }
+
+  /* Scenes and the song. */
+  .scene-chip { box-shadow: var(--shadow-control); }
+  .song-block-count { align-self: center; }
+  .song-block.playing { box-shadow: 0 0 0 1px var(--on-deep); }
+  .timeline-head { background: var(--surface-panel); }
+
+  /* The mixer: a synth's tag is glass with its colour under it, a drum's is filled. The two share colours. */
+  .mixer-desk { gap: 6px 10px; }
+  .mixer-group { padding: 0; background: none; border: 0; }
+  .mixer-strips { gap: 4px; }
+  .mixer-strip { width: 54px; padding: 6px 2px; border-top: 0; justify-content: flex-start; }
+  .mixer-name { height: auto; min-height: 4.2em; gap: 3px; }
+  .mixer-name b { box-sizing: border-box; width: 100%; padding: 4px 1px; border-radius: var(--corner-step); background: var(--surface-control); color: var(--text); font-weight: 650; font-stretch: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mixer-strip[data-drum] .mixer-name b { background: var(--drum-color); color: var(--text-on); }
+  .mixer-strip[data-lane] .mixer-name b { background: var(--surface-display); color: var(--text-glass); box-shadow: inset 0 -3px 0 var(--track); }
+  .mixer-strip[data-muted] .mixer-name b { background: var(--surface-display); color: var(--text-glass-faint); }
+  [data-lane="1"] { --track: var(--track-1); }
+  [data-lane="2"] { --track: var(--track-2); }
+  [data-lane="3"] { --track: var(--track-3); }
+  [data-lane="4"] { --track: var(--track-4); }
+  [data-lane="5"] { --track: var(--track-5); }
+  .mixer-strip :is(.knob, .fader) { width: 100%; }
+  .mixer-strip :is(.knob-value-input, .fader-value) { box-sizing: border-box; width: 100%; height: 20px; padding: 0; field-sizing: fixed; }
+  .mixer-picture { border-top: 0; width: 140px; }
+  .mixer-picture .scope-canvas { height: 84px; }
+
+  /* Dialogs. */
+  .rack-dialog { border-radius: var(--corner-panel); }
+  .rack-dialog-header { border-bottom: 0; padding: 16px 16px 8px 20px; }
+  .rack-dialog-body { padding: 8px 20px 20px; line-height: 1.45; }
+  @media (prefers-reduced-motion: no-preference) {
+    :is(.rack-menu-list, .rack-dialog, .metronome-panel) { animation: glass-open var(--move) both; }
+  }
+
+  /* A wide screen: every instrument is What, When, How. The part on the left, sixteen columns of glass
+     that the steps, the roll and the drum grid all share, and the knobs and the picked step on the right. */
+  @media (min-width: 1060px) {
+    .rack-page { --plate: 150px; --side: 56px; --knobs: 266px; }
+    .rack-btn { min-height: 32px; padding: 0 12px; }
+    :is(.lane-tools, .line-tools, .auto-tools, .keyboard-panel-toggle, .piano-roll-header, .drum-strip-tools, .drum-inspector, .scope-modes, .dropouts, .mixer-ms, .drum-add-row, .effects-row-head, .song-list, .timeline) .rack-btn { min-height: 26px; padding: 0 8px; font-size: var(--type-caption); }
+    :is(.rack select, .rack input[type="number"]) { min-height: 26px; padding-block: 0; }
+    .song-module :is(select, input) { min-height: 32px; }
+    .rack-btn:is(.unit-help, .unit-fold) { min-height: 0; padding: 0; font-size: var(--type-caption); box-shadow: none; }
+    .rack-ms button { width: 26px; height: 26px; }
+    .rack-ms.mode-toggle { width: auto; }
+    .rack-ms.mode-toggle button { width: auto; height: 32px; padding: 0 12px; font-size: var(--type-label); }
+    .mixer-ms { gap: 2px; }
+    .mixer-ms .rack-btn { width: 24px; padding: 0; }
+    .scene-chip { min-height: 32px; padding: 0 12px; }
+    /* The bar is one line on a screen 1280 wide. */
+    .transport .brand { min-width: 0; width: auto; }
+    .transport:not(.desk-bar) .rack-btn { padding: 0 7px; }
+    .transport:not(.desk-bar) .project-line { gap: 6px; }
+    .transport:not(.desk-bar) .save-state { width: 6.2em; }
+    .transport:not(.desk-bar) .rack-btn.play-all-button { min-width: 96px; }
+    .play-all-button { min-width: 108px; min-height: 46px; }
+    .transport:not(.desk-bar) .tempo-led { padding: 0 9px; }
+    .metronome-switches { gap: 0; }
+    .metronome-switches > .rack-btn, .metronome-more > .rack-btn { border-radius: 0; margin-left: -1px; }
+    .metronome-switches > .rack-btn:first-child { border-radius: var(--corner-control) 0 0 var(--corner-control); margin-left: 0; }
+    .metronome-more > .rack-btn { border-radius: 0 var(--corner-control) var(--corner-control) 0; }
+    .step-cell { height: 38px; }
+    .fader-slot { height: 132px; }
+
+    /* An open lane: no box round its editor, so the roll's columns are the steps' columns. */
+    .synth-controls-panel { padding: 0; background: none; border: 0; }
+    .synth-notes { display: grid; grid-template-columns: calc(var(--plate) + var(--side) + 12px) minmax(0, 1fr) var(--knobs); gap: 12px; align-items: start; }
+    .synth-notes > .step-tools { display: contents; }
+    .lane-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; grid-column: 1; grid-row: 1; padding-right: 48px; }
+    .step-tools-swap { grid-column: 3; grid-row: 1; align-items: start; padding-left: 8px; }
+    .step-tools-controls {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px 8px; align-items: center;
+      > label { grid-column: 1 / -1; display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; gap: 8px; }
+      > label > select { grid-column: 2 / -1; width: 100%; }
+      > .step-tools-name { grid-column: 1; grid-row: 1; font-weight: 650; }
+      > .toggle { grid-column: 2; grid-row: 1; }
+    }
+    .synth-notes > .keyboard-panel { grid-column: 2; grid-row: 1; overflow: visible; }
+    .line-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; grid-column: 1 / -1; grid-row: 2; }
+    /* The note names stand in the first column's right edge; the first cell is where the first step is. */
+    .piano-roll-hint { display: none; }
+    .piano-roll-header { justify-content: flex-start; }
+    .piano-roll-header h2 { margin-right: auto; }
+    .piano-roll-grid {
+      grid-template-columns: 44px repeat(var(--roll-columns), minmax(0, 1fr)) !important; column-gap: 3px; row-gap: 1px;
+      width: calc(100% + 41px + 12px); margin-left: -41px; padding: 0; max-height: 268px; overflow-x: hidden; overflow-y: scroll; scrollbar-gutter: stable;
+      padding-right: 6px; box-sizing: border-box; border-radius: var(--corner-glass) 0 0 var(--corner-glass);
+      &::-webkit-scrollbar { width: 12px; }
+      &::-webkit-scrollbar-thumb { background: var(--edge-step); border: 3px solid var(--surface-display); border-radius: 6px; }
+    }
+    /* The keys have no steps over them, so they take both columns, under the tools and beside the picked step. */
+    .synth-notes:has(.keyboard-container) {
+      grid-template-rows: auto auto 1fr;
+      > .keyboard-panel { grid-column: 1 / 3; grid-row: 3; }
+      .lane-tools { grid-column: 1 / 3; padding-right: 0; }
+      .line-tools { grid-column: 1 / 3; }
+      .step-tools-swap { grid-row: 1 / 4; }
+    }
+    /* With no automation on show the row is its menu and Auto; what they do is in Help. */
+    .auto-empty { display: none; }
+    .synth-module > .auto-row > .auto-tools { grid-column: 4; }
+    :is(.drum-auto, .fx-auto-row):has(> .auto-empty) { display: flex; }
+
+    /* The drums: a line for the kit, then the names, the window and the picked step, then the row's tools. */
+    .drum-machine { display: grid; grid-template-columns: minmax(0, 1fr) var(--knobs); gap: 10px 12px; align-items: start; }
+    .drum-machine[data-folded] { display: flex; }
+    :is(.drum-top, .drum-strip) { display: contents; }
+    .drum-top > .rack-plate {
+      grid-column: 1; grid-row: 1; width: auto; flex-direction: row; align-items: center; gap: 8px; padding-right: 60px;
+      > .drum-kit-select { width: 190px; margin: 0; max-width: none; }
+      > .unit-help { top: 4px; }
+      > .unit-fold { top: 4px; right: 32px; }
+    }
+    .drum-top > .drum-grid { grid-column: 1; grid-row: 2; }
+    .drum-top > .drum-auto { grid-column: 1; grid-row: 3; }
+    .drum-top > .rack-knobs { grid-column: 2; grid-row: 4; justify-content: space-between; align-items: center; }
+    .drum-strip > .drum-strip-name { grid-column: 2; grid-row: 1; width: auto; align-self: center; flex-wrap: wrap; }
+    .drum-strip > .drum-sound, .drum-strip > .rack-btn { grid-column: 2; grid-row: 3; justify-self: start; }
+    .drum-strip > .rack-btn { justify-self: end; }
+    .drum-inspector { grid-column: 2; grid-row: 2; display: grid; gap: 10px; }
+    .drum-strip-tools { grid-column: 1; grid-row: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .drum-sends { grid-column: 1 / -1; grid-row: 5; }
+    .drum-inspector .rack-knobs { order: 1; flex-wrap: wrap; justify-content: flex-start; row-gap: 8px; }
+    .drum-inspector .rack-knobs .drum-knob { flex: 0 0 25%; }
+    .drum-inspector .drum-step-details { order: 2; display: grid; gap: 7px; }
+    .drum-inspector .drum-step-details label { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 8px; }
+    .drum-inspector .drum-step-details input[type="range"] { width: 100%; }
+    .drum-inspector .drum-strip-toggles { order: 3; }
+    .drum-grid-row { grid-template-columns: calc(var(--plate) + var(--side) + 12px - 60px) 54px minmax(0, 1fr); }
+    .drum-auto { grid-template-columns: calc(var(--plate) + var(--side) + 12px - 60px) 54px minmax(0, 1fr); }
+    .drum-add-row { grid-template-columns: auto; }
+    .drum-name { height: 28px; }
+    .drum-step-btn { height: 28px; }
+
+    .effects-panel { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .effects-panel-header { flex-direction: row; justify-content: flex-start; align-items: center; gap: 16px; padding-right: 60px; }
+    .effects-panel-header .unit-fold { top: 0; right: 32px; }
+    .effects-grid { gap: 8px; }
+    .effects-block { grid-template-columns: auto minmax(0, 1fr); align-content: start; }
+    /* A menu says what it is by what it shows; its name stays for a screen reader. */
+    .effects-toggle > span { display: none; }
+    .effects-row-head { flex-wrap: nowrap; }
+    .effects-row-head select { max-width: 110px; }
+  }
+
+  /* A narrow screen: the same glass, bigger targets, and dialogs that come up as sheets. */
+  @media (max-width: 1059px), (max-width: 960px) and (max-height: 500px) and (orientation: landscape) {
+    .rack { padding: 0 max(4px, env(safe-area-inset-right)) 0 max(4px, env(safe-area-inset-left)); gap: 6px; }
+    .rack-unit { padding: 10px; }
+    .rack-btn:not(.name-switch):not(.unit-help):not(.unit-fold) { min-height: 40px; }
+    .drum-name { padding: 2px 4px; font-size: var(--type-caption); font-stretch: 80%; height: 100%; }
+    .drum-cells { padding: 3px 4px; }
+    .glass-dial { width: 44px; height: 44px; }
+    :is(.knob-rotary, .drum-knob-rotary) { width: 44px; height: 44px; }
+    :is(.rack .knob-value-input, .rack .drum-knob-value-input, .rack .fader-value) { font-size: var(--type-caption); }
+    :is(.effects-knobs, .drum-inspector .rack-knobs) { flex-wrap: wrap; row-gap: 8px; }
+    .rack .fader-slot { width: 44px; height: calc(var(--fader-travel) + 28px); --cap: 28px; }
+    .mixer-strip { width: 78px; }
+    .mixer-ms { flex-direction: row; gap: 2px; min-height: 44px; }
+    .mixer-ms .rack-btn { width: 35px; padding: 0; }
+    .unit-bar { background: var(--surface-rail); box-shadow: none; }
+    .unit-tab { font-stretch: 78%; font-size: var(--type-caption); letter-spacing: 0; }
+    .unit-tab[aria-current] { background: var(--surface-panel); box-shadow: inset 0 4px 0 var(--on), inset 0 5px 0 var(--on-deep); }
+    .unit-bar .unit-tab[aria-current]:focus-visible { box-shadow: inset 0 4px 0 var(--on), inset 0 0 0 6px var(--gap); }
+    .rack-dialog-overlay:not(.small) { place-items: end stretch; }
+    .rack-dialog-overlay:not(.small) .rack-dialog {
+      height: auto; max-height: calc(100dvh - 24px - env(safe-area-inset-top)); padding-top: 0; border-top: 1px solid var(--edge-strong); border-radius: 16px 16px 0 0;
+    }
+    .rack-dialog-body { flex: 0 1 auto; min-height: 0; }
+    .tempo-led-value { font-size: 26px; }
+  }
+}
+@keyframes glass-open { from { opacity: 0; transform: translateY(6px); } }

@@ -59,7 +59,7 @@ compatibility. See `README.md` and `docs/CONTROL_AUDIT.md`.
 | `server/src/localDatabase.ts` / `server/dev.ts` | An in-memory SQLite with D1's interface, and a local runner for it. Used by tests and `npm run dev:api`; never deployed |
 | `server/migrations/` | The database schema. Add a new numbered file; never edit one that has been applied |
 | `ui/src/services/layoutChoice.ts` | This browser's layout, the rack (default) or the desk (`docs/DESK_LAYOUT_PLAN.md`): `data-layout="desk"` on the root element, and every desk rule in `rack.css` is under it |
-| `ui/src/services/deskFrame.ts` / `ui/src/rack/DeskTrackList.tsx` / `DeskDockBar.tsx` | The desk layout's frame, wide screens only: the dock's track, tab and height (this browser's), the tracks region (headers and the overview grid, `deskOverview.ts`, `DeskCells.tsx`; the drum choice is shared through `drumSelection.ts`), and the dock's handle and tabs. The units are hidden by CSS, never unmounted (`docs/agents/interface.md`). Stage 4 adds `services/deskSong.ts` / `DeskSong.tsx` / `DeskPeople.tsx`: the Song view, which of its two views shows, and the people in the top bar and on track headers. Stage 5 adds the phone: `services/deskSheet.ts` / `DeskSheetBar.tsx`, the sheet that is the dock on a narrow screen |
+| `ui/src/services/deskFrame.ts` / `ui/src/rack/DeskTrackList.tsx` / `DeskDockBar.tsx` | The desk layout's frame: the dock's track, tab and height (this browser's), the tracks region (`deskOverview.ts`, `DeskCells.tsx`, `drumSelection.ts`) and the dock's handle and tabs. Units are hidden by CSS, never unmounted (`docs/agents/interface.md`). `deskSong.ts` / `DeskSong.tsx` / `DeskPeople.tsx` are its Song view and people; `deskSheet.ts` / `DeskSheetBar.tsx` the phone's sheet |
 | `ui/src/services/account.ts` | Browser side of accounts: the session and every API call. `accountsEnabled` is false when the build has no `VITE_API_URL` |
 | `ui/src/services/guests.ts` | Guest instruments: address and data checks, per-site consent, the shared-clock helpers and `guestLink`, which tells guests about the transport |
 | `ui/src/rack/GuestModule.tsx` / `ui/src/hooks/guestAudio.ts` | The guest's rack unit and frame, and the player that brings its audio into the mixer |
@@ -127,6 +127,7 @@ compatibility. See `README.md` and `docs/CONTROL_AUDIT.md`.
   - `docs/agents/samples.md`: imported samples, the sample engine, built-in or bundled recordings, cymbals, the Recorded kit, percussion voices, or samples in project files.
   - `docs/agents/midi-and-recording.md`: MIDI in or out, pads, Learn, devices, pitch bend and the wheel, recording notes, or the click and count-in.
   - `docs/agents/guest-notes.md`: a lane's notes played by a guest.
+  - `docs/agents/style-book.md`: the Glass look (New Look on the header, `services/lookChoice.ts`, `ui/src/rack/glass.css`), or how anything on the rack is drawn: both looks must be kept right.
   - `docs/agents/editing.md`: the starting-points strip, Copy bar and Copy to, the song's views, scene colours, chords and note lengths, Transpose, Randomize, automation and Auto, or a step's chance, repeats, offset, strum and slide.
 - There are many projects. `localService` holds the open one, with a working copy in `localStorage` (written synchronously, so it survives a closing tab) and a record in the library that is updated after every write. Switching projects goes through `stash()` then `activate()`, which emits `init`. Project operations are async methods on `localService` (`newProject`, `openProject`, `copyProject`, `renameProject`, `deleteProject`, `importProject`), not operations.
 - Each project keeps up to 20 earlier versions in the library (`keepVersion` in `localService.ts`): one when it is opened, one every five minutes of editing, and one before anything replaces it (a sync download, a restore). A version identical to the last one kept is skipped, compared in `normalized()` form. Anything new that overwrites a project must call `keepVersion` first.
@@ -190,6 +191,8 @@ compatibility. See `README.md` and `docs/CONTROL_AUDIT.md`.
 - The service worker serves hashed files under `assets/` cache-first and everything else network-first. Keep unhashed files (the page, `audio-worklet.js`) network-first, or an update would pair a new app with a stale worklet.
 
 ## Colours and States
+This section and the next describe the classic look, the default. The other look, Glass, is `docs/agents/style-book.md`.
+
 The rack's colours are named in `rack.css` (on `.rack-page`) by the job they do. A new control
 picks from these names and never writes a colour out; if no name fits, add one there and to this
 table. The names from before (`--amber`, `--ink`, `--legend`, `--dim` and the rest) are gone.

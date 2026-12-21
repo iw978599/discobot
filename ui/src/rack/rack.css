@@ -752,6 +752,8 @@
 .fx-auto-row .auto-pick select { flex: 0 1 220px; }
 .fx-auto-row > .auto-tools { justify-content: flex-start; }
 
+/* Groups that only the Glass look (glass.css) places: here they have no box, so their parts stand in the row as they are. */
+.lane-tools, .line-tools, .drum-strip-tools, .drum-inspector { display: contents; }
 /* synth editor */
 .synth-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--edge-faint); }
 .synth-tabs button {
