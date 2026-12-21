@@ -52,7 +52,33 @@ def beats(path):
     for _, start in sorted(found, reverse=True)[:4]:
         b = librosa.beat.beat_track(onset_envelope=env, sr=sr, hop_length=hop, start_bpm=start, tightness=100, trim=False)[1]; gap = np.diff(b); bpm = 60 * rate / np.median(gap)
         tries.append((np.mean([env[max(0, x - 2):x + 3].max() for x in b]) * np.exp(-.5 * (np.log2(bpm / 108) / .7) ** 2) - 2 * np.mean(abs(np.diff(gap)) / np.median(gap)), b, bpm))
-    tries.sort(key=lambda x: -x[0]); b = tries[0][1]; print('beat candidates', [(round(float(s), 2), round(float(x), 1)) for s, _, x in tries])
+    tries.sort(key=lambda x: -x[0]); b, main = tries[0][1], tries[0][2]; print('beat candidates', [(round(float(s), 2), round(float(x), 1)) for s, _, x in tries])
+    # A song may change gear: the pulse is asked again every four seconds, and a stretch of twenty or more at another
+    # tempo (not half, double or a drift) is tracked on its own.
+    speeds = np.geomspace(60, 200, 90); size, jump = int(12 * rate), int(4 * rate); seen = []
+    for a in range(0, max(1, len(env) - size), jump):
+        w = env[a:a + size] - env[a:a + size].mean(); q = librosa.autocorrelate(w, max_size=int(4.2 * rate)); q = q / (q[0] + 1e-9)
+        pull = lambda lag: q[max(1, int(lag) - 1):int(lag) + 3].max() if lag + 3 < len(q) else 0
+        seen.append([sum(pull(60 * rate / s * k) for k in (1, 2, 3, 4)) / 4 - .12 * abs(np.log2(s / main)) for s in speeds])
+    seen = np.array(seen); far = np.abs(np.log2(speeds[:, None] / speeds[None])); V = seen[0].copy(); back = []
+    for row in seen[1:]: m = V[None] - np.minimum(6 * far, .9); back.append(m.argmax(1)); V = m.max(1) + row
+    k = int(V.argmax()); way = [k]
+    for m in back[::-1]: k = int(m[k]); way.append(k)
+    pace = speeds[np.array(way[::-1])]; zones = [[0, [pace[0]]]]
+    for i, s in enumerate(pace[1:], 1):
+        ratio = abs(np.log2(s / np.median(zones[-1][1])))
+        if ratio > .13 and abs(ratio - 1) > .13: zones.append([i, [s]])
+        else: zones[-1][1].append(s)
+    zones = [x for x in zones if len(x[1]) >= 5] or zones[:1]; merged = [zones[0]]
+    for x in zones[1:]:
+        if abs(np.log2(np.median(x[1]) / np.median(merged[-1][1]))) > .13: merged.append(x)
+    if len(merged) > 1:
+        track = lambda s: librosa.beat.beat_track(onset_envelope=env, sr=sr, hop_length=hop, bpm=float(s), tightness=200, trim=False)[1]; tracks = [track(np.median(x[1])) for x in merged]; hit = lambda x: env[max(0, x - 2):x + 3].max(); b = tracks[0]
+        for x, new in zip(merged[1:], tracks[1:]):
+            # The change is where leaving the old pulse for the new one catches the most attacks for each beat.
+            guess = x[0] * jump + size // 2; near = range(guess - int(10 * rate), guess + int(10 * rate), 8); lo, hi = guess - int(14 * rate), guess + int(14 * rate)
+            worth = lambda c: np.mean([hit(y) for y in b if lo < y < c] + [hit(y) for y in new if c <= y < hi]); c = max(near, key=worth); print(f'the tempo changes near {c / rate:.1f} s, to {np.median(x[1]):.0f}')
+            b = np.concatenate([b[b < c], new[new >= c]]); b = b[np.concatenate([[True], np.diff(b) > .15 * rate])]
     C = librosa.feature.chroma_cqt(y=har, sr=sr, hop_length=hop, bins_per_octave=36); n = len(b); edge = np.append(b, min(C.shape[1], b[-1] + int(np.median(np.diff(b)))))
     c = np.array([np.median(C[:, a:max(a + 1, z)], 1) for a, z in zip(edge, edge[1:])]); u = lambda v: v / (np.linalg.norm(v) + 1e-9)
     turn = np.array([1 - u(c[max(0, i - 2):i].sum(0)) @ u(c[i:i + 2].sum(0)) if i else 0 for i in range(n)])
@@ -129,6 +155,8 @@ def music(path):
     while lines[0] - meter * step > -.15 * step: lines.insert(0, lines[0] - meter * step)
     while lines[-1] + meter * step < total: lines.append(lines[-1] + meter * step)
     bars = np.array(lines); n = len(bars) - 1; bpm = 60 * meter / np.diff(bars)
+    steady = [float(np.median(bpm[max(0, i - 4):i + 5])) for i in range(n)]; turns = [i for i in range(6, n - 6) if abs(np.log2(np.median(bpm[i:i + 6]) / np.median(bpm[i - 6:i]))) > .2]
+    if turns: doubts.append('THE TEMPO CHANGES GEAR near ' + ', '.join(f'{bars[i]:.0f}s ({steady[max(0, i - 6)]:.0f} to {steady[min(n - 1, i + 6)]:.0f})' for i in turns if i - 1 not in turns) + ': the bar lines just there are the least certain')
     if len(odd) > .06 * len(gaps): doubts.append(f'{len(odd)} of {len(gaps)} bars do not have {meter} beats: the time signature changes or the bar lines slip. Near: ' + ', '.join(f'{db[i]:.1f}s ({g})' for i, g in odd[:10]))
     spread = np.percentile(bpm, [10, 50, 90])
     if spread[2] / spread[0] > 1.03: doubts.append(f'the tempo moves ({spread[0]:.1f} to {spread[2]:.1f}): give each section its own tempo and cut the singing every two bars')
@@ -160,7 +188,7 @@ def music(path):
 
     # Harmony: colour of each beat, the tuning, the key, a chord for each beat.
     N = np.load(W / 'notes.npz'); parts = {p: stem(p) for p in HARMONY}; har = sum(parts.values()); tune = float(librosa.estimate_tuning(y=har, sr=22050))
-    if abs(tune) > .2: doubts.append(f'the recording is {tune * 100:+.0f} cents from standard pitch: tune what is made from it, or the parts added to it')
+    if abs(tune) > .1: doubts.append(f'the recording is {tune * 100:+.0f} cents from standard pitch: vocal-32000.wav is moved as a whole to match the instruments, and vocals.py does the same')
     C = librosa.feature.chroma_cqt(y=har, sr=22050, hop_length=512, tuning=tune, bins_per_octave=36); CB = librosa.feature.chroma_cqt(y=parts['bass'], sr=22050, hop_length=512, fmin=librosa.note_to_hz('E1'), n_octaves=3, tuning=tune)
     grid = np.interp(np.arange(n * meter + 1) / meter, np.arange(n + 1), bars); at = np.clip((grid * 22050 / 512).astype(int), 0, C.shape[1] - 1)
     cut = lambda M: np.array([np.median(M[:, a:max(a + 1, z)], 1) for a, z in zip(at, at[1:])]); cb, bb = cut(C), cut(CB)
@@ -183,17 +211,33 @@ def music(path):
     count = {}; quiet = np.array([np.sqrt(np.mean(har[int(a * 22050):int(z * 22050)] ** 2)) if z > a and int(z * 22050) > 0 else 0 for a, z in zip(np.maximum(grid, 0), np.maximum(grid[1:], .01))]); sounding = quiet > .1 * np.percentile(quiet, 90)
     for i, s in enumerate(seq):
         if sounding[i]: count[s] = count.get(s, 0) + 1
+    # How long the band spends on each of the twelve notes, in the whole song or some of its bars.
+    def spent(a=0, z=n):
+        c = np.zeros(12)
+        for p in HARMONY:
+            for o, e, pitch, v in N[p]:
+                if bars[a] <= o < bars[z] and v > .35: c[int(pitch) % 12] += e - o
+        return c / (c.sum() + 1e-9)
+    whole = spent()
     def home(r, mode):
         own = {(r + s) % 12 for s in ((0, 2, 4, 5, 7, 9, 11) if mode == 'major' else (0, 2, 3, 5, 7, 8, 10, 11))}; all_ = sum(count.values()) + 1e-9
         inside_ = sum(c for s, c in count.items() if all((chords[s][0] + x) % 12 in own for x in KINDS[chords[s][1]])) / all_
         tonic = sum(c for s, c in count.items() if chords[s][0] == r and (('m' in chords[s][1] and chords[s][1] != 'maj7') == (mode == 'minor') or chords[s][1] in ('5', 'sus4'))) / all_
-        return inside_ + .8 * tonic
+        return inside_ + .8 * tonic + 4 * sum(whole[s] for s in own if mode == 'major' or s != (r + 11) % 12)
     keys = sorted(((f + home(r, m), r, m) for f, r, m in fit[:6]), reverse=True); key = (keys[0][1], keys[0][2]); scale = [(key[0] + s) % 12 for s in ((0, 2, 4, 5, 7, 9, 11) if key[1] == 'major' else (0, 2, 3, 5, 7, 8, 10))]
     if keys[0][0] - keys[1][0] < .12: doubts.append(f'the key could be {NAMES[keys[1][1]]} {keys[1][2]} (close to {NAMES[key[0]]} {key[1]})')
 
     # A bare fifth is named for the chord the key makes of it.
     third_ = lambda c: next((i for i, (r, k) in enumerate(chords) if r == chords[c][0] and k == ('' if (chords[c][0] + 4) % 12 in scale else 'm')), c) if chords[c][1] == '5' and chords[c][0] in scale else c
     seq = [third_(c) for c in seq]
+    # The notes of one section: the key's, but where the band plainly plays the neighbour of one instead (a borrowed
+    # chord, a mode), that. Tuning a voice to the key alone bent every such note a semitone out.
+    def local(a, z):
+        c, own = spent(a, z), list(scale)
+        for i, s in enumerate(scale):
+            for o in ((s + 1) % 12, (s - 1) % 12):
+                if o not in scale and c[o] > .04 and c[o] > 3 * c[s]: own[i] = o
+        return own
     # Bar by bar, then the sections: where the sound or the chords change, in phrases of four bars where they fit.
     level = lambda y, sr=22050: np.array([np.sqrt(np.mean(y[max(0, int(a * sr)):max(1, int(z * sr))] ** 2)) for a, z in zip(bars, bars[1:])]); loud = {p: level(parts[p]) for p in HARMONY}; loud['drums'], loud['vocals'] = level(dr, 44100), level(stem('vocals')); loud['mix'] = level(mix)
     A = np.array([20 * np.log10(v / (np.percentile(v, 95) + 1e-9) + .03) / 30 for k, v in loud.items()]).T; Hm = cb.reshape(n, -1); rhythm = np.concatenate([drums['kick'], drums['snare']], 1)
@@ -213,9 +257,14 @@ def music(path):
         for i, (p, h) in enumerate(kinds):
             if np.abs(p - prof[0]).max() < .33 and float(h @ prof[1]) > .9: letter = i; break
         if letter is None: kinds.append(prof); letter = len(kinds) - 1
-        sections.append(dict(id=f's{len(sections) + 1:02d}', kind=chr(65 + letter % 26), bar=a, bars=z - a, start=round(float(bars[a]), 3), end=round(float(bars[z]), 3), five=round(float(bars[min(z, a + 4)]), 3), bpm=round(float(60 * meter * (z - a) / (bars[z] - bars[a])), 2),
+        sections.append(dict(scale=[NAMES[s] for s in local(a, z)], id=f's{len(sections) + 1:02d}', kind=chr(65 + letter % 26), bar=a, bars=z - a, start=round(float(bars[a]), 3), end=round(float(bars[z]), 3), five=round(float(bars[min(z, a + 4)]), 3), bpm=round(float(60 * meter * (z - a) / (bars[z] - bars[a])), 2),
             sings=len(mine) >= 3, levels={k: round(float(v[a:z].mean() / (np.percentile(v, 95) + 1e-9)), 2) for k, v in loud.items()}, words=' '.join(w['word'] for w in mine)))
-    voice = stem('vocals', 32000); sf.write(W / 'vocal-32000.wav', voice / max(1, np.abs(voice).max()), 32000, subtype='PCM_16')  # what the project file carries
+    voice = stem('vocals', 32000)
+    if abs(tune) > .1:  # brought up or down as a whole to standard pitch, where Discobot's instruments are
+        from pedalboard import time_stretch
+        voice = time_stretch(voice[None].astype(np.float32), 32000, pitch_shift_in_semitones=-tune, high_quality=True, preserve_formants=True)[0][:len(voice)]
+    sf.write(W / 'vocal-32000.wav', voice / max(1, np.abs(voice).max()), 32000, subtype='PCM_16')  # what the project file carries
+    low = librosa.resample(voice, orig_sr=32000, target_sr=24000); sf.write(W / 'vocal-24000.wav', low / max(1, np.abs(low).max()), 24000, subtype='PCM_16')
     key_words = lambda s: set(s['words'].lower().replace(',', '').replace('.', '').split())
     for s in sections:
         same = [o for o in sections if o is not s and s['sings'] and o['sings'] and len(key_words(s) & key_words(o)) > .6 * min(len(key_words(s)), len(key_words(o)))]
@@ -224,12 +273,12 @@ def music(path):
 
     # What each part plays, as the song files write it: [step, note, length, strength], a list for each bar.
     def played(p, a, z):
-        ev = N[p]; out = [[] for _ in range(z - a)]
+        ev = N[p]; out = [[] for _ in range(z - a)]; own = local(a, z)
         if not len(ev): return out
         s, e = where(ev[:, 0]) * steps, where(ev[:, 1]) * steps; floor = .3 if p != 'bass' else .25; seen = set()
         for x, y, (_, _, pitch, v) in sorted(zip(s, e, ev), key=lambda k: -k[2][3]):
             k = int(round(x)); b, st = divmod(k, steps)
-            if not a <= b < z or v < floor or (int(pitch) % 12 not in scale and v < .5) or (k, int(pitch)) in seen or loud[p][b] < .06 * np.percentile(loud[p], 95): continue
+            if not a <= b < z or v < floor or (int(pitch) % 12 not in own and v < .5) or (k, int(pitch)) in seen or loud[p][b] < .06 * np.percentile(loud[p], 95): continue
             seen.add((k, int(pitch))); out[b - a].append([st, name(pitch), max(1, int(round(y - x))), round(float(min(1, .35 + v)), 2)])
         for b in out: b.sort()
         return [[x for x in b if not (p == 'bass' and any(o is not x and o[0] == x[0] and o[3] > x[3] for o in b))] for b in out]
@@ -247,6 +296,8 @@ def music(path):
             for k in range(steps): c = int((bars[b] + (bars[b + 1] - bars[b]) * k / steps) * 22050 / 256); r[k] += bassy[max(0, c - 3):c + 4].max() if 0 <= c < len(bassy) - 4 else 0
         # A slip is less than a beat; a strong 3 is only a style.
         if (0 < r.argmax() < per or r.argmax() > steps - per) and r[r.argmax()] > 1.25 * r[0]: doubts.append(f"section {s['id']}: the bass strikes harder on step {int(r.argmax())} than on the 1. A phrase that starts early, or the bar line is out")
+    other = [s for s in sections if set(s['scale']) != {NAMES[x] for x in scale}]
+    if other: doubts.append('some sections use notes outside the key, and the voice is tuned to each section\'s own: ' + ', '.join(f"{s['id']} ({' '.join(x for x in s['scale'] if x not in {NAMES[y] for y in scale})})" for s in other))
     for w in lyric:
         b = float(where(w['start'])); w['bar'] = int(b); w['beat'] = round((b % 1) * meter, 2)
     weak = [w for w in lyric if min(w['fit'], w['sure']) < .35]

@@ -10,7 +10,7 @@ from pedalboard import time_stretch, Pedalboard, HighpassFilter, Compressor, Noi
 W, bpm = sys.argv[1], float(sys.argv[2]); AMOUNT = float(sys.argv[sys.argv.index('--tune') + 1]) if '--tune' in sys.argv else .9
 A = json.load(open(f'{W}/analysis.json')); sr, OUT = 44100, 32000; v = librosa.load(f'{W}/stems/vocals.wav', sr=sr)[0]
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']; cents = A['cents'] / 100
-NOTES = np.array([m for m in range(30, 90) if NAMES[m % 12] in A['scale']]); bars, beats = np.array(A['bars']), A['beats']
+allowed = lambda t: np.array([m for m in range(30, 90) if NAMES[m % 12] in next((s.get('scale', A['scale']) for s in A['sections'] if s['start'] <= t < s['end']), A['scale'])]); bars, beats = np.array(A['bars']), A['beats']
 ADVANCE = -.06  # Rubber Band applies a moving pitch about 60 ms early; measured, not guessed
 where = lambda t: float(np.interp(t, bars, np.arange(len(bars)))) * beats
 lyric = A['lyrics']; lines, cuts = [], {}
@@ -33,7 +33,7 @@ for n, c in extra.items():
 
 def pitch(y):
     z = librosa.resample(y, orig_sr=sr, target_sr=22050); f, voiced, _ = librosa.pyin(z, fmin=75, fmax=900, sr=22050, frame_length=2048, hop_length=256); return np.where(voiced, 12 * np.log2(f / 440) + 69 - cents, np.nan)
-def curve(y):
+def curve(y, NOTES):
     # A note is moved as a whole and by most of the way only, eased in and out: its own slides and wobble stay as sung.
     m = pitch(y); n = len(m); shift = np.zeros(n); i = 0; notes = []
     while i < n:
@@ -48,7 +48,7 @@ def make(item):
     n, (a, z, mark, text) = item; a0 = max(0, a - .2); x = v[int(a0 * sr):int((z + .2) * sr)].astype(np.float32); t = np.arange(len(x)) / sr + a0
     i = np.clip(np.searchsorted(bars, t) - 1, 0, len(bars) - 2); rate = (bars[i + 1] - bars[i]) / beats / (60 / bpm)
     # Heard against half and double time as well: a slow song under a fast beat is not sung at twice the speed.
-    fold = 2.0 ** round(np.log2(float(np.median(rate)))); rate = rate / fold; c = curve(x)
+    fold = 2.0 ** round(np.log2(float(np.median(rate)))); rate = rate / fold; c = curve(x, allowed(mark))
     y = time_stretch(x[None], sr, stretch_factor=rate.astype(np.float64), pitch_shift_in_semitones=c.astype(np.float64), high_quality=True, preserve_formants=True)[0]
     y = y[int((a - a0) / rate[0] * sr):len(y) - int(.2 / rate[-1] * sr)]
     y = Pedalboard([HighpassFilter(110), NoiseGate(threshold_db=-46, ratio=2.5, attack_ms=2, release_ms=180), Compressor(threshold_db=-22, ratio=3, attack_ms=8, release_ms=120), HighShelfFilter(7500, gain_db=-2.5)])(y[None].astype(np.float32), sr)[0]
