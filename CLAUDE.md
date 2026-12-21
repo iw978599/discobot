@@ -7,7 +7,7 @@ are how the owner wants a session run.
 
 - **Start:** if `docs/HANDOFF.md` exists, read it first; it says where work
   stopped. Read the skill in `.claude/skills/` that fits the task
-  (`ship-change`, `scripted-edits`, `add-project-field`, `sample-songs`,
+  (`ship-change`, `scripted-edits`, `add-project-field`, `sample-songs`, `remix-song`,
   `live-sessions`).
 - **Narrate** what you are doing as you go, in plain sentences, result first.
 - **Never run Playwright on this machine.** Run `npm run typecheck` and
