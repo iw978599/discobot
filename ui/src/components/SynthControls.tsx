@@ -25,6 +25,7 @@ import './SynthControls.css';
 import { MAX_LANE_NAME } from '../services/lanes';
 import Toggle from './Toggle';
 import SectionName, { SwitchedName } from './SectionName';
+import VocoderBox from './VocoderBox';
 
 interface SynthControlsProps {
   parameters: SynthParameters;
@@ -264,7 +265,9 @@ export default function SynthControls({
   const unison = parameters.unison ?? DEFAULTS.unison!;
   const layer = parameters.layer ?? DEFAULTS.layer!;
   const isFm = parameters.engine === 'fm';
-  const isSample = parameters.engine === 'sample';
+  // The vocoder is the sample engine giving its recording's words to the oscillators, so it has their controls.
+  const isVocoder = parameters.engine === 'sample' && Boolean(parameters.sample?.vocode) && parameters.sample?.vocode !== 'off';
+  const isSample = parameters.engine === 'sample' && !isVocoder;
   const sample = parameters.sample ?? DEFAULTS.sample!;
   const updateSample = (updates: Partial<NonNullable<SynthParameters['sample']>>) => {
     onParameterChange({ sample: { ...sample, ...updates } });
@@ -301,7 +304,7 @@ export default function SynthControls({
     if (read.length) setRecordings(read);
   };
   const refreshSamples = () => listSamples().then(list => setSamples(list.map(({ id, name }) => ({ id, name })))).catch(() => {});
-  useEffect(() => { if (isSample) void refreshSamples(); }, [isSample, sample.id, sampleStoreVersion]);
+  useEffect(() => { if (isSample || isVocoder) void refreshSamples(); }, [isSample, isVocoder, sample.id, sampleStoreVersion]);
   const builtIn = BUILT_IN_WAVES.find(wave => wave.id === sample.wave);
   const sequenceSynced = Boolean(sample.sync && sample.sync !== 'off');
   const sampleMissing = !sample.wave && Boolean(sample.id) && samples !== null && !samples.some(entry => entry.id === sample.id);
@@ -586,15 +589,25 @@ export default function SynthControls({
             <div className="synth-waveform-selector">
               <label>ENGINE</label>
               <select
-                value={isFm ? 'fm' : isSample ? 'sample' : 'subtractive'}
+                value={isFm ? 'fm' : isVocoder ? 'vocoder' : isSample ? 'sample' : 'subtractive'}
                 aria-label="Synth engine"
-                title="Analog: oscillators. FM: four operators. Sample: an imported sample played up and down the keyboard."
-                onChange={(e) => onParameterChange({ engine: e.target.value as 'subtractive' | 'fm' | 'sample' })}
+                title="Analog: oscillators. FM: four operators. Sample: an imported sample played up and down the keyboard. Vocoder: words you type, sung by the oscillators."
+                onChange={(e) => {
+                  const chosen = e.target.value as 'subtractive' | 'fm' | 'sample' | 'vocoder';
+                  if (chosen === 'vocoder') {
+                    // A sine has too little in it for words to be heard in, so a lane still on one is given a saw.
+                    onParameterChange({
+                      engine: 'sample', sample: { ...sample, wave: '', vocode: 'phrase' },
+                      ...(parameters.oscillator.type === 'sine' ? { oscillator: { ...parameters.oscillator, type: 'sawtooth' as OscillatorType } } : {}),
+                    });
+                  } else onParameterChange({ engine: chosen, ...(isVocoder ? { sample: { ...sample, vocode: 'off' as const } } : {}) });
+                }}
                 className="synth-select"
               >
                 <option value="subtractive">Analog</option>
                 <option value="fm">FM</option>
                 <option value="sample">Sample</option>
+                <option value="vocoder">Vocoder</option>
               </select>
             </div>
             <div className="synth-waveform-selector">
@@ -928,6 +941,7 @@ export default function SynthControls({
           </div>
         ) : (
           <>
+            {isVocoder && <VocoderBox sample={sample} samples={samples} missing={sampleMissing} onChange={updateSample} onSaved={refreshSamples} />}
             <div className="synth-column" data-tab={COLUMN_TABS['OSC 2']}>
               <div className="synth-section-header">
                 <SwitchedName name="OSC 2" label="Oscillator 2 enabled" checked={osc2.enabled} onChange={(on) => updateOscillator2({ enabled: on })} />

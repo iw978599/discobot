@@ -275,6 +275,16 @@ test('design shots: the rack, its units and the states of its controls', async (
         await near(walk, page.locator('.synth-controls-panel'), 'synth-engine-sample', 12);
         await panel.getByLabel('Synth engine', { exact: true }).selectOption('subtractive');
       });
+    await attempt(walk, 'synth-engine-vocoder', async () => {
+      await level(page, 'Sound');
+      await lane(page, 1).getByRole('tab', { name: 'Osc', exact: true }).click();
+      await lane(page, 1).getByLabel('Synth engine', { exact: true }).selectOption('vocoder');
+      await page.getByLabel('Words to say', { exact: true }).fill('I am a robot');
+      await page.getByRole('button', { name: 'Speak', exact: true }).click();
+      await expect(page.locator('.vocoder-note')).toContainText('Ready', { timeout: 15_000 });
+      await near(walk, page.locator('.synth-controls-panel'), 'synth-engine-vocoder', 12);
+      await lane(page, 1).getByLabel('Synth engine', { exact: true }).selectOption('subtractive');
+    });
     await attempt(walk, 'back to the notes tab', () => lane(page, 1).getByRole('tab', { name: 'Notes', exact: true }).click());
     await attempt(walk, 'unit-drums-more-sends', async () => {
       const unit = page.locator('[data-unit="drums"]');
@@ -1114,6 +1124,16 @@ test('design shots: the new look', async ({ page }, info) => {
   await attempt(walk, 'glass-sound', async () => {
     await level(page, 'Sound');
     await near(walk, page.locator('.synth-controls-panel'), 'glass-sound', 12);
+  });
+  await attempt(walk, 'glass-vocoder', async () => {
+    await level(page, 'Sound');
+    await lane(page, 1).getByRole('tab', { name: 'Osc', exact: true }).click();
+    await lane(page, 1).getByLabel('Synth engine', { exact: true }).selectOption('vocoder');
+    await page.getByLabel('Words to say', { exact: true }).fill('I am a robot');
+    await page.getByRole('button', { name: 'Speak', exact: true }).click();
+    await expect(page.locator('.vocoder-note')).toContainText('Ready', { timeout: 15_000 });
+    await near(walk, page.locator('.synth-controls-panel'), 'glass-vocoder', 12);
+    await lane(page, 1).getByLabel('Synth engine', { exact: true }).selectOption('subtractive');
   });
   await attempt(walk, 'glass-keyboard', async () => {
     await level(page, 'Notes');

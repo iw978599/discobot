@@ -201,6 +201,10 @@ export interface SynthParameters {
     // each a share of the recording's length from 0 to 1. Absent means the whole of it: a start
     // of 0, a loop from 0 to 1. A sequence of waves has none of these.
     start?: number;
+    // the vocoder: the recording is speech, and gives its words to the lane's own oscillators, which play in
+    // place of it. `phrase`: each note says it all; `word`: each note says the next word; `run`: the words go on
+    // under the notes. Absent (`off`, which is not stored) means the recording is played as any other. Not for a sequence of waves.
+    vocode?: 'phrase' | 'word' | 'run' | 'off';
     loopStart?: number;
     loopEnd?: number;
   };

@@ -58,7 +58,8 @@ function serviceWorker(): Plugin {
       for (const fileName of listFiles(publicDirectory)) {
         // The big instruments are fetched when a sound first needs one, not by everyone at install.
         // Once fetched, the worker keeps them (fromNetwork) for use offline.
-        if (!/^sounds\//.test(fileName.replace(/\\/g, '/'))) files.add(fileName);
+        // So is the voice that speaks typed words (services/speech.ts).
+        if (!/^(sounds|speech)\//.test(fileName.replace(/\\/g, '/'))) files.add(fileName);
         hash.update(fileName).update(readFileSync(path.join(publicDirectory, fileName)));
       }
       const source = readFileSync(path.resolve(__dirname, 'pwa/service-worker.js'), 'utf8')

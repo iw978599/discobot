@@ -4,6 +4,8 @@ export { createDefaultSynthParameters, syncedLfoHz, syncedRateHz, toVoiceParams 
 export type { VoiceParams } from './synth/voiceParams';
 export { InsertChain, insertsActive } from './synth/inserts';
 export type { InsertSettings } from './synth/inserts';
+export { findWords, VOCODE_MODES } from './synth/vocoder';
+export type { VocodeMode } from './synth/vocoder';
 export { DrumCore, RECORDED_KITS } from './drums/DrumCore';
 export type { DrumHitMessage, DrumRecordings, DrumSample } from './drums/DrumCore';
 export { LaneHost } from './synth/LaneHost';
