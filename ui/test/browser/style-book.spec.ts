@@ -85,7 +85,14 @@ test('the top bar is one line, its words and the Scene and Song switch are whole
   }
   const cut = await page.getByRole('group', { name: 'Play mode', exact: true }).getByRole('button').evaluateAll(found => found.filter(button => button.scrollWidth > button.clientWidth).length);
   expect(cut, 'Scene and Song').toBe(0);
-  const name = page.locator('.drum-grid-row.selected .drum-name');
-  const [ink, tag] = await name.evaluate((element) => { const page = getComputedStyle(element.closest('.rack-page')!), probe = document.createElement('i'); probe.style.color = page.getPropertyValue('--text-on'); element.append(probe); const on = getComputedStyle(probe).color; probe.remove(); return [getComputedStyle(element).color, on]; });
-  expect(ink, 'a dark word on the drum\'s colour').toBe(tag);
+  const readable = async (target: Locator, what: string) => {
+  const [ink, tag] = await target.evaluate((element) => { const page = getComputedStyle(element.closest('.rack-page')!), probe = document.createElement('i'); probe.style.color = page.getPropertyValue('--text-on'); element.append(probe); const on = getComputedStyle(probe).color; probe.remove(); return [getComputedStyle(element).color, on]; });
+  expect(ink, `a dark word on ${what}`).toBe(tag);
+  };
+  await readable(page.locator('.drum-grid-row.selected .drum-name'), 'the drum\'s colour');
+  await readable(page.getByRole('group', { name: 'Play mode', exact: true }).getByRole('button', { name: 'Scene', exact: true }), 'the lit Scene button');
+  const mute = page.getByRole('button', { name: 'Mute Synth 1', exact: true });
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await readable(mute, 'a lit mute');
 });

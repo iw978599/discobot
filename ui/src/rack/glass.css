@@ -366,7 +366,7 @@
   .rack-menu-list button { border-radius: var(--corner-control); font-weight: 500; }
   :is(.rack-ms button, .scene-chip, .mixer-ms .rack-btn, .desk-track-ms button) { border-radius: var(--corner-control); font-weight: 550; }
   :is(.rack-ms button.on, .scene-chip.on) { border-color: var(--on-deep); }
-  .rack-ms button { color: var(--text-plain); }
+  .rack-ms button:not(.on) { color: var(--text-plain); }
   .bar-icon svg, .transport .rack-btn > svg { width: 18px; height: 18px; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
   /* A choice of view, or an open tab, is a lit line: a lit face is only for what changes the music. */
@@ -611,7 +611,9 @@
     .scene-chip { min-height: 32px; padding: 0 12px; }
     /* The bar is one line on a screen 1280 wide. */
     .transport .brand { min-width: 0; width: auto; }
-    .transport:not(.desk-bar) .rack-btn { padding: 0 8px; }
+    .transport:not(.desk-bar) .rack-btn { padding: 0 7px; }
+    .transport:not(.desk-bar) .project-line { gap: 6px; }
+    .transport:not(.desk-bar) .save-state { width: 5.4em; }
     .transport:not(.desk-bar) .rack-btn.play-all-button { min-width: 96px; }
     .play-all-button { min-width: 108px; min-height: 46px; }
     .transport:not(.desk-bar) .tempo-led { padding: 0 9px; }
@@ -699,7 +701,7 @@
     .effects-block { grid-template-columns: auto minmax(0, 1fr); align-content: start; }
     /* A menu says what it is by what it shows; its name stays for a screen reader. */
     .effects-toggle > span { display: none; }
-    .effects-row-head { flex-wrap: nowrap; justify-content: flex-end; }
+    .effects-row-head { flex-wrap: nowrap; }
     .effects-row-head select { max-width: 110px; }
   }
 
