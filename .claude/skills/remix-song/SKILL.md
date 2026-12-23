@@ -16,7 +16,7 @@ Tools are in `tools/` beside this file. Work in a new folder in the scratchpad (
 - The recording stays on this computer. Never upload it. Never commit it, its words, its name, or anything
   made from it, and do not add it to the sample songs, unless the owner asks.
 - A song may be someone else's. Making the owner a private version is fine; do not publish it or a share link.
-- Deliver to `Downloads` under new names. Never overwrite an earlier version: `-v2`, `-v3`.
+- Deliver to the owner's folder in `Downloads` (section 5) under new names. Never overwrite an earlier version: `-v2`, `-v3`.
 - You cannot hear. Say so, say what was measured, and name the places most worth listening to (with times).
 
 ## 1. Set up (once; reuse an environment that exists)
@@ -55,14 +55,33 @@ Settle each doubt from the evidence, not by asking. What went wrong before, and 
 ## 3. The regular version
 
 Start from the draft `tools/regular.ts` makes from the analysis alone (build it as the module, with the work folder after
-it): every section as scenes at its own tempo, the bass and drums as heard, the chords in the guitar's rhythm, the
-singing as recorded. Copy it beside the analysis and clean what is wrong.
+it). It is steady on purpose: each section plays one pattern (the bass on the rhythm its bars agree on, over the chord
+roots; the guitar strumming in the rhythm it was heard to strum; keys holding the chords; the drums' usual bar, a crash
+on the section's first beat and a fill into the next), and sections heard alike take the chords their repeats agree on.
+**A bar-by-bar copy of every transcribed note was heard as "skittery and weird"**: never go back to that. Copy the draft
+beside the analysis and fix what is wrong.
 
-The song as recorded, on Discobot's instruments, with the singing as it was sung: **not tuned, not stretched**. A
+The song as recorded, on Discobot's instruments, with the singing as it was sung and **cleaned, not stretched**:
+`python -I tools/polish.py $W` (silence between lines, each held note moved 80% of the way to the section's scale, EQ,
+gate, de-esser, compressors and a slow rider) writes `vocal-clean-*.wav`, which `build.mts` carries when it is there. A
 module (as below) whose scenes follow the sections, each with its own `tempo`, and whose plan names the section for its
-singing: `['v1', 's04']`, or by bars from 0, `['v1', '@7+8']`. Fold the repeats of a part on one another and keep what
-most of them play. Bass, chords, lead and drums come from `parts` and `chords`, cleaned up: regular repeats,
-nothing outside the chords but passing notes. Keep the recording's order, lengths and build-ups.
+singing: `['v1', 's04']`, or by bars from 0, `['v1', '@7+8']`. `build.mts` cuts that singing where it is quietest near
+each bar line and places each piece by where it starts in its own recorded bar, so a band without a click and the
+steady scenes stay together and no cut falls in a word (every two bars when a song would pass 128 clips). Keep the
+recording's order, lengths and build-ups.
+
+### Mix and master (every version that is to be heard as an MP3)
+
+Build with `STEMS=1` before the command, which also writes each part as `<out>-stem-<part>.wav`, then
+
+    python -I tools/mix.py $W/out                    # out-master.wav, 24-bit, about -14 LUFS, true peak -1 dB
+
+Each part gets EQ and compression for what it is, the melodic ones a shared room and a 2 dB dip under the voice; the
+voice gets two doubles from its own take (a few cents and milliseconds apart, panned, louder where it is sung loudest),
+a plate and a dotted-eighth echo, and sits 6 dB under the band (`--voice`); the top above 6 kHz is shelved to about -21
+dB; the master is glued and limited. It is a mixdown made outside the app: say so beside the MP3s. Guests cannot be
+rendered here at all: a version with guests is delivered as its project, to be heard in the app (Record Session
+keeps a take of it).
 
 ## 4. A remix
 
@@ -85,7 +104,7 @@ What the owner has said, which holds until they say otherwise:
 - **Extended mixes have long stretches (about a minute) with no singing** but stabs and echoes. Begin and end on bare
   drums. Around seven minutes, a real breakdown, then the biggest chorus.
 - **Clear the way for a whole line**: no chop, and no chop's echo, in the two bars before it. Chops of the same words
-  running up to a line ("men, lives, men, sad" into "the sad lives…") were heard as cutting the line off.
+  running up to a line (single words chopped from it, then the line itself) were heard as cutting the line off.
 - Cut words must land where the ear puts them. A line's `mark` is where its first word starts, and `beat` puts *that*
   on the beat. A phrase keeps its own rhythm: find which of its words falls on the 1 and place the rest to suit.
 - The vocoder suits electronic remixes: a hook, or answers to the singer. It needs low notes in the chord (an octave
@@ -148,6 +167,8 @@ Work from what makes the style, never from a tune: nobody else's melody, riff, l
 - `python -I tools/hear.py <models>/whisper $W/out-short-robot-drop.wav` must come close to the vocoder's words.
 - The words of a new cut: read its text in what `vocals.py` prints, and look at any marked as stretched a lot.
 
-Deliver, for each version, `<song>-<style>.json` and `-preview.wav`, and one `-lyrics.txt`. In the summary: what was
+Deliver, for each version, `<song>-<style>.json` and `-preview.wav` (or `-master` and an MP3 of it), and one
+`-lyrics.txt`, in that song's folder inside the folder in Downloads the owner keeps this work in (one folder for the
+band, one for each song, a folder for each version and one for earlier versions). In the summary: what was
 found (key, tempo, form), what each version does, what is a guess, how to open it (Project → Import Project, then Song,
 then Play), and that it is not verified by ear.
