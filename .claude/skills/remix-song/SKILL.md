@@ -83,6 +83,10 @@ dB; the master is glued and limited. It is a mixdown made outside the app: say s
 rendered here at all: a version with guests is delivered as its project, to be heard in the app (Record Session
 keeps a take of it).
 
+A remix is mastered with `--voice -7 --doubles 0`: its cut-up words are layered already, and the style wants the voice
+further in. A version with no singing at all is fine (the dip and the voice's sends are left out). Run at most two
+mixes at once: each holds every stem in memory, and four at once ran the machine out.
+
 ## 4. A remix
 
 1. **Tempo and feel from the style, chosen near the song**: the singing survives being stretched by about 10%, is
