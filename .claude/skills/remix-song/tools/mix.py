@@ -50,16 +50,16 @@ plate = fx(Pedalboard([Reverb(room_size=.62, damping=.55, wet_level=1, dry_level
 def echo(x, seconds, feedback):
     D = int(seconds * SR); b = np.zeros(D + 1); b[D] = 1; a = np.zeros(D + 1); a[0] = 1; a[D] = -feedback; return lfilter(b, a, x).astype(np.float32)
 taps = Pedalboard([HighpassFilter(450), LowpassFilter(4200)]); delay = np.stack([fx(taps, echo(lead * .6 + echoes * 2, beat * .75, .3)), fx(taps, echo(lead * .6 + echoes * 2, beat * 1.5, .25))], 1)
-vwet = plate * 10 ** (-15 / 20) * rms(vbus[sung]) / (rms(plate[sung]) + 1e-9) + delay * 10 ** (-21 / 20) * rms(vbus[sung]) / (rms(delay[sung]) + 1e-9)
+vwet = plate * 10 ** (-15 / 20) * rms(vbus[sung]) / (rms(plate[sung]) + 1e-9) + delay * 10 ** (-21 / 20) * rms(vbus[sung]) / (rms(delay[sung]) + 1e-9) if sung.any() else np.zeros((n, 2), np.float32)
 
 # The band: each part for what it is, a shared room for the melodic ones, a dip under the voice for them.
-duck = 10 ** (-2 * np.clip(envelope(lead, 120) / (np.percentile(envelope(lead, 120)[sung], 70) + 1e-9) if sung.any() else 0, 0, 1) / 20)[:, None]
+duck = (10 ** (-2 * np.clip(envelope(lead, 120) / (np.percentile(envelope(lead, 120)[sung], 70) + 1e-9), 0, 1) / 20))[:, None] if sung.any() else np.ones((n, 1), np.float32)
 band, room = np.zeros((n, 2), np.float32), np.zeros((n, 2), np.float32)
 for name, x in stems.items():
     low = name.lower()
     if 'drum' in low:
         hard = fx(Pedalboard([Compressor(threshold_db=-30, ratio=6, attack_ms=4, release_ms=100)]), x); y = fx(Pedalboard([HighpassFilter(28)]), x) + .35 * hard * rms(x) / (rms(hard) + 1e-9); room += .12 * y
-    elif 'bass' in low:
+    elif 'bass' in low or 'sub' in low or '808' in low:
         y = fx(Pedalboard([HighpassFilter(32), Compressor(threshold_db=-24, ratio=4, attack_ms=15, release_ms=160), LowpassFilter(5500)]), x); y = np.repeat(y.mean(1, keepdims=True), 2, 1)
     elif 'robot' in low: y = x; room += .3 * y
     else:
@@ -77,7 +77,9 @@ mix = fx(Pedalboard([HighShelfFilter(5000, float(np.clip(-21 - k6(mix), -6, 1)))
 mix = fx(Pedalboard([HighpassFilter(26), LowShelfFilter(90, .8), PeakFilter(320, -1, .8), Compressor(threshold_db=-18, ratio=1.8, attack_ms=30, release_ms=250)]), mix / (np.abs(mix).max() + 1e-9) * .5)
 gain = 10 ** ((LUFS - loudness(mix)) / 20)
 for _ in range(4):
-    out = fx(Pedalboard([Limiter(threshold_db=-2, release_ms=120)]), mix * gain); out *= min(1, 10 ** (-1 / 20) / peak(out)); gain *= 10 ** ((LUFS - loudness(out)) / 20)
-sf.write(f'{O}-master.wav', out, SR, subtype='PCM_24'); took = 20 * np.log10(np.abs(mix * gain).max() / np.abs(out).max())
+    into = mix * gain; out = fx(Pedalboard([Limiter(threshold_db=-2, release_ms=120)]), into); out *= min(1, 10 ** (-1 / 20) / peak(out)); gain *= 10 ** ((LUFS - loudness(out)) / 20)
+sf.write(f'{O}-master.wav', out, SR, subtype='PCM_24'); took = 20 * np.log10(np.abs(into).max() / np.abs(out).max())
 print(f'loudness {loudness(out):.1f} LUFS (aim {LUFS:g}), true peak {20 * np.log10(peak(out)):.1f} dB, limiter took {took:.1f} dB off the loudest peak')
-print(f'voice {db((vbus * k)[both].mean(1)) - db(music[both].mean(1)):+.1f} dB against the band (aim {VOICE:g}), its doubles {db(dbus[sung].mean(1)) - db(lead[sung]):+.1f} dB, above 6 kHz {k6(out):.1f} dB (about -22)')
+doubled = f"its doubles {db(dbus[sung].mean(1)) - db(lead[sung]):+.1f} dB, " if DOUBLES and sung.any() else ''
+said = f'voice {db((vbus * k)[both].mean(1)) - db(music[both].mean(1)):+.1f} dB against the band (aim {VOICE:g})' if both.any() else 'no singing'
+print(f'{said}, {doubled}above 6 kHz {k6(out):.1f} dB (about -22)')
