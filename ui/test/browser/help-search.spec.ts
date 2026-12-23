@@ -15,7 +15,7 @@ const PROJECT_KEY = 'discobot_browser_project_v1';
 const stored = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key) || '{}'), PROJECT_KEY);
 
 const HEADINGS = ['Quick start', 'How do I…', 'Top row', 'Scenes and song', 'Synth lanes', 'Notes and patterns', 'Automation', 'Drums', 'Mixer', 'Effects',
-  'Projects and sharing', 'Exporting', 'Guest instruments', 'MIDI', 'Layout and colours', 'When something is wrong', 'Keys'];
+  'Projects and sharing', 'Exporting', 'Guest instruments', 'MIDI', 'Layout and colours', 'When something is wrong', 'Keys', 'Credits'];
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
