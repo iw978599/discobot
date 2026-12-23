@@ -71,7 +71,7 @@ const WAH = { filter: { frequency: 260, q: 5, envAmount: 0.65, keyTracking: 0.4,
 
 export const RUBBER_CHICKEN: SampleSong = {
   id: 'rubber-chicken', name: 'Rubber Chicken', genre: 'Funk',
-  hint: 'Funk in E flat at 102 BPM, after the rubbery synth-bass funk of the late seventies: a bass line that lands on the one, pops up an octave, walks back by semitones and falls over every fourth bar, its filter opened by how hard each note is played; a clavinet clucking in the gaps, horn stabs, an organ, cowbell and talking congas on drum rows of their own; a squelchy lead that is plainly a chicken, a bass solo, an argument between the two, and a last chorus up a semitone',
+  hint: 'Funk in E flat at 102 BPM, after the rubbery synth-bass funk of the late seventies: a bass line that lands on the one, pops up an octave, walks back by semitones and falls over every fourth bar, its filter opened by how hard each note is played; a clav clucking in the gaps, horn stabs, an organ, cowbell and talking congas on drum rows of their own; a squelchy lead that is plainly a chicken, a bass solo, an argument between the two, and a last chorus up a semitone',
   tempo: 102, kit: 'recorded', drumSwing: 0.14, drumVolume: 0.8, level: 0.43,
   lanes: [
     { preset: 'builtin-bass-rubber', name: 'Rubber Bass', swing: true, sound: { ...WAH, gain: 1.6, inserts: { drive: 0.25 }, fxSends: { reverb: 0, drive: 0.1 } } },

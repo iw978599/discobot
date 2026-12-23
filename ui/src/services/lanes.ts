@@ -54,9 +54,14 @@ export function storedPresetName(value: unknown): string | undefined {
 }
 
 // What a lane says under its name: the preset loaded on it, where its model is the plain engine and
-// it has one, or else its model.
+// it has one, or else its model. A lane saved before the built-in sounds stopped naming makers
+// (2026-12-23) still holds the old name, and is shown the new one.
+const RENAMED_PRESETS: Record<string, string> = {
+  'Kawai Grand Piano': 'Bright Grand Piano', 'Steinway Grand Piano': 'Concert Grand Piano',
+  'Juno Keys': 'Chorus Keys', '101 Bass': 'Simple Bass', '101 Lead': 'Simple Lead',
+};
 export function laneSound(modelId: string, modelName: string, preset?: string | null): string {
-  return modelId === 'generic' && preset ? preset : modelName;
+  return modelId === 'generic' && preset ? RENAMED_PRESETS[preset] ?? preset : modelName;
 }
 
 // A name as it is stored: trimmed, cut to its length, and nothing at all when it is empty.

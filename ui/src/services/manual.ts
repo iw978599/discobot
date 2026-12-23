@@ -254,4 +254,12 @@ export const MANUAL: ManualSection[] = [
       { title: 'Undo and redo', text: 'Ctrl/Cmd + Z, and Ctrl/Cmd + Shift + Z or Ctrl/Cmd + Y.' },
     ],
   },
+  {
+    id: 'help-credits', title: 'Credits', entries: [
+      { title: 'Recorded sounds', text: 'Every recording in Discobot was given away by its makers under CC0, which lets anyone use it for anything. With thanks to the Versilian Community Sample Library and VSCO 2 Community Edition (Versilian Studios; the pianos and organ sampled by Simon Dalzell of Ivy Audio), the Adventure Kid Waveforms (Kristoffer Ekstrand), and Karoryfer Samples (Gogodze Phu Vol II, Swirly Drums and Caveman Cosmonaut).' },
+      { title: 'Software', text: 'React (MIT), @tonejs/midi and midi-file (MIT), LAME through lamejs for MP3s (GNU LGPL version 3), and eSpeak NG for the Vocoder\'s voice (GNU GPL version 3).' },
+      { title: 'Fonts', text: 'Barlow Condensed, Doto, IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono, Instrument Sans, Martian Mono and Share Tech Mono, under the SIL Open Font License, bundled through Fontsource.' },
+      { title: 'Names', text: 'Discobot\'s models, kits and effects are its own, named for how they sound. They are not copies of any maker\'s instrument, and no maker has anything to do with them.' },
+    ],
+  },
 ];

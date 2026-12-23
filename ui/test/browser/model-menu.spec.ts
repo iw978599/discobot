@@ -22,12 +22,12 @@ test('the Model menu is laid out like the presets: Generic on its own, then a li
   await expect(first.locator(':scope > [role="menuitem"], :scope > .rack-menu-group > [role="menuitem"]')).toHaveText(['Generic', /Mono/, /Poly/, /Digital/]);
 
   await lane.locator('[role="menuitem"][data-group="Poly"]').click();
-  const juno = lane.getByRole('menuitem', { name: 'Juno-106', exact: true });
+  const juno = lane.getByRole('menuitem', { name: 'Chorus Poly', exact: true });
   await expect(juno).toHaveAttribute('title', /Poly saw/);
   await juno.click();
-  await expect(menu).toHaveAccessibleName('Synth model: Juno-106');
+  await expect(menu).toHaveAccessibleName('Synth model: Chorus Poly');
   await expect(menu).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Synth 1', exact: true }).locator('span')).toHaveText('Juno-106');
+  await expect(page.getByRole('button', { name: 'Synth 1', exact: true }).locator('span')).toHaveText('Chorus Poly');
 
   // The keyboard reaches Generic, which is chosen from the first list.
   await menu.press('ArrowDown');

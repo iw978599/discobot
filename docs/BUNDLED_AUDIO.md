@@ -1,8 +1,8 @@
 # Audio that ships with the app
 
 One file of audio is part of the app: `ui/public/waves.bin`, about 1.18 MB. It
-holds the sounds the sample engine offers under "Built in", which the M1, D-50
-and Wavestation models play, the drum machine's four cymbals, the Recorded drum kit and the extra percussion. Nothing
+holds the sounds the sample engine offers under "Built in", which the Rompler, Hybrid
+and Wave Sequence models (ids `m1`, `d-50`, `wavestation`) play, the drum machine's four cymbals, the Recorded drum kit and the extra percussion. Nothing
 else in the app is a recording.
 
 The owner chose on 2026-10-12 to take these from two free libraries, after the
@@ -87,8 +87,8 @@ where the script's check is too coarse to tell).
 
 | Menu name | File | Size | From VCSL (folder / file) | Recordings |
 |---|---|---|---|---|
-| Grand Piano (Kawai) | `sounds/kawai-piano.bin` | 503,176 bytes | `Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C<1..7>_v3_rr1_Player` | C1 to C7 |
-| Grand Piano (Steinway B) | `sounds/steinway-piano.bin` | 503,180 bytes | `Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C<1..7>_vl3_rr1` | C1 to C7 |
+| Grand Piano (Bright) (was Kawai) | `sounds/kawai-piano.bin` | 503,176 bytes | `Chordophones/Zithers/Grand Piano, Kawai/Sustains/GPiano_sus_C<1..7>_v3_rr1_Player` | C1 to C7 |
+| Grand Piano (Concert) (was Steinway B) | `sounds/steinway-piano.bin` | 503,180 bytes | `Chordophones/Zithers/Grand Piano, Steinway B/Sus/JHPiano_Sus_Close_C<1..7>_vl3_rr1` | C1 to C7 |
 | Pipe Organ | `sounds/pipe-organ.bin` | 459,022 bytes | `Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C<1..6>` | C1 to C6 |
 | Tenor Sax | `sounds/tenor-sax.bin` | 282,510 bytes | `Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato/BrettTenor_NV_Main_C<2..5>_vl3_rr1` | C2 to C5 |
 | FM Piano | `sounds/fm-piano.bin` | 392,926 bytes | `Electrophones/TX81Z/FM Piano/FMPiano_C<1..7>_vl2` | C1 to C7 |

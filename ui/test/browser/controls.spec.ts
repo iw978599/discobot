@@ -393,7 +393,7 @@ test('all named presets and model macros are selectable; user presets survive re
   await synth.getByRole('button', { name: 'Save', exact: true }).click();
   await page.reload();
   await choosePreset(page, 'My presets', 'My keys');
-  await expect(modelMenu(page)).toHaveAccessibleName('Synth model: Prophet-5');
+  await expect(modelMenu(page)).toHaveAccessibleName('Synth model: Classic Poly');
   await page.locator('.preset-controls').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(presetButton(page)).toHaveAccessibleName('Synth preset: Preset…');
   await presetButton(page).click();

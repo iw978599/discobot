@@ -23,7 +23,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   { id: 'generic', name: 'Generic', subtitle: 'Default engine controls', macros: [] },
   {
     id: 'minimoog-model-d',
-    name: 'Minimoog Model D',
+    name: 'Fat Mono',
     group: 'Mono',
     subtitle: 'Mono, two oscillators + sub into a driven filter',
     macros: [
@@ -35,7 +35,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'juno-106',
-    name: 'Juno-106',
+    name: 'Chorus Poly',
     group: 'Poly',
     subtitle: 'Poly saw + pulse + sub, gentle filter',
     macros: [
@@ -47,7 +47,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'dx7',
-    name: 'DX7',
+    name: 'FM Four',
     group: 'Digital',
     subtitle: 'Four-operator FM voice',
     macros: [
@@ -59,7 +59,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'tb-303',
-    name: 'TB-303',
+    name: 'Acid Box',
     group: 'Mono',
     subtitle: 'Mono acid bass: accent on loud steps, slide on tied steps',
     macros: [
@@ -71,7 +71,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'prophet-5',
-    name: 'Prophet-5',
+    name: 'Classic Poly',
     group: 'Poly',
     subtitle: 'Poly saw + pulse with filter envelope',
     macros: [
@@ -83,7 +83,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'sh-101',
-    name: 'SH-101',
+    name: 'Simple Mono',
     group: 'Mono',
     subtitle: 'Mono, one oscillator: saw and moving pulse, a sub, one envelope for filter and level',
     macros: [
@@ -95,7 +95,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'jupiter-8',
-    name: 'Jupiter-8',
+    name: 'Grand Poly',
     group: 'Poly',
     subtitle: 'Big, clean poly: saw and pulse a little apart into a smooth 24 dB filter',
     macros: [
@@ -107,7 +107,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'ob-xa',
-    name: 'OB-Xa',
+    name: 'Brass Poly',
     group: 'Poly',
     subtitle: 'Wide, brassy poly: two saws spread apart into an open 12 dB filter, with a swell',
     macros: [
@@ -119,7 +119,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'mono-poly',
-    name: 'Mono/Poly',
+    name: 'Quad Mono',
     group: 'Mono',
     subtitle: 'Mono, four oscillators stacked and detuned into a 24 dB filter',
     macros: [
@@ -131,7 +131,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'jp-8000',
-    name: 'JP-8000',
+    name: 'Supersaw',
     group: 'Digital',
     subtitle: 'Supersaw: seven saws, one in tune and six spread either side of it',
     macros: [
@@ -143,7 +143,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'polysix',
-    name: 'Polysix',
+    name: 'Warm Poly',
     group: 'Poly',
     subtitle: 'Warm poly: one oscillator with a moving pulse and a sub, one envelope, and its ensemble',
     macros: [
@@ -155,7 +155,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'ms-20',
-    name: 'MS-20',
+    name: 'Scream Mono',
     group: 'Mono',
     subtitle: 'Screaming mono: a high-pass, then a low-pass whose peak distorts as it is pushed',
     macros: [
@@ -167,7 +167,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'odyssey',
-    name: 'Odyssey',
+    name: 'Sync Lead',
     group: 'Mono',
     subtitle: 'Mono lead: a synced second oscillator swept by the envelope, ring modulation, and a filter stepped at random',
     macros: [
@@ -179,7 +179,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'cs-80',
-    name: 'CS-80',
+    name: 'Swell Poly',
     group: 'Poly',
     subtitle: 'Two layers on every note: one swells in under the other, tuned apart and placed either side',
     macros: [
@@ -191,7 +191,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'm1',
-    name: 'M1',
+    name: 'Rompler',
     group: 'Digital',
     subtitle: 'Recorded instruments through a filter: a piano, a marimba, an organ and a voice',
     macros: [
@@ -203,7 +203,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'd-50',
-    name: 'D-50',
+    name: 'Hybrid',
     group: 'Digital',
     subtitle: 'A recorded attack on a synth sustain: the start of a real instrument, then a saw',
     macros: [
@@ -215,7 +215,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'wavestation',
-    name: 'Wavestation',
+    name: 'Wave Sequence',
     group: 'Digital',
     subtitle: 'A sequence of waves, one after another, stepping or melting into each other',
     macros: [
@@ -227,7 +227,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'virus',
-    name: 'Virus',
+    name: 'Modern Morph',
     group: 'Digital',
     subtitle: 'Modern and moving: a saw that morphs to a pulse, a driven filter, and everything modulated at once',
     macros: [
@@ -239,7 +239,7 @@ export const SYNTH_MODELS: SynthModelDefinition[] = [
   },
   {
     id: 'pro-one',
-    name: 'Pro-One',
+    name: 'Hard Mono',
     group: 'Mono',
     subtitle: 'Mono, two oscillators into a hard 24 dB filter with a fast envelope, and glide',
     macros: [

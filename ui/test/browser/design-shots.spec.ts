@@ -1011,8 +1011,8 @@ test('design shots: screens not captured before', async ({ page }, info) => {
     await level(page, 'Sound');
     await one.getByRole('button', { name: /^Synth model: / }).click();
     await one.locator('[role="menuitem"][data-group="Poly"]').click();
-    await one.getByRole('menuitem', { name: 'Juno-106', exact: true }).click();
-    await expect(one.getByRole('button', { name: /^Synth model: / })).toHaveAccessibleName('Synth model: Juno-106');
+    await one.getByRole('menuitem', { name: 'Chorus Poly', exact: true }).click();
+    await expect(one.getByRole('button', { name: /^Synth model: / })).toHaveAccessibleName('Synth model: Chorus Poly');
     await near(walk, one, 'lane-model-knobs', 40);
   });
   for (const name of ['Amp', 'Arp']) {

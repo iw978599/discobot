@@ -3,7 +3,7 @@ import { arp, at, bars, glide, held, louder, perStep, points, ramp, vibrato } fr
 
 // Velvet Filter: French house in B minor, after the filtered disco of the late nineties, on a loop of its own.
 // One chopped four-bar loop of chords, shared by every scene, behind a filter that an envelope opens and
-// closes across the whole song; a disco bass in octaves; a clavinet scratching a six-step loop against the
+// closes across the whole song; a disco bass in octaves; a clav scratching a six-step loop against the
 // bar; a talkbox-like lead gliding between notes; disco strings; and in the last drop the lead's lane sings as
 // a choir. The phaser washes over one section by the effects' automation.
 
@@ -39,7 +39,7 @@ const fill = (beat: Hits): Hits[] => bars(8, bar => (bar === 7 ? { ...beat, snar
 
 export const VELVET_FILTER: SampleSong = {
   id: 'velvet-filter', name: 'Velvet Filter', genre: 'French house',
-  hint: 'French house in B minor at 124 BPM, after the filtered disco of the late nineties: one chopped four-bar loop of chords shared by every scene behind a filter an envelope sweeps across the whole song, a disco bass jumping octaves, a clavinet scratching a six-step loop against the bar, a talkbox-like lead that glides, disco strings, a phaser washed in by automation, a tambourine on a drum row of its own, and a last drop where the lead sings as a choir',
+  hint: 'French house in B minor at 124 BPM, after the filtered disco of the late nineties: one chopped four-bar loop of chords shared by every scene behind a filter an envelope sweeps across the whole song, a disco bass jumping octaves, a clav scratching a six-step loop against the bar, a talkbox-like lead that glides, disco strings, a phaser washed in by automation, a tambourine on a drum row of its own, and a last drop where the lead sings as a choir',
   tempo: 124, kit: 'tr-909', drumSwing: 0.12, drumVolume: 0.44, level: 0.5,
   lanes: [
     { preset: 'builtin-bass-pro', name: 'Disco Bass', swing: true, sound: { gain: 2.8, duck: 0.5, fxSends: { reverb: 0 } } },

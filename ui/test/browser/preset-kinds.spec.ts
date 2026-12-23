@@ -206,7 +206,7 @@ test('typing in the preset menu finds presets in every group at once, and Enter 
   if (phone(page)) await expect(search(page), 'a phone does not raise its keyboard by itself').not.toBeFocused();
   await search(page).fill('grand piano');
   const found = lane(page).getByRole('menu', { name: 'Synth preset', exact: true }).locator('[role="menuitem"]');
-  await expect.poll(() => spoken(found)).toEqual(['Kawai Grand Piano', 'Steinway Grand Piano']);
+  await expect.poll(() => spoken(found)).toEqual(['Bright Grand Piano', 'Concert Grand Piano']);
   await expect(lane(page).locator('[role="menuitem"][data-group]'), 'the groups give way to what was found').toHaveCount(0);
   await expect(found.first(), 'a row found says which group it is from').toHaveAttribute('title', 'Keys');
 
@@ -217,9 +217,9 @@ test('typing in the preset menu finds presets in every group at once, and Enter 
   await expect(found).toHaveCount(0);
   await expect(lane(page).getByText('Nothing matches', { exact: true })).toBeVisible();
 
-  await search(page).fill('steinway');
+  await search(page).fill('concert');
   await search(page).press('Enter');
-  await expect(picker(page)).toHaveAccessibleName('Synth preset: Steinway Grand Piano');
+  await expect(picker(page)).toHaveAccessibleName('Synth preset: Concert Grand Piano');
   await expect(picker(page)).toHaveAttribute('aria-expanded', 'false');
   await expect.poll(async () => JSON.parse(await sound(page)).sample?.wave).toBe('steinway-piano');
 
@@ -243,6 +243,6 @@ test('a lane playing a preset on the plain engine is called by the preset, not G
   await lane(page).getByRole('tab', { name: 'Sound', exact: true }).click();
   await lane(page).getByRole('button', { name: /^Synth model: / }).click();
   await lane(page).locator('[role="menuitem"][data-group="Poly"]').click();
-  await lane(page).getByRole('menuitem', { name: 'Juno-106', exact: true }).click();
-  await expect(plate, 'another model is another sound').toHaveText('Juno-106');
+  await lane(page).getByRole('menuitem', { name: 'Chorus Poly', exact: true }).click();
+  await expect(plate, 'another model is another sound').toHaveText('Chorus Poly');
 });

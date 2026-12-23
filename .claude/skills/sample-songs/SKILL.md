@@ -79,6 +79,7 @@ new project. The strip on an empty project lists them all (`StarterUnit.tsx`).
   or a preset on the plain engine (a recorded instrument), which a lane calls by
   the preset's name.
 - **Every lane is named.**
+- **No maker's name** (2026-12-23): a song's name, hint and lane names say how a sound is, never the instrument or maker it follows ("a clav", "a string machine", not a brand). `shownNames.test.ts` checks it; `docs/agents/names-and-licences.md` has the rule.
 - **Show the app off**: the songs should use the newer features (time
   signatures, strum, swing, the arpeggiator, inserts, aux buses, automation,
   effect clones, percussion, recorded instruments, five lanes).

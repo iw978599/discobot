@@ -20,8 +20,8 @@ export const DELAY_PRESETS: Array<EffectPreset<Omit<Delay, 'enabled'>>> = [
   { name: 'Slapback', title: 'One quick repeat, as on a rockabilly vocal', settings: { time: 0.11, feedback: 0.05, mix: 0.3, sync: 'off', color: 0, wow: 0 } },
   { name: 'Dub delay', title: 'A dotted eighth that follows the tempo and keeps coming back', settings: { time: 0.375, feedback: 0.62, mix: 0.35, sync: '1/8d', color: 0, wow: 0 } },
   { name: 'Quarter echo', title: 'A repeat on every beat, dying away over a bar or two', settings: { time: 0.5, feedback: 0.4, mix: 0.25, sync: '1/4', color: 0, wow: 0 } },
-  { name: 'Space Echo style', title: 'A tape echo after the Roland Space Echo: each repeat darker than the last, and the time wavering as worn tape does', settings: { time: 0.32, feedback: 0.55, mix: 0.35, sync: 'off', color: 0.55, wow: 0.45 } },
-  { name: 'Memory Man style', title: 'An analogue delay after the Electro-Harmonix Memory Man: warm, dark repeats with a slight shimmer', settings: { time: 0.38, feedback: 0.5, mix: 0.3, sync: 'off', color: 0.7, wow: 0.15 } },
+  { name: 'Worn tape', title: 'A tape echo: each repeat darker than the last, and the time wavering as worn tape does', settings: { time: 0.32, feedback: 0.55, mix: 0.35, sync: 'off', color: 0.55, wow: 0.45 } },
+  { name: 'Analogue delay', title: 'An analogue delay: warm, dark repeats with a slight shimmer', settings: { time: 0.38, feedback: 0.5, mix: 0.3, sync: 'off', color: 0.7, wow: 0.15 } },
 ];
 
 export const REVERB_PRESETS: Array<EffectPreset<Omit<Reverb, 'enabled'>>> = [
@@ -32,18 +32,18 @@ export const REVERB_PRESETS: Array<EffectPreset<Omit<Reverb, 'enabled'>>> = [
 ];
 
 export const CHORUS_PRESETS: Array<EffectPreset<Omit<Chorus, 'enabled'>>> = [
-  { name: 'Juno I style', title: 'The Roland Juno\'s first chorus: a slow, gentle sweep', settings: { rate: 0.5, depth: 0.4, mix: 0.5, sync: 'off' } },
-  { name: 'Juno II style', title: 'The Juno\'s second chorus: quicker and deeper, the classic thick pad', settings: { rate: 0.83, depth: 0.55, mix: 0.5, sync: 'off' } },
-  { name: 'Dimension style', title: 'After the Roland Dimension D: very slow and shallow, a widening more than a wobble', settings: { rate: 0.25, depth: 0.2, mix: 0.45, sync: 'off' } },
+  { name: 'Gentle chorus', title: 'A slow, gentle sweep, as on the poly synths of the early eighties', settings: { rate: 0.5, depth: 0.4, mix: 0.5, sync: 'off' } },
+  { name: 'Thick chorus', title: 'Quicker and deeper, the classic thick pad', settings: { rate: 0.83, depth: 0.55, mix: 0.5, sync: 'off' } },
+  { name: 'Wide chorus', title: 'Very slow and shallow, a widening more than a wobble', settings: { rate: 0.25, depth: 0.2, mix: 0.45, sync: 'off' } },
 ];
 
 export const PHASER_PRESETS: Array<EffectPreset<Omit<Phaser, 'enabled'>>> = [
-  { name: 'Small Stone style', title: 'After the Electro-Harmonix Small Stone: a deep, slow sweep with its colour turned up', settings: { rate: 0.5, depth: 0.85, feedback: 0.6, mix: 0.6, sync: 'off' } },
-  { name: 'Phase 90 style', title: 'After the MXR Phase 90: a quicker, gentler swirl with little feedback', settings: { rate: 0.7, depth: 0.65, feedback: 0.25, mix: 0.5, sync: 'off' } },
+  { name: 'Deep phase', title: 'A deep, slow sweep with its colour turned up', settings: { rate: 0.5, depth: 0.85, feedback: 0.6, mix: 0.6, sync: 'off' } },
+  { name: 'Quick phase', title: 'A quicker, gentler swirl with little feedback', settings: { rate: 0.7, depth: 0.65, feedback: 0.25, mix: 0.5, sync: 'off' } },
 ];
 
 export const DRIVE_PRESETS: Array<EffectPreset<Drive>> = [
-  { name: 'Tube Screamer style', title: 'An overdrive after the Ibanez Tube Screamer: soft, warm clipping with the lows held back', settings: { kind: 'overdrive', amount: 0.45, tone: 0.55 } },
-  { name: 'RAT style', title: 'A distortion after the ProCo RAT: hard clipping, gritty and bright', settings: { kind: 'distortion', amount: 0.7, tone: 0.45 } },
-  { name: 'Big Muff style', title: 'A fuzz after the Electro-Harmonix Big Muff: the most clipping of all, thick and sustaining', settings: { kind: 'fuzz', amount: 0.8, tone: 0.35 } },
+  { name: 'Warm overdrive', title: 'An overdrive: soft, warm clipping with the lows held back', settings: { kind: 'overdrive', amount: 0.45, tone: 0.55 } },
+  { name: 'Gritty distortion', title: 'A distortion: hard clipping, gritty and bright', settings: { kind: 'distortion', amount: 0.7, tone: 0.45 } },
+  { name: 'Thick fuzz', title: 'A fuzz: the most clipping of all, thick and sustaining', settings: { kind: 'fuzz', amount: 0.8, tone: 0.35 } },
 ];
