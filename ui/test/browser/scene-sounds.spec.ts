@@ -35,8 +35,8 @@ test('a scene given a sound of its own for a lane plays another instrument there
   await expect(plate, 'the plate is marked').toHaveAttribute('data-scene-sound', 'true');
   await lane.getByRole('button', { name: /^Synth model: / }).click();
   await lane.locator('[role="menuitem"][data-group="Poly"]').click();
-  await lane.getByRole('menuitem', { name: 'Juno-106', exact: true }).click();
-  await expect(plate).toHaveText('Juno-106');
+  await lane.getByRole('menuitem', { name: 'Chorus Poly', exact: true }).click();
+  await expect(plate).toHaveText('Chorus Poly');
   await expect.poll(async () => {
     const project = await stored(page);
     return [project.synths[0].synthModelId, project.synths[0].shared?.synthModelId];
@@ -47,17 +47,17 @@ test('a scene given a sound of its own for a lane plays another instrument there
   await expect(own).toHaveAttribute('aria-checked', 'false');
   await expect(plate).not.toHaveAttribute('data-scene-sound', 'true');
   await scene(page, 'Scene 2').click();
-  await expect(plate).toHaveText('Juno-106');
+  await expect(plate).toHaveText('Chorus Poly');
 
   // A reload keeps it; turning it off gives the scene the lane's sound back, and undo puts it back.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Synth 1', exact: true }).locator('span')).toHaveText('Juno-106');
+  await expect(page.getByRole('button', { name: 'Synth 1', exact: true }).locator('span')).toHaveText('Chorus Poly');
   await lane.getByRole('tab', { name: 'Sound', exact: true }).click();
   await lane.getByRole('switch', { name: 'Synth 1 sound in this scene only', exact: true }).click();
   await expect(plate).toHaveText('Generic');
   await expect.poll(async () => (await stored(page)).scenes.some((entry: { sounds?: unknown }) => entry.sounds)).toBe(false);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(plate).toHaveText('Juno-106');
+  await expect(plate).toHaveText('Chorus Poly');
 
   await page.getByRole('button', { name: /Play All/ }).click();
   await page.waitForTimeout(400);

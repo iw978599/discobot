@@ -77,7 +77,7 @@ const BASS: BuiltInPreset[] = [
     gain: 2,
     fxReturn: 0.6, fxSends: { reverb: 0.06, delay: 0.12, drive: 0.4, phaser: 0, chorus: 0 },
   }),
-  model('bass-101', '101 Bass', 'bass', 'sh-101', [0.25, 0.6, 0.3, 0.6], {
+  model('bass-101', 'Simple Bass', 'bass', 'sh-101', [0.25, 0.6, 0.3, 0.6], {
     gain: 1.8,
     fxReturn: 0.55, fxSends: { reverb: 0.04, delay: 0.04, drive: 0.2, phaser: 0, chorus: 0 },
   }),
@@ -85,7 +85,7 @@ const BASS: BuiltInPreset[] = [
     gain: 2,
     fxReturn: 0.55, fxSends: { reverb: 0.04, delay: 0.03, drive: 0.25, phaser: 0, chorus: 0 },
   }),
-  model('bass-monopoly', 'Mono/Poly Bass', 'bass', 'mono-poly', [0.35, 0.3, 0.3, 0.55], {
+  model('bass-monopoly', 'Stacked Bass', 'bass', 'mono-poly', [0.35, 0.3, 0.3, 0.55], {
     gain: 2,
     fxReturn: 0.55, fxSends: { reverb: 0.04, delay: 0.03, drive: 0.25, phaser: 0, chorus: 0 },
   }),
@@ -93,7 +93,7 @@ const BASS: BuiltInPreset[] = [
     gain: 1.55,
     fxReturn: 0.55, fxSends: { reverb: 0.04, delay: 0.03, drive: 0.25, phaser: 0, chorus: 0 },
   }),
-  model('bass-virus', 'Virus Bass', 'bass', 'virus', [0.15, 0.4, 0.3, 0.3], {
+  model('bass-virus', 'Morph Bass', 'bass', 'virus', [0.15, 0.4, 0.3, 0.3], {
     gain: 2,
     fxReturn: 0.55, fxSends: { reverb: 0.04, delay: 0.03, drive: 0.25, phaser: 0, chorus: 0 },
   }),
@@ -163,7 +163,7 @@ const LEAD: BuiltInPreset[] = [
     fxReturn: 0.72, fxSends: { reverb: 0.2, delay: 0.3, drive: 0.15, phaser: 0.08, chorus: 0 },
     lfo2: { enabled: true, target: 'vibrato', waveform: 'sine', rate: 5.5, depth: 0.25, sync: false, retrigger: true },
   }),
-  model('lead-101', '101 Lead', 'lead', 'sh-101', [0.75, 0.2, 0.65, 0.4], {
+  model('lead-101', 'Simple Lead', 'lead', 'sh-101', [0.75, 0.2, 0.65, 0.4], {
     gain: 1.3,
     fxReturn: 0.7, fxSends: { reverb: 0.18, delay: 0.3, drive: 0.1, phaser: 0, chorus: 0.1 },
     lfo2: { enabled: true, target: 'vibrato', waveform: 'sine', rate: 5.5, depth: 0.2, sync: false, retrigger: true },
@@ -177,7 +177,7 @@ const LEAD: BuiltInPreset[] = [
     gain: 0.55,
     spread: 0.3, fxReturn: 0.8, fxSends: { reverb: 0.3, delay: 0.25, drive: 0, phaser: 0, chorus: 0.1 },
   }),
-  model('lead-monopoly', 'Mono/Poly Lead', 'lead', 'mono-poly', [0.5, 0.3, 0.7, 0.5], {
+  model('lead-monopoly', 'Stacked Lead', 'lead', 'mono-poly', [0.5, 0.3, 0.7, 0.5], {
     gain: 1.6,
     fxReturn: 0.7, fxSends: { reverb: 0.2, delay: 0.3, drive: 0.15, phaser: 0, chorus: 0 },
     lfo2: { enabled: true, target: 'vibrato', waveform: 'sine', rate: 5.5, depth: 0.2, sync: false, retrigger: true },
@@ -191,16 +191,16 @@ const LEAD: BuiltInPreset[] = [
     fxReturn: 0.7, fxSends: { reverb: 0.25, delay: 0.3, drive: 0.1, phaser: 0, chorus: 0 },
     lfo2: { enabled: true, target: 'vibrato', waveform: 'sine', rate: 5.5, depth: 0.2, sync: false, retrigger: true },
   }),
-  model('lead-odyssey', 'Odyssey Sync', 'lead', 'odyssey', [0.6, 0, 0.6, 0], {
+  model('lead-odyssey', 'Sync Sweep', 'lead', 'odyssey', [0.6, 0, 0.6, 0], {
     gain: 1.3,
     fxReturn: 0.7, fxSends: { reverb: 0.2, delay: 0.3, drive: 0.15, phaser: 0, chorus: 0 },
     lfo2: { enabled: true, target: 'vibrato', waveform: 'sine', rate: 5.8, depth: 0.2, sync: false, retrigger: true },
   }),
-  model('lead-cs80', 'CS-80 Brass', 'lead', 'cs-80', [0.5, 0.35, 0.65, 0.2], {
+  model('lead-cs80', 'Swell Brass', 'lead', 'cs-80', [0.5, 0.35, 0.65, 0.2], {
     gain: 1,
     fxReturn: 0.8, fxSends: { reverb: 0.35, delay: 0.15, drive: 0, phaser: 0, chorus: 0.1 },
   }),
-  model('lead-virus', 'Virus Lead', 'lead', 'virus', [0.3, 0.35, 0.7, 0.5], {
+  model('lead-virus', 'Morph Lead', 'lead', 'virus', [0.3, 0.35, 0.7, 0.5], {
     gain: 1.65,
     fxReturn: 0.75, fxSends: { reverb: 0.25, delay: 0.3, drive: 0.1, phaser: 0, chorus: 0.15 },
   }),
@@ -284,7 +284,7 @@ const PAD: BuiltInPreset[] = [
     spread: 0.5, fxReturn: 0.9, fxSends: { reverb: 0.5, delay: 0.2, drive: 0, phaser: 0.1, chorus: 0.45 },
     lfo2: { enabled: true, target: 'vibrato', waveform: 'sine', rate: 4.2, depth: 0.08, sync: false, retrigger: false },
   }),
-  model('pad-jupiter', 'Jupiter Pad', 'pad', 'jupiter-8', [0.5, 0.2, 0.4, 0.5], {
+  model('pad-jupiter', 'Grand Pad', 'pad', 'jupiter-8', [0.5, 0.2, 0.4, 0.5], {
     gain: 0.85,
     spread: 0.5, fxReturn: 0.9, fxSends: { reverb: 0.5, delay: 0.2, drive: 0, phaser: 0.05, chorus: 0.3 },
   }),
@@ -296,32 +296,32 @@ const PAD: BuiltInPreset[] = [
     gain: 0.7,
     spread: 0.6, fxReturn: 0.9, fxSends: { reverb: 0.5, delay: 0.25, drive: 0, phaser: 0.05, chorus: 0.2 },
   }),
-  model('pad-polysix', 'Polysix Pad', 'pad', 'polysix', [0.6, 0.2, 0.45, 0.7], {
+  model('pad-polysix', 'Ensemble Pad', 'pad', 'polysix', [0.6, 0.2, 0.45, 0.7], {
     gain: 0.7,
     spread: 0.5, fxReturn: 0.9, fxSends: { reverb: 0.45, delay: 0.15, drive: 0, phaser: 0 },
   }),
-  model('pad-m1-voices', 'M1 Voices', 'pad', 'm1', [0.9, 0.6, 0.5, 0.6], {
+  model('pad-m1-voices', 'Rompler Voices', 'pad', 'm1', [0.9, 0.6, 0.5, 0.6], {
     gain: 1.05,
     spread: 0.6, fxReturn: 0.9, fxSends: { reverb: 0.55, delay: 0.15, drive: 0, phaser: 0, chorus: 0.25 },
     lfo2: { enabled: true, target: 'vibrato', waveform: 'sine', rate: 4.6, depth: 0.1, sync: false, retrigger: true },
   }),
-  model('pad-d50-breath', 'D-50 Breath Pad', 'pad', 'd-50', [0.7, 0.1, 0.5, 0.6], {
+  model('pad-d50-breath', 'Hybrid Breath Pad', 'pad', 'd-50', [0.7, 0.1, 0.5, 0.6], {
     gain: 1.3,
     fxReturn: 0.9, fxSends: { reverb: 0.5, delay: 0.2, drive: 0, phaser: 0, chorus: 0.2 },
   }),
-  model('pad-wavestation', 'Wavestation Drift', 'pad', 'wavestation', [0.4, 0.3, 1, 0.6], {
+  model('pad-wavestation', 'Wave Drift', 'pad', 'wavestation', [0.4, 0.3, 1, 0.6], {
     gain: 1,
     spread: 0.3, fxReturn: 0.9, fxSends: { reverb: 0.5, delay: 0.3, drive: 0, phaser: 0.1, chorus: 0.2 },
   }),
-  model('pad-cs80', 'CS-80 Strings', 'pad', 'cs-80', [0.5, 0.6, 0.6, 0.55], {
+  model('pad-cs80', 'Swell Strings', 'pad', 'cs-80', [0.5, 0.6, 0.6, 0.55], {
     gain: 1,
     fxReturn: 0.9, fxSends: { reverb: 0.5, delay: 0.15, drive: 0, phaser: 0, chorus: 0.25 },
   }),
-  model('pad-cs80-swell', 'CS-80 Swell', 'pad', 'cs-80', [0.6, 0.4, 0.85, 0.8], {
+  model('pad-cs80-swell', 'Slow Swell', 'pad', 'cs-80', [0.6, 0.4, 0.85, 0.8], {
     gain: 1.15,
     fxReturn: 0.9, fxSends: { reverb: 0.55, delay: 0.3, drive: 0, phaser: 0, chorus: 0.15 },
   }),
-  model('pad-virus', 'Virus Motion', 'pad', 'virus', [0.6, 0.3, 0.45, 1], {
+  model('pad-virus', 'Morph Motion', 'pad', 'virus', [0.6, 0.3, 0.45, 1], {
     gain: 1.15,
     spread: 0.4, fxReturn: 0.9, fxSends: { reverb: 0.5, delay: 0.25, drive: 0, phaser: 0.1, chorus: 0.3 },
   }),
@@ -408,16 +408,16 @@ const PAD: BuiltInPreset[] = [
 ];
 
 const KEYS: BuiltInPreset[] = [
-  model('keys-m1-piano', 'M1 Piano', 'keys', 'm1', [0.1, 0.75, 0, 0.3], {
+  model('keys-m1-piano', 'Rompler Piano', 'keys', 'm1', [0.1, 0.75, 0, 0.3], {
     gain: 1.25,
     fxReturn: 0.8, fxSends: { reverb: 0.3, delay: 0.05, drive: 0, phaser: 0, chorus: 0 },
   }),
-  model('keys-m1-organ', 'M1 Organ', 'keys', 'm1', [0.6, 0.65, 0, 0.1], {
+  model('keys-m1-organ', 'Rompler Organ', 'keys', 'm1', [0.6, 0.65, 0, 0.1], {
     gain: 0.85,
     fxReturn: 0.8, fxSends: { reverb: 0.2, delay: 0, drive: 0.1, phaser: 0, chorus: 0.2 },
     lfo2: { enabled: true, target: 'amp', waveform: 'sine', rate: 6, depth: 0.2, sync: false, retrigger: false },
   }),
-  model('keys-d50-bell', 'D-50 Bell Keys', 'keys', 'd-50', [0.8, 0.9, 0.55, 0.4], {
+  model('keys-d50-bell', 'Hybrid Bell Keys', 'keys', 'd-50', [0.8, 0.9, 0.55, 0.4], {
     gain: 1,
     fxReturn: 0.85, fxSends: { reverb: 0.4, delay: 0.2, drive: 0, phaser: 0, chorus: 0.15 },
   }),
@@ -452,11 +452,11 @@ const KEYS: BuiltInPreset[] = [
     velocity: { amp: 1, filter: 0.5 },
     fxReturn: 0.7, fxSends: { reverb: 0.12, delay: 0, drive: 0.2, phaser: 0.2, chorus: 0 },
   }),
-  model('keys-juno', 'Juno Keys', 'keys', 'juno-106', [0.3, 0.3, 0.4, 0.9], {
+  model('keys-juno', 'Chorus Keys', 'keys', 'juno-106', [0.3, 0.3, 0.4, 0.9], {
     gain: 0.9,
     spread: 0.3, fxReturn: 0.85, fxSends: { reverb: 0.3, delay: 0.1, drive: 0, phaser: 0, chorus: 0.4 },
   }),
-  model('keys-jupiter', 'Jupiter Brass', 'keys', 'jupiter-8', [0.3, 0.25, 0.55, 0.9], {
+  model('keys-jupiter', 'Grand Brass', 'keys', 'jupiter-8', [0.3, 0.25, 0.55, 0.9], {
     gain: 0.85,
     spread: 0.3, fxReturn: 0.8, fxSends: { reverb: 0.3, delay: 0.1, drive: 0.05, phaser: 0, chorus: 0.15 },
   }),
@@ -464,7 +464,7 @@ const KEYS: BuiltInPreset[] = [
     gain: 1,
     spread: 0.5, fxReturn: 0.8, fxSends: { reverb: 0.3, delay: 0.1, drive: 0.1, phaser: 0, chorus: 0.1 },
   }),
-  model('keys-polysix', 'Polysix Keys', 'keys', 'polysix', [0.35, 0.25, 0.6, 0.5], {
+  model('keys-polysix', 'Ensemble Keys', 'keys', 'polysix', [0.35, 0.25, 0.6, 0.5], {
     gain: 0.75,
     spread: 0.3, fxReturn: 0.85, fxSends: { reverb: 0.3, delay: 0.1, drive: 0, phaser: 0 },
   }),
@@ -484,8 +484,8 @@ const KEYS: BuiltInPreset[] = [
   }),
   // The recorded instruments, played as they were recorded: the filter wide open and each note
   // dying away as the instrument's did. The organ's held notes go round the middle of the recording.
-  recorded('keys-kawai-grand', 'Kawai Grand Piano', 'kawai-piano', 1.35),
-  recorded('keys-steinway-grand', 'Steinway Grand Piano', 'steinway-piano', 1.4),
+  recorded('keys-kawai-grand', 'Bright Grand Piano', 'kawai-piano', 1.35),
+  recorded('keys-steinway-grand', 'Concert Grand Piano', 'steinway-piano', 1.4),
   recorded('keys-pipe-organ', 'Pipe Organ', 'pipe-organ', 1.35, true),
   recorded('keys-caveman-organ', 'Caveman Organ', 'caveman-organ', 1.35, true),
   recorded('keys-fm-piano', 'FM Piano', 'fm-piano', 1.28),
@@ -517,7 +517,7 @@ const PLUCK: BuiltInPreset[] = [
     gain: 0.75,
     fxReturn: 0.9, fxSends: { reverb: 0.45, delay: 0.2, drive: 0, phaser: 0, chorus: 0.1 },
   }),
-  model('pluck-m1-marimba', 'M1 Marimba', 'pluck', 'm1', [0.35, 0.75, 0, 0.2], {
+  model('pluck-m1-marimba', 'Rompler Marimba', 'pluck', 'm1', [0.35, 0.75, 0, 0.2], {
     gain: 1.05,
     fxReturn: 0.8, fxSends: { reverb: 0.3, delay: 0.15, drive: 0, phaser: 0, chorus: 0 },
   }),
@@ -595,15 +595,15 @@ const PLUCK: BuiltInPreset[] = [
 ];
 
 const EFFECTS: BuiltInPreset[] = [
-  model('fx-wavestation-steps', 'Wavestation Steps', 'effects', 'wavestation', [0.9, 0.75, 0, 0.7], {
+  model('fx-wavestation-steps', 'Wave Steps', 'effects', 'wavestation', [0.9, 0.75, 0, 0.7], {
     gain: 0.7,
     fxReturn: 0.85, fxSends: { reverb: 0.3, delay: 0.4, drive: 0, phaser: 0, chorus: 0 },
   }),
-  model('fx-odyssey-ring', 'Odyssey Clang', 'effects', 'odyssey', [0.35, 0.9, 0.55, 0.15], {
+  model('fx-odyssey-ring', 'Ring Clang', 'effects', 'odyssey', [0.35, 0.9, 0.55, 0.15], {
     gain: 1.1,
     fxReturn: 0.8, fxSends: { reverb: 0.35, delay: 0.3, drive: 0.1, phaser: 0, chorus: 0 },
   }),
-  model('fx-odyssey-bubbles', 'Odyssey Bubbles', 'effects', 'odyssey', [0.1, 0.1, 0.4, 0.95], {
+  model('fx-odyssey-bubbles', 'Random Bubbles', 'effects', 'odyssey', [0.1, 0.1, 0.4, 0.95], {
     gain: 0.8,
     fxReturn: 0.8, fxSends: { reverb: 0.4, delay: 0.35, drive: 0, phaser: 0, chorus: 0 },
   }),

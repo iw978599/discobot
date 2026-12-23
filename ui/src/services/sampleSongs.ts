@@ -58,7 +58,7 @@ const choirSings = (controls: Record<string, string | number | boolean>) => ({ c
 
 const CATHEDRAL: SampleSong = {
   id: 'cathedral', name: 'Cathedral', genre: 'Ambient in 5/4',
-  hint: 'Ambient music in 5/4 at 72 BPM, slowing to 60 and then 56 by its scenes\' own tempos: a pipe organ, a CS-80 swell with a second layer an octave up fading in under it, a harp running up and down the chords, a choir of recorded voices, a lead that glides and wavers and is sent ever deeper into the long Hall by automation, a heartbeat kick, the organ turning into a drifting pad at the end, and Choir, a guest instrument, singing the last three scenes with other settings in each',
+  hint: 'Ambient music in 5/4 at 72 BPM, slowing to 60 and then 56 by its scenes\' own tempos: a pipe organ, a Swell Poly pad with a second layer an octave up fading in under it, a harp running up and down the chords, a choir of recorded voices, a lead that glides and wavers and is sent ever deeper into the long Hall by automation, a heartbeat kick, the organ turning into a drifting pad at the end, and Choir, a guest instrument, singing the last three scenes with other settings in each',
   tempo: 72, kit: 'clean-analog', level: 0.5, guests: [CHOIR_GUEST],
   lanes: [
     { preset: 'builtin-pad-cs80-swell', name: 'Swell', octaveShift: -1, sound: { gain: 0.8, layer: { enabled: true, mix: 0.3, detune: 1200, brightness: -0.5, attack: 1.5, width: 1 }, fxSends: { reverb: 0.5, phaser: 0.4 } } },
@@ -201,7 +201,7 @@ const REENTRY_BEATS: Hits[] = [1, 0.8, 0.6, 0.4].map((level): Hits => ({ kick: [
 
 const SILVER_SATELLITE: SampleSong = inKey({
   id: 'silver-satellite', name: 'Silver Satellite', genre: 'Space disco, 5 minutes',
-  hint: 'Five minutes of space disco in C sharp minor: a beatless countdown at its own 96 BPM, then 120 with an octave bass, four on the floor, a string machine through a phaser, a sequencer arpeggio, a clavinet, a gliding lead with a vibrato and tom fills, breaks made by muting parts in their scenes, instruments that change between scenes, and Logic Rhythm, a guest drum machine, playing another pattern in each of three scenes',
+  hint: 'Five minutes of space disco in C sharp minor: a beatless countdown at its own 96 BPM, then 120 with an octave bass, four on the floor, a string machine through a phaser, a sequencer arpeggio, a clav, a gliding lead with a vibrato and tom fills, breaks made by muting parts in their scenes, instruments that change between scenes, and Logic Rhythm, a guest drum machine, playing another pattern in each of three scenes',
   tempo: 120, kit: 'linndrum', drumVolume: 0.56, level: 0.53, guests: [RHYTHM_GUEST],
   lanes: [
     { preset: 'builtin-bass-101', name: 'Octave Bass', octaveShift: -1, sound: { duck: 0.3, fxSends: { reverb: 0 } } },

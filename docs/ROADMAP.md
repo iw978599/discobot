@@ -1647,3 +1647,14 @@ Taken out at the owner's word: nine sounds, for the upkeep of a second engine wi
   offered (seven added on 2026-11-11). Next: stage 4's controls, and stage 5. Not
   chosen: Surge as a guest page (a guest is never sent notes), and translating Surge patches
   into Discobot's synth (still possible, smaller, and not the real sound).
+
+### In the app stores (asked about 2026-12-23)
+
+The owner is considering selling Discobot on Google Play and the App Store: free with no ads and a
+one-time full version (about $4.99), the web version staying free. Done on 2026-12-23: every name the
+app shows that named a maker or product was replaced by one for its sound, a test holds it so, and Help
+has Credits (`docs/agents/names-and-licences.md`). Open, and the owner's to decide: the store accounts
+($25 Google, $99 a year Apple, both needing a card); what the full version holds; wrapping it (a Trusted
+Web Activity for Android, Capacitor for iPhone); in-app purchase; and for an iPhone build, replacing the
+two GPL-family parts, eSpeak NG (the Vocoder's voice) and LAME (MP3s), with the system's own speech and
+AAC encoder.

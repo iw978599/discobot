@@ -1217,12 +1217,12 @@ export default function SynthControls({
                     : e.target.value === 'ms20' ? { slope: 12, model: 'ms20' }
                       : { slope: Number(e.target.value), model: 'svf' },
                 )}
-                title="12 dB per octave is gentler; 24 dB is steeper and darker. Ladder is a 24 dB low-pass whose resonance thins the bass and can ring by itself, as on a Minimoog. MS-20 is a 12 dB low-pass whose resonance distorts harder the further it is pushed. Both are low-passes only"
+                title="12 dB per octave is gentler; 24 dB is steeper and darker. Ladder is a 24 dB low-pass whose resonance thins the bass and can ring by itself. Scream is a 12 dB low-pass whose resonance distorts harder the further it is pushed. Both are low-passes only"
               >
                 <option value={12}>12 dB</option>
                 <option value={24}>24 dB</option>
                 <option value="ladder">Ladder</option>
-                <option value="ms20">MS-20</option>
+                <option value="ms20">Scream</option>
               </select>
             </div>
             <Knob
