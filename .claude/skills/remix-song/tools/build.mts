@@ -47,10 +47,35 @@ const place = (id: string, exact: number, sampleId: string, data: Float32Array, 
   if (from < 0) { const more = Math.ceil(-from / one - 1e-6); return place(id, start + more, sampleId, data, from + more * one, long - more * one, gain, echo, name, fades, rate); }
   if (long < .02) return;
   (echo ? echoes : clips).push({ id: randomUUID(), sampleId, at: tick + start, offset: +from.toFixed(4), length: +long.toFixed(4), gain, fadeIn: fades[0], fadeOut: fades[1], name });
-  const to = echo ? far : sung, w = Math.round((time + start * one) * SR); for (let k = 0; k < long * SR && w + k < to.length; k++) if (w + k >= 0) to[w + k] += (data[Math.round((from + k / SR) * rate)] ?? 0) * volume * gain;
+  const to = echo ? far : sung, w = Math.round((time + start * one) * SR); for (let k = 0; k < long * SR && w + k < to.length; k++) if (w + k >= 0) { const q = (from + k / SR) * rate, i = Math.floor(q), f = q - i; to[w + k] += ((data[i] ?? 0) * (1 - f) + (data[i + 1] ?? 0) * f) * volume * gain; }
 };
-let lib: any, take: any[] | undefined;
-const sectionOf = (what: string) => { const m = /^@(\d+)\+(\d+)$/.exec(what), s = m ? { bar: +m[1], bars: +m[2], start: A.bars[+m[1]], end: A.bars[Math.min(A.bars.length - 1, +m[1] + +m[2])] } : A.sections.find((x: any) => x.id === what); if (!s) throw new Error(`no section ${what}`); return s; };
+let lib: any, take: any[] | undefined, envelope: Float32Array | undefined, every = 1;
+const sectionOf =(what: string) => { const m = /^@(\d+)\+(\d+)$/.exec(what), s = m ? { bar: +m[1], bars: +m[2], start: A.bars[+m[1]], end: A.bars[Math.min(A.bars.length - 1, +m[1] + +m[2])] } : A.sections.find((x: any) => x.id === what); if (!s) throw new Error(`no section ${what}`); return s; };
+// The singing as recorded is carried in stretches, and cut where it is quietest near each bar line (within 0.3 s), each
+// piece placed by where it starts inside its own recorded bar: so a band without a click and the steady scenes stay
+// together, and no cut falls inside a word. polish.py's cleaned singing is carried when it is there.
+const loadTake = async () => {
+  if (take) return;
+  const all: Array<[number, number]> = []; for (const w of A.lyrics) { const last = all.at(-1); if (last && w.start - last[1] < 1.4) last[1] = w.end + .6; else all.push([Math.max(0, w.start - .5), w.end + .6]); }
+  take = []; const all2: Array<[number, number]> = [], wanted = plan.flatMap(([, sings]) => (typeof sings === 'string' ? [sectionOf(sings)] : [])); for (const [a, z] of all) { if (!wanted.some((s: any) => a < s.end && z > s.start)) continue; all2.push([a, z]); }
+  // A long song's singing is carried with a little less top, so that all of it fits.
+  const long = all2.reduce((s, [a, z]) => s + z - a, 0), rate = long * RATE * 2 < 11.8e6 ? RATE : 24000, name = existsSync(`${W}/vocal-clean-${rate}.wav`) ? `vocal-clean-${rate}` : `vocal-${rate}`, stem = wav(`${W}/${name}.wav`).data;
+  console.log(`singing from ${name}.wav`); const hop = rate / 100; envelope = new Float32Array(Math.ceil(stem.length / hop)); for (let i = 0; i < stem.length; i++) envelope[Math.floor(i / hop)] += stem[i] * stem[i];
+  for (const [a, z] of all2) { const data = stem.slice(Math.round(a * rate), Math.round(z * rate)); take.push({ a, z, data, rate, id: await wrap(`Vocal ${take.length + 1}.wav`, new Uint8Array(encodeWav([data], rate))) }); }
+};
+const quiet = (t: number) => { let best = t, low = Infinity; for (let f = Math.round((t - .3) * 100); f <= Math.round((t + .3) * 100); f++) { const e = (envelope![f] ?? 0) * (1 + Math.abs(f / 100 - t)); if (f >= 0 && e < low) { low = e; best = f / 100; } } return best; };
+const pieces = (what: string, bars: number) => {
+  const section = sectionOf(what), n = Math.min(bars, section.bars), out: Array<{ r: any; from: number; to: number; at: number; bar: number }> = [];
+  for (let b = 0; b < n; b += every) {
+    const a = quiet(A.bars[section.bar + b]), z = quiet(A.bars[Math.min(A.bars.length - 1, section.bar + Math.min(b + every, n))]);
+    for (const r of take!) { const from = Math.max(a, r.a), to = Math.min(z, r.z); if (to - from <= .05) continue; let j = section.bar + b; while (j > 0 && from < A.bars[j]) j--; while (j + 2 < A.bars.length && from >= A.bars[j + 1]) j++; out.push({ r, from, to, bar: b, at: j - section.bar + (from - A.bars[j]) / (A.bars[j + 1] - A.bars[j]) }); }
+  }
+  return out;
+};
+if (plan.some(([, what]) => typeof what === 'string')) {
+  await loadTake(); const count = () => plan.reduce((s, [id, what]) => s + (typeof what === 'string' ? pieces(what, size.get(id)!.bars).length : 0), 0);
+  while (count() > 120 && every < 8) every *= 2; if (every > 1) console.log(`the singing is cut every ${every} bars, to stay within 128 clips`);
+}
 for (const [id, what] of plan) {
   const { bars, steps, tempo } = size.get(id)!;
   if (Array.isArray(what)) {
@@ -61,16 +86,7 @@ for (const [id, what] of plan) {
       lib = { data, cuts, id: await wrap('Vocal lines.wav', new Uint8Array(encodeWav([data], RATE))) }; }
     for (const [name, bar, gain = 1, beat, echo = false] of what) { const cut = lib.cuts[name]; if (!cut) throw new Error(`no cut ${name}`); place(id, (bar * 4 + (beat ?? cut.beat) - cut.mark * tempo / 60) * 8, lib.id, lib.data, cut.offset, cut.length, gain, echo, name); }
   } else if (what) {
-    if (!take) {
-      // Only where there is singing is carried: a file has room for about three minutes of it.
-      const all: Array<[number, number]> = []; for (const w of A.lyrics) { const last = all.at(-1); if (last && w.start - last[1] < 1.4) last[1] = w.end + .6; else all.push([Math.max(0, w.start - .5), w.end + .6]); }
-      take = []; const all2: Array<[number, number]> = [], wanted = plan.flatMap(([, sings]) => (typeof sings === 'string' ? [sectionOf(sings)] : [])); for (const [a, z] of all) { if (!wanted.some((s: any) => a < s.end && z > s.start)) continue; all2.push([a, z]); }
-      // A long song's singing is carried with a little less top, so that all of it fits.
-      const long = all2.reduce((s, [a, z]) => s + z - a, 0), rate = long * RATE * 2 < 11.8e6 ? RATE : 24000, stem = wav(`${W}/vocal-${rate}.wav`).data; for (const [a, z] of all2) { const data = stem.slice(Math.round(a * rate), Math.round(z * rate)); take.push({ a, z, data, rate, id: await wrap(`Vocal ${take.length + 1}.wav`, new Uint8Array(encodeWav([data], rate))) }); }
-    }
-    const section = sectionOf(what);
-    // Cut every two bars and started again on the bar, so a recording without a click stays with a steady part.
-    for (let bar = 0; bar < Math.min(bars, section.bars); bar += 2) { const a = A.bars[section.bar + bar], z = A.bars[section.bar + Math.min(bar + 2, section.bars)]; for (const r of take) { const from = Math.max(a, r.a), to = Math.min(z, r.z); if (to - from > .05) place(id, bar * steps * 2 + (from - a) / barOf(id) * steps * 2, r.id, r.data, from - r.a, to - from, 1, false, `${what} bar ${bar + 1}`, [.008, .008], r.rate); } }
+    for (const p of pieces(what, bars)) place(id, p.at * steps * 2, p.r.id, p.r.data, p.from - p.r.a, p.to - p.from, 1, false, `${what} bar ${p.bar + 1}`, [.006, .006], p.r.rate);
   }
   tick += bars * steps * 2; time += bars * barOf(id);
 }
@@ -97,10 +113,10 @@ const read = (p: string) => { const b = readFileSync(`./public/${p}`); return pa
 const waves = new Map([...read('waves.bin'), ...BUILT_IN_WAVES.flatMap(w => (w.file && existsSync(`./public/${w.file}`) ? [...read(w.file)] : []))]), rec: any = {};
 for (const [n, id] of [...KIT_RECORDINGS.map(d => [`kit-${d}`, `kit-${d}`]), ['crash', 'cymbal-crash'], ['ride', 'cymbal-ride'], ...PERC_TYPES.map(k => [`perc-${k}`, `perc-${k}`])]) { const w = waves.get(id); if (w) rec[n] = { data: w.data, rate: w.rate }; }
 // Each scene once, however often the order plays it.
-const scenes = new Map<string, Float32Array[]>();
+const scenes = new Map<string, Float32Array[]>(), stems = new Map<string, Map<string, Float32Array[]>>();
 for (const id of used) {
   const scene = state.scenes.find((s: any) => s.id === id), b = sceneAsBars(scene), bar = barOf(id), tempo = size.get(id)!.tempo, frames = Math.round(SR * bar * b.length), sum = [new Float32Array(frames), new Float32Array(frames)], parts: string[] = [];
-  const add = (name: string, o: Float32Array[]) => { let p = 0; for (let c = 0; c < 2; c++) for (let i = 0; i < frames; i++) { sum[c][i] += o[c][i]; p = Math.max(p, Math.abs(o[c][i])); } parts.push(`${name} ${p.toFixed(2)}`); };
+  const add = (name: string, o: Float32Array[]) => { let p = 0; for (let c = 0; c < 2; c++) for (let i = 0; i < frames; i++) { sum[c][i] += o[c][i]; p = Math.max(p, Math.abs(o[c][i])); } parts.push(`${name} ${p.toFixed(2)}`); if (process.env.STEMS) { if (!stems.has(name)) stems.set(name, new Map()); stems.get(name)!.set(id, o); } };
   for (const lane of state.synths) {
     const steps = b.map((x: any) => x.lanes[lane.synthId] ?? []); if (scene.mutes?.lanes?.[lane.synthId]?.muted || !steps.some((x: any) => x.some((s: any) => s.active))) continue;
     // The open scene's own sound is on the lane itself, and the shared one is kept aside.
@@ -111,4 +127,6 @@ for (const id of used) {
   let p = 0; for (const c of sum) for (const x of c) p = Math.max(p, Math.abs(x)); console.log(scene.name.padEnd(18), 'peak', p.toFixed(2), '|', parts.join(' | ')); scenes.set(id, sum);
 }
 const n = Math.ceil(seconds * SR), L = new Float32Array(n), R = new Float32Array(n); time = 0; for (const [id] of plan) { const [l, r] = scenes.get(id)!, at = Math.round(time * SR); L.set(l.subarray(0, Math.min(l.length, n - at)), at); R.set(r.subarray(0, Math.min(r.length, n - at)), at); time += size.get(id)!.bars * barOf(id); }
+// With STEMS set, each part laid out along the whole song as well, for mix.py.
+for (const [name, byScene] of stems) { const l = new Float32Array(n), r = new Float32Array(n); time = 0; for (const [id] of plan) { const o = byScene.get(id), at = Math.round(time * SR); if (o) { l.set(o[0].subarray(0, Math.min(o[0].length, n - at)), at); r.set(o[1].subarray(0, Math.min(o[1].length, n - at)), at); } time += size.get(id)!.bars * barOf(id); } writeFileSync(`${out}-stem-${name.replace(/[^\w]+/g, '_')}.wav`, Buffer.from(encodeWav([l, r], SR))); }
 writeFileSync(`${out}-dry.wav`, Buffer.from(encodeWav([L, R], SR))); writeFileSync(`${out}-voice.wav`, Buffer.from(encodeWav([sung.subarray(0, n), far.subarray(0, n)], SR))); process.exit(good ? 0 : 1);
