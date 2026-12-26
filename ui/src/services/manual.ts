@@ -184,6 +184,7 @@ export const MANUAL: ManualSection[] = [
         'They sign in, and choose **Project → All Projects**, then **Open** under Shared with you.',
         'With the project open on both sides you are connected. Remove a person there to end their access.',
       ] },
+      { title: 'Locking a lane or the drums', text: 'In a live session with someone else, press **Lock** at the top of a synth lane or the drums and only you can change it: its notes, sound, level, mute and automation. The others see **Locked by** and your name, and can still play its keys or drums along with you. Press **Unlock** to let it go; it is also let go when you leave or lose your connection. While someone holds a lock, the others cannot delete a scene, change a time signature or use Reset All, and their undo leaves the locked part alone. The tempo, the effects and the song stay everyone\'s.' },
     ],
   },
   {

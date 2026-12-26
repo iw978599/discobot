@@ -16,6 +16,12 @@ import DeskAutomationStrips from './DeskAutomationStrips';
 import { drumAutomatedKeys } from '../services/drumAutomation';
 import { DeskViewSwitch } from './DeskSong';
 import type { DeskView } from '../services/deskSong';
+import { lockColour, useOthersLocks, useOutOfReach } from './LaneLock';
+import type { PartLock } from '../services/liveSession';
+import { DRUMS_PART, lanePart } from '../services/lockedParts';
+
+// The mutes, solos and cells of a track someone else has locked in a live session.
+const LOCKED = '.desk-track[data-locked] > .desk-track-head .desk-track-ms > [aria-pressed], .desk-track[data-locked]:not(.desk-drums) > .desk-cells, .desk-track[data-locked] .desk-drum-rows .desk-cells';
 
 // What the overview does with a cell or a header, handed down once and kept the same across renders.
 interface Actions {
@@ -63,7 +69,7 @@ type Rows = Record<DrumRow, DrumTrack>;
 
 // A lane's row: its header (colour, name, sound, mute, solo) and its cells. Rendered again only when its
 // own lane changes, not for another lane's edit.
-const LaneTrack = memo(function LaneTrack({ synth, here, bars, signature, actions }: { synth: SynthState; here: boolean; bars: number; signature: TimeSignature | undefined; actions: Actions }) {
+const LaneTrack = memo(function LaneTrack({ synth, here, bars, signature, lock, actions }: { synth: SynthState; lock?: PartLock; here: boolean; bars: number; signature: TimeSignature | undefined; actions: Actions }) {
   const id = synth.id, pattern = synth.pattern;
   const name = laneName(id, synth.name);
   const stepCount = pattern?.steps.length ?? 0;
@@ -83,12 +89,14 @@ const LaneTrack = memo(function LaneTrack({ synth, here, bars, signature, action
     };
   }), [pattern, stepCount, perBar, length, signature, selectedStep]);
   return (
-    <li className="desk-track" data-track={laneTrack(id)} style={{ '--track-color': `var(--track-${id})` } as CSSProperties}>
+    <li className="desk-track" data-track={laneTrack(id)} data-locked={lock ? 'true' : undefined} style={{ '--track-color': `var(--track-${id})` } as CSSProperties}>
       <div className="desk-track-head">
         <button className="desk-track-pick" aria-current={here ? 'true' : undefined} aria-label={`Show ${name} in the dock`} onClick={event => actions.show(laneTrack(id), event.currentTarget)}>
           <span className="desk-track-swatch" aria-hidden="true" />
           <span className="desk-track-name">{name}</span>
-          <span className="desk-track-sound">{laneSound(synth.synthModelId, getSynthModelDefinition(synth.synthModelId).name, synth.preset)}</span>
+          {lock
+            ? <span className="desk-track-sound desk-track-lock" style={lockColour(lock)}>Locked by {lock.by}</span>
+            : <span className="desk-track-sound">{laneSound(synth.synthModelId, getSynthModelDefinition(synth.synthModelId).name, synth.preset)}</span>}
         </button>
         <span className="desk-track-ms">
           <button className={synth.muted ? 'on' : ''} aria-pressed={synth.muted} aria-label={`Track list mute ${name}`} onClick={() => actions.muteLane(id, !synth.muted)}>M</button>
@@ -162,7 +170,7 @@ const DrumRowTrack = memo(function DrumRowTrack({ row, data, bars, signature, pi
   );
 });
 
-function DrumsTrack({ drums, kitMix, here, open, bars, signature, playing, actions }: { drums: DrumState; kitMix: MuteFlags; here: boolean; open: boolean; bars: number; signature: TimeSignature | undefined; playing: boolean; actions: Actions }) {
+function DrumsTrack({ drums, kitMix, here, open, bars, signature, playing, lock, actions }: { drums: DrumState; lock?: PartLock; kitMix: MuteFlags; here: boolean; open: boolean; bars: number; signature: TimeSignature | undefined; playing: boolean; actions: Actions }) {
   const allMuted = drumsMuted(drums, kitMix);
   const chosen = useSyncExternalStore(drumSelection.subscribe, drumSelection.get);
   const rows = shownDrumRows(drums);
@@ -179,12 +187,12 @@ function DrumsTrack({ drums, kitMix, here, open, bars, signature, playing, actio
     }));
   }, [drums, length, perBar, bars, signature]);
   return (
-    <li className="desk-track desk-drums" data-track="drums" data-open={open ? 'true' : undefined} style={{ '--track-color': 'var(--drum-kick)' } as CSSProperties}>
+    <li className="desk-track desk-drums" data-track="drums" data-locked={lock ? 'true' : undefined} data-open={open ? 'true' : undefined} style={{ '--track-color': 'var(--drum-kick)' } as CSSProperties}>
       <div className="desk-track-head">
         <button className="desk-track-pick" aria-current={here ? 'true' : undefined} aria-label="Show Drums in the dock" onClick={event => actions.show('drums', event.currentTarget)}>
           <span className="desk-track-swatch" aria-hidden="true" />
           <span className="desk-track-name">Drums</span>
-          <span className="desk-track-sound">Drum machine</span>
+          {lock ? <span className="desk-track-sound desk-track-lock" style={lockColour(lock)}>Locked by {lock.by}</span> : <span className="desk-track-sound">Drum machine</span>}
         </button>
         <span className="desk-track-ms">
           <button className="desk-fold" aria-expanded={open} aria-label="Drum rows" title={open ? 'Fold the drums into one line' : 'Open the drums into their rows'} onClick={() => actions.setDrumsOpen(!open)}>{open ? '▾' : '▸'}</button>
@@ -240,9 +248,12 @@ export default function DeskTrackList(props: DeskTrackListProps) {
   }), []);
   const ids = synths.map(synth => synth.id);
   const next = nextExtraLane(ids);
+  const listRef = useRef<HTMLElement>(null);
+  const locks = useOthersLocks([...ids.map(lanePart), DRUMS_PART]);
+  useOutOfReach(listRef, Object.keys(locks).length > 0, LOCKED, `${view}:${Object.keys(locks).join()}`);
   if (view === 'song') return <nav className="desk-tracks" aria-label="Tracks" data-view="song">{songView}</nav>;
   return (
-    <nav className="desk-tracks" aria-label="Tracks" data-view="patterns">
+    <nav ref={listRef} className="desk-tracks" aria-label="Tracks" data-view="patterns">
       <div className="desk-grid" style={{ '--cols': bars * barSteps(signature), '--across': stepsAcross(signature) } as CSSProperties}>
         <div className="desk-ruler">
           <DeskViewSwitch view={view} onView={onView} />
@@ -253,9 +264,9 @@ export default function DeskTrackList(props: DeskTrackListProps) {
         <ul>
           {shownLanes(ids, laneOrder).map((id) => {
             const synth = synths.find(entry => entry.id === id);
-            return synth ? <LaneTrack key={id} synth={synth} here={track === laneTrack(id)} bars={bars} signature={signature} actions={actions} /> : null;
+            return synth ? <LaneTrack key={id} synth={synth} lock={locks[lanePart(id)]} here={track === laneTrack(id)} bars={bars} signature={signature} actions={actions} /> : null;
           })}
-          <DrumsTrack drums={drums} kitMix={kitMix} here={track === 'drums'} open={drumsOpen} bars={bars} signature={signature} playing={playing} actions={actions} />
+          <DrumsTrack drums={drums} lock={locks[DRUMS_PART]} kitMix={kitMix} here={track === 'drums'} open={drumsOpen} bars={bars} signature={signature} playing={playing} actions={actions} />
           {guests.map((guest, index) => {
             const name = guest.name || guestOrigin(guest.url) || `Guest ${index + 1}`;
             return (

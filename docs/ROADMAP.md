@@ -22,6 +22,10 @@ for.
 
 ### 0. Finishing what is built
 
+Done 2026-12-26: **locks in a live session** (asked for by the owner that day). Someone in a jam can lock
+a synth lane or the drums so only they can change it; the others see who has it. No change to the server.
+`docs/LIVE_SESSIONS_PLAN.md`, "Locks", has the rules and the known limits.
+
 Done 2026-12-21: **the sample songs in keys of their own**, and a twelfth,
 **Rubber Chicken**, a funk song built on its bass line. The owner heard the
 songs as much the same in key, and three were in A minor, two in E minor and

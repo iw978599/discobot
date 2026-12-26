@@ -40,13 +40,13 @@ const stopsFor = (signedIn: boolean, narrow: boolean, desk: boolean): Stop[] => 
   { target: '.effects-unit', title: 'Effects', text: 'The effects are shared by the whole rack. Each lane and the drums have sends that set how much of them goes through.' },
   ]),
   ...(narrow ? [
-    { target: MORE, title: 'Project and Export', text: 'This button opens everything that is not on this line. Project has all your projects, earlier versions, share links, live sessions, imports, colours and layouts. Export downloads the open scene or the whole song as audio or MIDI.' },
+    { target: MORE, title: 'Project and Export', text: 'This button opens everything that is not on this line. Project has all your projects, earlier versions, share links, live sessions, imports, colours and layouts. In a live session you can lock a lane or the drums while you work on them. Export downloads the open scene or the whole song as audio or MIDI.' },
     ...(!accountsEnabled ? [] : [signedIn
       ? { target: MORE, title: 'Your account', text: 'Your account is under the same button. Projects you make while signed in are kept in it and follow you to any browser you sign in on. This walkthrough can be shown again from there.' }
       : { target: MORE, title: 'An account, if you want one', text: 'Sign In is under the same button. Everything works without an account. With one, the projects you make are kept in it and follow you to any browser you sign in on.' }]),
     { target: MORE, title: 'Help', text: 'The ? button, under the same button, opens the manual: search it for anything you want to do. It lists the keyboard shortcuts and can show this walkthrough again. The small ? on each part of the rack opens it there.' },
   ] : [
-    { target: '.transport .rack-menu', title: 'Project and Export', text: 'Project has all your projects, earlier versions, share links, live sessions, imports, colours and layouts. Export downloads the open scene or the whole song as audio or MIDI.' },
+    { target: '.transport .rack-menu', title: 'Project and Export', text: 'Project has all your projects, earlier versions, share links, live sessions, imports, colours and layouts. In a live session you can lock a lane or the drums while you work on them. Export downloads the open scene or the whole song as audio or MIDI.' },
     ...(!accountsEnabled ? [] : [signedIn
       ? { target: '.account-button', title: 'Your account', text: 'Projects you make while signed in are kept in your account and follow you to any browser you sign in on. This walkthrough can be shown again from here.' }
       : { target: '.account-button', title: 'An account, if you want one', text: 'Everything works without an account. With one, the projects you make are kept in it and follow you to any browser you sign in on.' }]),

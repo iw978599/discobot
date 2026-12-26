@@ -98,6 +98,11 @@ export class UndoHistory {
     return target;
   }
 
+  // The step that would be put back, passing over one that is already there; null when there is none.
+  peek(direction: 'undo' | 'redo', now: string): string | null {
+    return (direction === 'undo' ? this.undo : this.redo).filter(step => step !== now).pop() ?? null;
+  }
+
   clear() {
     this.undo = [];
     this.redo = [];

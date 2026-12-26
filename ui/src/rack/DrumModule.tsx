@@ -27,6 +27,11 @@ import DrumKnob from '../components/DrumKnob';
 import { DrumAutomationRow } from './AutomationRow';
 import { rearrangeDrumAutomation } from '../services/drumAutomation';
 import Menu from './Menu';
+import LaneLock, { usePartLock, useOutOfReach } from './LaneLock';
+import { DRUMS_PART } from '../services/lockedParts';
+
+// What of the drums is out of reach while someone else has them locked: all but the drums' names, which play them.
+const LOCKED = '.drum-kit-select, .rack-plate-actions, .drum-grid .rack-ms, .drum-cells, .drum-add-row, .drum-strip, .drum-sends, .auto-row';
 import { SWING_GROUPS, currentTemplate } from '../services/grooves';
 import { euclid, euclidCounts } from '../services/euclid';
 
@@ -108,6 +113,9 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
   const setSelectedStep = (step: number) => drumSelection.set({ step });
   const folded = useFolded('drums');
   const [showMore, setShowMore] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const lock = usePartLock(DRUMS_PART), lockedOut = Boolean(lock?.by && !lock.mine);
+  useOutOfReach(sectionRef, lockedOut, LOCKED);
   const [showSends, setShowSends] = useState(false);
   // A drum pattern longer than one bar is shown a bar at a time. `base` is the first step on show.
   // How long a bar is comes from the open scene's time signature.
@@ -227,7 +235,8 @@ function DrumModule({ studio, onHelp }: { studio: Studio; onHelp?: (section: str
   return (
     <AutomatedParams.Provider value={drumAutomated}>
     <AutomationPlayback.Provider value={drumView}>
-    <section className="rack-unit drum-machine" aria-label="Drums module" data-unit="drums" data-folded={folded ? 'true' : undefined}>
+    <section ref={sectionRef} className="rack-unit drum-machine" aria-label="Drums module" data-unit="drums" data-folded={folded ? 'true' : undefined} data-locked={lockedOut ? 'true' : undefined}>
+      <LaneLock part={DRUMS_PART} about="Drums" lock={lock} />
       <div className="rack-row drum-top">
         <div className={onHelp ? 'rack-plate static helped' : 'rack-plate static'}>
           <b>Drums</b>

@@ -997,6 +997,7 @@ export function useStudio(engine?: AudioEngine) {
 
   // Everything back to a new project's, as one undo step.
   const handleReset = useCallback(async () => {
+    if (localService.refusedByLock('all')) return;
     localService.holdUndo('reset', true);
     try { reset(); } finally { localService.holdUndo('reset', false); }
   }, [handleDrumReset, synthAudio, drumAudio]);
