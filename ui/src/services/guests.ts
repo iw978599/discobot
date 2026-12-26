@@ -35,6 +35,8 @@ export const FEATURED_GUESTS: Array<{ name: string; by: string; about: string; u
   { name: 'Drum Foundry', by: 'Aaron Van Dorn', about: 'A drum synthesizer for designing one-shot sounds and kits, and sending them to the drum lanes', url: 'https://aaronvandorn.github.io/Drum-Foundry/' },
   { name: 'Discobot Rack', by: 'Discobot', about: 'A modular synth: modules, knobs and patch cables', url: 'https://iw978599.github.io/discobot-rack/' },
   { name: 'Mirrorball', by: 'Discobot', about: 'Pictures drawn from the notes as they play, with a window for a second screen. It makes no sound', url: 'https://iw978599.github.io/discobot-mirrorball/' },
+  { name: 'Struck', by: 'Discobot', about: 'Strings, bars, bells and drumheads that ring as real ones do: struck, plucked or bowed, or played by a lane', url: 'https://iw978599.github.io/discobot-struck/' },
+  { name: 'Hollow', by: 'Discobot', about: 'Draw a room and stand in it: a lane or the drums is heard as it would sound in there', url: 'https://iw978599.github.io/discobot-hollow/' },
 ];
 export const MAX_GUEST_STATE_CHARS = 100_000;
 export const GUEST_PROTOCOL = 1;
@@ -63,7 +65,7 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 // Discobot's storage, the signed-in session included, and reach into the page. That is accepted only
 // because the same person writes both. Never add a page by anyone else here, and never loosen the match:
 // every other address on this site, and the bare site itself, must go on being refused.
-export const FIRST_PARTY_GUESTS: readonly string[] = ['https://iw978599.github.io/discobot-rack/', 'https://iw978599.github.io/discobot-mirrorball/'];
+export const FIRST_PARTY_GUESTS: readonly string[] = ['https://iw978599.github.io/discobot-rack/', 'https://iw978599.github.io/discobot-mirrorball/', 'https://iw978599.github.io/discobot-struck/', 'https://iw978599.github.io/discobot-hollow/'];
 
 // Returns the address in a normal form, or null if it is not one a guest may be loaded from.
 // `ownOrigin` is refused, but for FIRST_PARTY_GUESTS: a page from Discobot's own address would not be kept apart from it.

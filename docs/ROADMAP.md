@@ -1669,3 +1669,9 @@ Mirrorball, a page that draws Discobot songs from their notes (`discobot-mirrorb
 own), can also be a guest that draws the music as it plays. The change that lets it in adds a second address
 to `FIRST_PARTY_GUESTS`: such a page shares Discobot's origin, so the frame does not keep it from this
 browser's projects or the signed-in session. That is the owner's to decide, by merging the change or not.
+
+### Struck and Hollow in the rack (2026-12-26)
+
+Two more guests of Discobot's own, added to `FEATURED_GUESTS` and `FIRST_PARTY_GUESTS` once the owner had
+allowed the guest instruments built for Discobot onto the list: Struck, an instrument of things that ring, and
+Hollow, a room to be heard in. Not verified by ear.
