@@ -176,11 +176,12 @@ test('the scheduler reaches far enough ahead, further when the guest is late, an
   assert.equal(notes.reachSeconds(), 1);
 });
 
-test('the rack\'s and Mirrorball\'s addresses are the only ones on Discobot\'s own site that are let in', () => {
+test('Discobot\'s own guests are the only pages on its site that are let in', () => {
   const own = 'https://iw978599.github.io', rack = `${own}/discobot-rack/`;
   assert.equal(guestUrl(rack, own), rack);
   assert.equal(guestUrl(` ${rack}#patch `, own), rack);
   assert.equal(guestUrl(`${own}/discobot-mirrorball/`, own), `${own}/discobot-mirrorball/`);
+  for (const page of ['struck', 'hollow']) assert.equal(guestUrl(`${own}/discobot-${page}/`, own), `${own}/discobot-${page}/`);
   for (const refused of [own, `${own}/`, `${own}/discobot/`, `${own}/discobot-rack`, `${own}/discobot-rack/other.html`, `${own}/discobot-rack/?x=1`, `${own}/discobot-rack/../discobot/`, `${own}/Discobot-Rack/`, `${own}/discobot-mirrorball`, `${own}/discobot-mirrorball/x`, 'http://iw978599.github.io/discobot-rack/']) {
     assert.equal(guestUrl(refused, own), null, refused);
   }
