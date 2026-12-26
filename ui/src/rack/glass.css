@@ -665,6 +665,9 @@
 
     /* The drums: a line for the kit, then the names, the window and the picked step, then the row's tools. */
     .drum-machine { display: grid; grid-template-columns: minmax(0, 1fr) var(--knobs); gap: 10px 12px; align-items: start; }
+    /* The unit's parts have rows of their own, so a lock's line stands above them all. */
+    .drum-machine:has(> .lane-lock) { position: relative; padding-top: 48px; }
+    .drum-machine > .lane-lock { position: absolute; top: 10px; left: 14px; }
     .drum-machine[data-folded] { display: flex; }
     :is(.drum-top, .drum-strip) { display: contents; }
     .drum-top > .rack-plate {

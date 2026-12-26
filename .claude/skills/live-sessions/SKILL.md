@@ -51,6 +51,10 @@ design, the stages, and how far they have got.
   handler sets around its call to the store (a ref, the audio) is missing
   when the same edit arrives from someone else.
 
+- **A locked part is only its holder's.** The list of locks changes only by what
+  comes from the room, never on a button press. Edits are refused at the store,
+  and an undo or whole project keeps others' locked parts (`keepParts`).
+
 ## Testing
 
 - The room's rules are plain functions (`joined`, `received`, `left`) tested

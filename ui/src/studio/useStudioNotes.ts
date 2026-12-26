@@ -7,6 +7,7 @@ import { scaleLock, toScale } from '../services/scaleLock';
 import { liveJam } from '../services/liveSession';
 import { MidiMessage, MidiSource } from '../hooks/useMidiInput';
 import { localService } from '../services/localService';
+import { DRUMS_PART, lanePart } from '../services/lockedParts';
 import { barTicks, stepsPerBar } from '../services/patternLength';
 import { playhead } from '../services/playhead';
 import { stepNotes, withStepLength, withStepNotes } from '../services/noteScheduling';
@@ -46,7 +47,8 @@ export function useStudioNotes(core: StudioCore, needs: StudioNotesNeeds) {
   // Writes a note to a step. `add` joins it to the chord already there instead of replacing it.
   const upsertStepNote = useCallback(async (synthId: number, stepIndex: number, note: string, velocity: number, add = false, offset?: number, select = true) => {
     const synth = synthsRef.current.find(s => s.id === synthId);
-    if (!synth?.pattern) return;
+    // A lane someone else has locked in a live session is still played, and nothing is written on it.
+    if (!synth?.pattern || localService.lockedBy(lanePart(synthId))) return;
 
     const boundedVelocity = Math.max(0, Math.min(1, velocity));
     const updatedPattern = {
@@ -117,6 +119,7 @@ ${note}`, held = recordHeldRef.current.get(key);
   const endRecordedHolds = () => { for (const held of [...recordHeldRef.current.values()]) endRecordedHold(held.synthId, held.note, true); };
   // A note recorded from the keys: one played with another, within a moment, joins its chord.
   const recordNote = useCallback((synthId: number, note: string, velocity: number): boolean => {
+    if (localService.lockedBy(lanePart(synthId))) return false;
     const now = performance.now(), chord = midiChordRef.current;
     const joins = chord !== null && chord.synthId === synthId && now - chord.at < CHORD_WINDOW_MS;
     const at = joins ? { step: chord.stepIndex, offset: 0 } : recordedStep(synthId);
@@ -157,7 +160,7 @@ ${note}`, { synthId, note, step: at.step, ticks });
     // was when the key went down, or a quick second note would undo the first.
     const step = synth.selectedStep;
     const pattern = synthsRef.current.find(s => s.id === synthId)?.pattern;
-    if (recorded || step === null || !pattern) return;
+    if (recorded || step === null || !pattern || localService.lockedBy(lanePart(synthId))) return;
 
     const updated = {
       ...pattern,
@@ -309,7 +312,7 @@ ${note}`, { synthId, note, step: at.step, ticks });
       played({ kind: 'hit', drum: instrument, velocity }, drums[instrument].settings);
       if (drumHeard(drums, instrument, kitMixRef.current)) void drumAudio.playDrumHit(instrument, drums[instrument].settings, velocity);
       const transport = transportRef.current;
-      if (midiModeRef.current === 'record' && transport?.running && playhead.get('drums') >= 0) {
+      if (midiModeRef.current === 'record' && transport?.running && playhead.get('drums') >= 0 && !localService.lockedBy(DRUMS_PART)) {
         // On the step the player is hearing, as a recorded note is: the scheduler is ahead of that.
         const context = engine.getContext();
         const { step } = recordPosition({

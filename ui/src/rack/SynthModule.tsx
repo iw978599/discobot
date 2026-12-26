@@ -27,6 +27,11 @@ import { laneName, laneSound } from '../services/lanes';
 import Toggle from '../components/Toggle';
 import UnitFold, { useFolded } from './UnitFold';
 import { laneUnit } from '../services/rackView';
+import LaneLock, { usePartLock, useOutOfReach } from './LaneLock';
+import { lanePart } from '../services/lockedParts';
+
+// What of a lane is out of reach while someone else has it locked: all but its name, keys and tabs.
+const LOCKED = '.rack-ms, .step-row, .rack-knobs, .auto-row, .synth-header-tools, .synth-header, .synth-arp-panel, .synth-columns, .step-tools, .piano-roll';
 
 // Where a middle click puts a lane's knobs back to.
 const SOUND_DEFAULTS = createDefaultSynthParameters();
@@ -72,6 +77,8 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
   const folded = useFolded(laneUnit(synthId));
   const selected = studio.selectedSynthId === synthId;
   const sectionRef = useRef<HTMLElement>(null);
+  const lock = usePartLock(lanePart(synthId)), lockedOut = Boolean(lock?.by && !lock.mine);
+  useOutOfReach(sectionRef, lockedOut, LOCKED);
   const selectedStep = synth?.selectedStep ?? null;
   const stepCount = synth?.pattern?.steps.length ?? 0;
   const selectStep = studio.handleStepSelect;
@@ -151,7 +158,8 @@ function SynthModule({ studio, synthId, synth, onHelp }: SynthModuleProps) {
   const change = studio.handleParameterChange;
 
   return (
-    <section ref={sectionRef} className={`rack-unit synth-module ${selected ? 'selected' : ''}`} aria-label={`Synth ${synthId} module`} data-unit={`synth-${synthId}`} data-folded={folded ? 'true' : undefined}>
+    <section ref={sectionRef} className={`rack-unit synth-module ${selected ? 'selected' : ''}`} aria-label={`Synth ${synthId} module`} data-unit={`synth-${synthId}`} data-folded={folded ? 'true' : undefined} data-locked={lockedOut ? 'true' : undefined}>
+      <LaneLock part={lanePart(synthId)} about={`Synth ${synthId}`} lock={lock} />
       <AutomatedParams.Provider value={automated}>
       <AutomationPlayback.Provider value={automationView}>
       <div className="rack-row">

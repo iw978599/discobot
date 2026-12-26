@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { Pattern, SequencerStep, DrumInstrument } from '../types';
 import { localService } from '../services/localService';
+import { DRUMS_PART, lanePart } from '../services/lockedParts';
 import { projectSync } from '../services/projectSync';
 import { MAX_EMBEDDED_TOTAL_BYTES, MAX_PROJECT_FILE_BYTES, adoptSamples, embedSamples } from '../services/projectSamples';
 import { adoptGuestFiles, browserGuestFiles, embedGuestFiles, guestFileIds } from '../services/guestFiles';
@@ -145,6 +146,12 @@ export function useStudioProjects(core: StudioCore, needs: StudioProjectsNeeds) 
   // An import waits for lanes to be made between its edits, and is still one undo step.
   const handleMidiImportApplyAll = useCallback(async () => {
     if (!midiImportData) return;
+    const parts = midiImportData.tracks.flatMap((_, i) => {
+      const place = midiImportAssignments[i];
+      return place === 'drums' ? [DRUMS_PART] : typeof place === 'number' ? [lanePart(place)] : [];
+    });
+    const locked = localService.refusedByLock(parts);
+    if (locked) { setStorageError(locked); return; }
     localService.holdUndo('midi-import', true);
     try { await importMidi(); } finally { localService.holdUndo('midi-import', false); }
   }, [midiImportData, midiImportAssignments, ensureSynthExists]);

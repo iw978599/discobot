@@ -16,7 +16,7 @@ test('live setup distinguishes a build without accounts and a browser without We
 });
 
 test('live feedback distinguishes connecting, joining, waiting, participants and unavailability', () => {
-  const status: LiveStatus = { state: 'connecting', me: null, others: [], playing: null };
+  const status: LiveStatus = { state: 'connecting', me: null, others: [], playing: null, locks: {} };
   assert.match(liveSessionMessage(status), /Connecting/);
   assert.match(liveSessionMessage({ ...status, state: 'joining' }), /receiving its project/);
   assert.match(liveSessionMessage({ ...status, state: 'live' }), /Waiting for collaborators/);
@@ -48,6 +48,7 @@ function room() {
     const music = { started: [] as LivePlay[], stops: 0, now: null as LiveAnchor | null };
     // What the others played, as this browser heard it.
     const heard: HeardJam[] = [];
+    const refused: string[] = [];
     const id = peers.some(entry => entry.id === user) ? `${user}${since + 1}` : user;
     const peer: Peer = { id, user, colour: freeColour(peers), since: ++since, send: text => inbox.push(text) };
     const session = createLiveSession({
@@ -63,6 +64,7 @@ function room() {
       saving: on => saving.push(on),
       wall: () => now + skew,
       jam: played => heard.push(played),
+      refused: message => refused.push(message),
       transport: {
         start: play => { music.started.push(play); music.now = { wall: play.wall, tick: play.tick, mode: play.mode, entry: play.entry, countIn: play.countIn }; },
         stop: () => { music.stops++; music.now = null; },
@@ -75,7 +77,7 @@ function room() {
     joined(peers, peer);
     // The connection is lost on this browser's side, and the room does not hear of it.
     const drop = () => events.closed();
-    const made = { user, store, session, inbox, sent, saving, music, heard, drop, receive: (text: string) => events.received(text) };
+    const made = { user, store, session, inbox, sent, saving, music, heard, refused, drop, receive: (text: string) => events.received(text) };
     browsers.push(made);
     return made;
   }
@@ -500,4 +502,187 @@ test('playing alone sends nothing, and only what could be played is taken from s
   assert.equal(readJam({ kind: 'note', lane: 1, note: '<script>', velocity: 1, on: true }), null, 'not a note');
   assert.equal(readJam({ kind: 'hit', drum: 'cowbell', velocity: 1 }), null, 'not a drum');
   assert.deepEqual(readJam({ kind: 'hit', drum: 'kick', velocity: 7 }), { kind: 'hit', drum: 'kick', velocity: 1 }, 'a strength is held to 0 to 1');
+});
+
+async function threeLanes() {
+  const session = await twoInSession();
+  for (const lane of [2, 3]) ok(session.ann.store.createLane(lane));
+  session.live.tick();
+  await session.live.deliver();
+  return session;
+}
+const active = (store: LocalProjectService, lane: number) => (store.snapshot() as any).synths.find((synth: any) => synth.synthId === lane).pattern.steps.map((step: any) => Boolean(step.active));
+function writeNote(store: LocalProjectService, lane: number, step: number) {
+  const pattern = (store.snapshot() as any).synths.find((synth: any) => synth.synthId === lane).pattern;
+  return store.writePattern(lane, pattern.id, { steps: pattern.steps.map((entry: any, at: number) => (at === step ? { ...entry, active: true, note: 'C4' } : entry)) });
+}
+const holder = (browser: Browser, part: string) => browser.session.status().locks[part]?.user;
+
+test('a locked lane is changed only by who holds it, until they let it go', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ann.session.lock('synth-2', true);
+  await live.deliver();
+  assert.equal(holder(ann, 'synth-2'), 'ann');
+  assert.equal(holder(ben, 'synth-2'), 'ann');
+  const refused = ben.store.setSynthParams(2, { gain: .3 });
+  assert.deepEqual(refused, { ok: false, status: 409, error: 'Synth 2 is locked by ann.' });
+  assert.deepEqual(ben.refused, ['Synth 2 is locked by ann.']);
+  assert.equal(ben.store.setSynthMix(2, { muted: true }).ok, false);
+  ok(ben.store.setSynthParams(1, { gain: .4 }));
+  ok(ben.store.setTempo(133));
+  ok(ann.store.setSynthParams(2, { gain: .6 }));
+  live.tick();
+  await live.deliver();
+  assert.deepEqual(shape(ben.store), shape(ann.store));
+  ann.session.lock('synth-2', false);
+  await live.deliver();
+  ok(ben.store.setSynthParams(2, { gain: .3 }));
+  live.tick();
+  await live.deliver();
+  assert.deepEqual(shape(ben.store), shape(ann.store));
+});
+
+test('two people locking the drums at once: the room\'s first has them everywhere', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ben.session.lock('drums', true);
+  ann.session.lock('drums', true);
+  await live.deliver();
+  assert.equal(holder(ann, 'drums'), 'ben');
+  assert.equal(holder(ben, 'drums'), 'ben');
+  // Only the holder can let go.
+  ann.session.lock('drums', false);
+  await live.deliver();
+  assert.equal(holder(ben, 'drums'), 'ben');
+  assert.equal(ann.store.setDrumStep('kick', 1, true).ok, false);
+  assert.equal(ann.store.setDrumSwing(.4).ok, false);
+});
+
+test('an edit that crosses with a lock counts, and both browsers end the same', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ann.session.lock('synth-2', true);
+  ok(writeNote(ben.store, 2, 3));
+  live.tick();
+  await live.deliver();
+  assert.equal(active(ann.store, 2)[3], true);
+  assert.deepEqual(shape(ben.store), shape(ann.store));
+});
+
+test('what would change every lane is refused while someone else holds one', async () => {
+  const { live, ann, ben } = await threeLanes();
+  const first = ann.store.openSceneId();
+  ok(ann.store.createScene({ empty: true }));
+  live.tick();
+  await live.deliver();
+  ann.session.lock('synth-2', true);
+  await live.deliver();
+  for (const op of [{ type: 'scene.delete', sceneId: first }, { type: 'scene.signature', signature: '3/4' }, { type: 'scene.replace' }] as const) {
+    const answer = ben.store.apply(op);
+    assert.equal(answer.ok, false, op.type);
+  }
+  assert.match(ben.refused[0], /Synth 2, which ann has locked/);
+  ok(ann.store.apply({ type: 'scene.signature', signature: '3/4' }));
+});
+
+test('undo by someone else leaves a locked lane as it is, in every browser', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ok(writeNote(ben.store, 2, 0));
+  await Promise.resolve();
+  ok(ben.store.setDrumStep('kick', 5, true));
+  live.tick();
+  await live.deliver();
+  ann.session.lock('synth-2', true);
+  await live.deliver();
+  ok(writeNote(ann.store, 2, 7));
+  ok(ann.store.setSynthParams(2, { gain: .25 }));
+  live.tick();
+  await live.deliver();
+  // Ben takes back the kick, and then what was a note on Ann's lane.
+  assert.ok(ben.store.undo());
+  assert.ok(ben.store.undo());
+  // Another of Ann's edits is on its way while he does.
+  ok(writeNote(ann.store, 2, 9));
+  live.tick();
+  await live.deliver();
+  live.tick();
+  await live.deliver();
+  assert.equal(kick(ann.store)[5], false, 'his own edit is undone');
+  for (const store of [ann.store, ben.store]) assert.deepEqual([0, 7, 9].map(step => active(store, 2)[step]), [true, true, true]);
+  assert.deepEqual(shape(ben.store), shape(ann.store));
+});
+
+test('an edit ordered before someone else\'s undo stays on a locked lane', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ann.session.lock('synth-2', true);
+  await live.deliver();
+  ok(ben.store.setDrumStep('kick', 5, true));
+  live.tick();
+  await live.deliver();
+  ok(writeNote(ann.store, 2, 9));
+  live.tick();
+  assert.ok(ben.store.undo());
+  await live.deliver();
+  for (const store of [ann.store, ben.store]) assert.equal(active(store, 2)[9], true);
+  assert.deepEqual(shape(ben.store), shape(ann.store));
+});
+
+test('an undo that would add or remove a scene waits for the lock', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ok(ben.store.createScene({ empty: true }));
+  live.tick();
+  await live.deliver();
+  ann.session.lock('drums', true);
+  await live.deliver();
+  assert.equal(ben.store.undo(), false);
+  assert.match(ben.refused[0], /Drums, which ann has locked/);
+  ann.session.lock('drums', false);
+  await live.deliver();
+  assert.equal(ben.store.undo(), true);
+});
+
+test('someone joining is told who holds what, and a lock ends when its holder leaves', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ben.session.lock('drums', true);
+  await live.deliver();
+  const cat = live.browser('cat');
+  // Made on her own copy, before she could know.
+  ok(cat.store.setDrumStep('kick', 11, true));
+  await live.deliver();
+  live.tick();
+  await live.deliver();
+  assert.equal(holder(cat, 'drums'), 'ben');
+  assert.equal(kick(ann.store)[11], false);
+  assert.deepEqual(shape(cat.store), shape(ann.store));
+  ben.session.close();
+  await live.deliver();
+  for (const browser of [ann, cat]) assert.equal(holder(browser, 'drums'), undefined);
+  ok(cat.store.setDrumStep('kick', 11, true));
+  ok(ben.store.setDrumStep('kick', 1, true));
+});
+
+test('removing a lane lets its lock go', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ann.session.lock('synth-3', true);
+  await live.deliver();
+  ok(ann.store.removeLane(3));
+  live.tick();
+  await live.deliver();
+  assert.equal(holder(ben, 'synth-3'), undefined);
+  assert.equal(holder(ann, 'synth-3'), undefined);
+});
+
+test('a browser from before there were locks cannot change a locked part', async () => {
+  const { live, ann, ben } = await threeLanes();
+  ann.session.lock('synth-2', true);
+  await live.deliver();
+  const scene = ann.store.openSceneId(), before = shape(ann.store);
+  ann.receive(JSON.stringify({ t: 'op', n: 90, from: 'ben', edits: [{ op: { type: 'synth.params', synthId: 2, patch: { gain: .1 } }, scene }] }));
+  await ann.session.settled();
+  assert.deepEqual(shape(ann.store), before);
+  const project = ben.store.exportProject() as any;
+  project.project.synths[1].synthParams.gain = .1;
+  project.project.tempo = 99;
+  ann.receive(JSON.stringify({ t: 'replace', n: 91, from: 'ben', project }));
+  await ann.session.settled();
+  assert.deepEqual({ ...(shape(ann.store) as any), tempo: 0 }, { ...(before as any), tempo: 0 });
+  assert.equal(ann.store.getTempo().tempo, 99);
 });

@@ -212,6 +212,27 @@ test('two people work on one project together or in turns, and it ends when the 
   await snap.click();
   await expect(snap).toHaveAttribute('aria-pressed', 'false');
   await snap.click();
+  // Dana locks a lane: Ian sees whose it is and cannot change it, until she lets it go.
+  const lane = (who: Page) => who.locator('.rack [data-unit="synth-2"]');
+  for (const who of [page, dana]) if (onPhone(who)) await who.locator('.unit-bar [data-tab="synth-2"]').click();
+  await dana.getByRole('button', { name: 'Lock Synth 2', exact: true }).click();
+  await expect(dana.getByRole('button', { name: 'Lock Synth 2', exact: true })).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await expect(lane(page).getByRole('status').filter({ hasText: 'Locked by Dana' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: 'Lock Synth 2', exact: true })).toHaveCount(0);
+  await expect(lane(page).locator('.rack-ms')).toHaveJSProperty('inert', true);
+  await expect(page.locator('.mixer-strip[data-lane="2"] .mixer-ms')).toHaveJSProperty('inert', true);
+  await expect(page.locator('.mixer-strip[data-lane="1"] .mixer-ms')).toHaveJSProperty('inert', false);
+  await expect(lane(dana).locator('.rack-ms')).toHaveJSProperty('inert', false);
+  if (process.env.DESIGN_SHOTS) {
+    await page.screenshot({ path: test.info().outputPath('live-lock-theirs.png') });
+    await dana.screenshot({ path: test.info().outputPath('live-lock-mine.png') });
+  }
+  await dana.getByRole('button', { name: 'Mute Synth 2', exact: true }).click();
+  await expect(page.locator('.rack [data-unit="synth-2"] [aria-label="Mute Synth 2"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 10_000 });
+  await dana.getByRole('button', { name: 'Mute Synth 2', exact: true }).click();
+  await dana.getByRole('button', { name: 'Lock Synth 2', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Lock Synth 2', exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(lane(page).locator('.rack-ms')).toHaveJSProperty('inert', false);
   // Dana presses Play and the music plays for Ian too: at once if his browser has its audio on, or
   // when he presses Play himself, which listens along rather than starting it over. His Stop stops both.
   await dana.locator('.play-all-button').click();

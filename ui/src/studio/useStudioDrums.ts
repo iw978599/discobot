@@ -5,6 +5,7 @@ import { useCallback, useEffect } from 'react';
 import { DrumState, DrumRow, DrumSettings, DrumKitId, EffectsLoopState, ExtraDrum, FxSendLevels } from '../types';
 import { EXTRA_DRUMS } from '@discobot/engine';
 import { localService } from '../services/localService';
+import { DRUMS_PART, lanePart } from '../services/lockedParts';
 import { createBuiltInPresets } from '../services/builtInPresets';
 import { STARTERS, projectIsEmpty, starterDrums, starterPattern } from '../services/starters';
 import { buildSampleSong } from '../services/sampleSong';
@@ -148,7 +149,7 @@ export function useStudioDrums(core: StudioCore, needs: StudioDrumsNeeds) {
   const handleStarter = useCallback((starterId: string) => {
     const starter = STARTERS.find(entry => entry.id === starterId);
     const synth = synthsRef.current[0];
-    if (!starter || !synth?.pattern) return;
+    if (!starter || !synth?.pattern || localService.refusedByLock([DRUMS_PART, lanePart(synth.id)])) return;
     localService.applyAll([
       { type: 'tempo.set', tempo: starter.tempo },
       { type: 'drum.state', state: starterDrums(starter, drumStateRef.current, signatureOfRef.current(currentSceneIdRef.current)) },

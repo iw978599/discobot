@@ -551,6 +551,17 @@
 }
 .unit-bar .unit-tab[data-present] { background-image: linear-gradient(var(--present), var(--present)); background-size: 100% 3px; background-position: bottom; background-repeat: no-repeat; }
 
+/* Locks in a live session (LaneLock.tsx): the line along the top of a lane or the drums, and the look of
+   a part someone else holds, whose controls are out of reach (`inert`). */
+.lane-lock { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--text-plain); font-family: var(--sentence-font); font-size: var(--type-label); }
+.lane-lock .rack-btn { font-family: var(--panel-font); }
+.lane-lock-by { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+.lane-lock-by::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--present); }
+.rack [data-locked] [inert], .desk-tracks [data-locked] [inert] { opacity: 0.5; cursor: not-allowed; }
+.rack [data-locked] [inert] [inert] { opacity: 1; }
+.desk-tracks .desk-track-lock { color: var(--text); text-decoration: underline 2px var(--present); text-underline-offset: 2px; }
+.unit-bar .unit-tab[data-locked] .unit-tab-name { border-bottom: 2px dashed var(--present); }
+
 .export-status {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   background: var(--surface-control); border: 1px solid var(--on); border-radius: var(--corner-panel); padding: 8px 14px;

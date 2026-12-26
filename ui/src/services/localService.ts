@@ -15,6 +15,8 @@ import { UndoHistory } from './undoHistory';
 import { swingGridOf, type SwingGrid } from './grooves';
 import { sanitizeSongAutomation, type SongAutomation, type SongPoint } from './songAutomation';
 import { sanitizeAudioTracks, type AudioClip, type AudioTrack, type ClipPatch, type TrackPatch } from './audioTracks';
+import { OP_META } from './projectOps';
+import { changesScenes, keepParts, partTitle, partsOf, type LockPart } from './lockedParts';
 import { commitScene, ensureScenes, newLane, openSignature, reducers, sceneMessage, settleSounds, type ReducerContext } from './projectReducers';
 
 type Message = { type: string; data: any };
@@ -59,6 +61,9 @@ type State = Defaults & {
   guests?: Guest[];
 };
 export type { State as ProjectState, LocalSynth as ProjectLane, Defaults as ProjectDefaults };
+// What a live session tells the store about locks: who else holds each locked part, by their username,
+// and that an edit was refused for one.
+export interface StoreLocks { held(): Record<LockPart, string>; refused(message: string): void }
 type ProjectResult = { ok: true; repaired?: boolean } | { ok: false; error: string };
 const projectName = (value: unknown, fallback = DEFAULT_PROJECT_NAME) =>
   (typeof value === 'string' && value.trim() ? value.trim() : fallback).slice(0, 60);
@@ -87,6 +92,7 @@ export class LocalProjectService {
   private opListeners = new Set<(notice: OpNotice) => void>();
   private storageIssue: string | null = null;
   private restored = false;
+  private locks: StoreLocks | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private unsaved = false;
   // Set when another tab has written the project: this tab stops saving until the user chooses a version.
@@ -488,6 +494,33 @@ export class LocalProjectService {
     return (await this.syncReceive(this.ready().projectId, file)) !== null;
   }
 
+  // Locks (docs/LIVE_SESSIONS_PLAN.md): an edit made here to a part someone else holds is refused,
+  // and undo leaves that part as it is. Edits arriving from others are the session's to judge.
+  useLocks(locks: StoreLocks | null) { this.locks = locks; }
+  lockedBy(part: LockPart): string | undefined { return this.locks?.held()[part]; }
+  hasPart(part: LockPart) { return part === 'drums' || this.ready().synths.some(lane => `synth-${lane.synthId}` === part); }
+  // Whether any of these parts is held by someone else, which is then said. For an action made of
+  // several edits, which must not be left half done.
+  refusedByLock(parts: LockPart[] | 'all'): string | null {
+    const held = this.locks?.held() ?? {};
+    const part = (parts === 'all' ? Object.keys(held) : parts).find(entry => held[entry]);
+    if (!part) return null;
+    const message = parts === 'all'
+      ? `That would change ${partTitle(part)}, which ${held[part]} has locked.`
+      : `${partTitle(part)} is locked by ${held[part]}.`;
+    this.locks!.refused(message);
+    return message;
+  }
+  // Someone's whole project with the given parts as they are here, for a live session.
+  withParts(file: unknown, parts: LockPart[]): unknown {
+    const theirs = record(record(file).project);
+    if (!parts.length || typeof theirs.currentSceneId !== 'string' || !this.hasScene(theirs.currentSceneId)) return file;
+    if (theirs.currentSceneId !== this.openSceneId()) this.apply({ type: 'scene.select', sceneId: theirs.currentSceneId }, 'remote');
+    const next = clone(file) as { project: Record<string, unknown> };
+    keepParts(next.project, this.exportProject().project, parts);
+    return next;
+  }
+
   // Gives a project a new identity, so the account's version can take the old one. Used when
   // the same project was changed in two places: both are kept.
   async syncFork(id: string, name: string): Promise<string | null> {
@@ -780,6 +813,10 @@ export class LocalProjectService {
   // changed nothing. The answer is a copy, as the events are.
   apply<T extends Operation>(op: T, origin: Origin = 'local'): Applied<OpResult<T['type']>> {
     const ctx = this.ctx();
+    if (origin === 'local' && this.locks && OP_META[op.type].share) {
+      const error = this.refusedByLock(partsOf(op, ctx.state.songAutomation));
+      if (error) return { ok: false, status: 409, error };
+    }
     const reduce = reducers[op.type] as (ctx: ReducerContext, op: Operation) => Outcome<unknown>;
     // Undo records the person's own edits, not undo's, nor another's arriving.
     const now = Date.now(), recorded = origin === 'local';
@@ -817,6 +854,8 @@ export class LocalProjectService {
       this.apply({ type: 'scene.select', sceneId: content.currentSceneId }, 'history');
     }
     const state = this.ready();
+    const kept = Object.keys(this.locks?.held() ?? {});
+    if (kept.length) { this.commitScene(); keepParts(content, clone(state), kept); }
     const lanes = new Map(state.synths.map(lane => [lane.synthId, lane]));
     const scenes = new Map(state.scenes.map(scene => [scene.id, scene]));
     Object.assign(state, content, {
@@ -843,6 +882,10 @@ export class LocalProjectService {
 
   private stepHistory(direction: 'undo' | 'redo'): boolean {
     if (!this.state) return false;
+    if (Object.keys(this.locks?.held() ?? {}).length) {
+      const next = this.history.peek(direction, this.undoContent());
+      if (next !== null && changesScenes(JSON.parse(next), this.state)) { this.refusedByLock('all'); return false; }
+    }
     // The project now is kept for the other direction as it looks in the step's own scene, so a
     // redo after undoing an edit in another scene goes back to the scene of that edit.
     const target = this.history.step(direction, step => {

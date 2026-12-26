@@ -136,6 +136,34 @@ live on the site with someone on 2026-10-22 and said it "worked pretty great". A
 recorded as audio with Record Session (roadmap V24), which takes what one browser hears onto an
 audio track; it does not need the room.
 
+## Locks
+
+Asked for by the owner on 2026-12-26: in a session, someone can lock a synth lane or the drums so that
+only they can change it, the others see who has it, and it is free again once let go.
+
+- **What a lock covers.** Everything of the lane's (notes, sound, preset, level, mutes, automation along
+  a scene or the song, name, removal), or the whole drum machine as one. The tempo, the shared effects, the
+  song's order and the lanes' order stay everyone's. Playing a locked lane's keys or drums is sound only
+  and still allowed; it records nothing. One person can hold several, and nobody can take one from them.
+- **How it is agreed.** A lock is an `op` message with no edits (`lock`, `on`), so the room sends it to
+  everyone in its one order and needed no change or deploy. The first to ask has the part in every
+  browser; it is held once the room's answer is back. The room keeps nothing: each browser keeps the
+  list (`locks` in `liveSession.ts`), someone joining is sent it with the project (`state`), a holder
+  says their locks again when someone joins, and a holder who leaves or is cut off loses them.
+- **Where it is enforced.** `localService.apply` refuses a local edit to a part someone else holds
+  (`partsOf` in `lockedParts.ts` says which parts an edit changes); disabled controls are only how it
+  looks. Deleting a scene, a time signature and Reset All change every part, so any lock of someone
+  else's refuses them. An edit already on its way when the lock was made counts everywhere (dropping
+  it would leave its sender different).
+- **Undo** puts back a whole project, so `keepParts` puts others' locked parts back into it as they are now.
+  It goes to the others as `replace` with `keep`, the parts it left alone, and each browser keeps its own
+  copy of those, so an edit of the holder's that crossed with it is not lost. An undo that would add,
+  remove or re-time a scene is refused while someone else holds anything.
+- **An older browser** sends neither `locks` nor `keep`: its edits to a held part are left out by the
+  others, and it stays different until it is reloaded.
+- **Known limits.** A holder whose connection died without the room hearing keeps their locks until the
+  room notices or they rejoin. Two devices of one person are two members, and one's lock holds the other.
+
 ## Racks
 
 Discobot Rack's racks have rooms too, at `/live-racks/<owner>/<id>` (`docs/RACK_API.md`), run by the same rules

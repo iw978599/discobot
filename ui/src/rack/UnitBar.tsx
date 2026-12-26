@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { laneUnit, type RackUnit } from '../services/rackView';
+import { lockColour, useOthersLocks } from './LaneLock';
+import { DRUMS_PART, lanePart } from '../services/lockedParts';
 import { playhead } from '../services/playhead';
 import { drumsMuted, drumsSound, laneSounds, type ActivityLane } from '../services/unitActivity';
 import { TAP_HOLD_MS, TAP_SLOP } from '../components/useKnobInteraction';
@@ -41,6 +43,7 @@ interface Tab {
 export default function UnitBar({ shown, synths, laneOrder, drums, kitMix, playing, guests, onShow, onMuteLane, onMuteDrums }: UnitBarProps) {
   const barRef = useRef<HTMLElement>(null);
   const allDrumsMuted = drumsMuted(drums, kitMix);
+  const locks = useOthersLocks([...synths.map(synth => lanePart(synth.id)), DRUMS_PART]);
   const units: Tab[] = [
     { id: 'song', label: 'Song', name: 'Show Song' },
     ...shownLanes(synths.map(synth => synth.id), laneOrder).map((id): Tab => {
@@ -119,7 +122,9 @@ export default function UnitBar({ shown, synths, laneOrder, drums, kitMix, playi
         <button
           key={unit.id}
           className={`unit-tab ${unit.empty ? 'empty' : ''}`}
-          aria-label={unit.name}
+          aria-label={locks[unit.id] ? `${unit.name}, locked by ${locks[unit.id].by}` : unit.name}
+          data-locked={locks[unit.id] ? 'true' : undefined}
+          style={lockColour(locks[unit.id])}
           data-tab={unit.id}
           aria-current={unit.id === shown ? 'true' : undefined}
           aria-keyshortcuts={unit.mute ? 'Shift+M' : undefined}

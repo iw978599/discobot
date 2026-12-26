@@ -1,10 +1,11 @@
 import { accountsEnabled, currentUser, openLiveSocket, subscribeAccount } from './account';
-import { localService } from './localService';
+import { localService, type StoreLocks } from './localService';
 import { OP_META, type Applied, type Operation, type OpNotice, type OpType, type Origin } from './projectOps';
 import { WHOLE_SOUND } from './projectReducers';
 import { projectSync } from './projectSync';
 import { DRUM_INSTRUMENTS } from './drumKits';
 import { isLaneId } from './lanes';
+import { isLockPart, partsOf, type LockPart } from './lockedParts';
 import type { DrumRow } from '../types';
 import { EXTRA_DRUMS } from '@discobot/engine';
 
@@ -17,7 +18,10 @@ import { EXTRA_DRUMS } from '@discobot/engine';
 // What is sent:
 //   op       { n, edits: [{ op, scene }] }  edits made here, a run of them to one part sent as one
 //   replace  { n, project }                 the whole project, after undo or redo or Reset All
-//   state    { to, project }                the whole project, for someone joining
+//   state    { to, project, locks }         the whole project, for someone joining, and who holds what
+//   op       { edits: [], lock, on }        a part locked or let go (docs/LIVE_SESSIONS_PLAN.md, "Locks")
+// An `op` carries `locks: true` and a `replace` the parts it left alone (`keep`): a browser from before
+// there were locks sends neither, and what it does to a part someone else holds is left out.
 // Opening a scene is not sent: each person opens their own, and every edit says the scene it was
 // made in. A guest's own settings (`state` of guest.patch) come from the guest in each browser, so
 // they are not sent either.
@@ -33,6 +37,9 @@ export interface LiveStore {
   hasScene(id: string): boolean;
   exportProject(): unknown;
   receiveLive(file: unknown): Promise<boolean>;
+  useLocks(locks: StoreLocks | null): void;
+  withParts(file: unknown, parts: LockPart[]): unknown;
+  hasPart(part: LockPart): boolean;
 }
 
 export interface LiveSocket { send(text: string): void; close(): void }
@@ -53,11 +60,13 @@ export interface LiveDeps {
   wall?(): number;
   // Someone else played a note or hit a drum.
   jam?(played: HeardJam): void;
+  // An edit made here was refused, because someone else holds the part it changes.
+  refused?(message: string): void;
 }
 
 export type LiveState = 'connecting' | 'joining' | 'live' | 'closed';
 // `at` is the unit of the rack this person was last at (its `data-unit`), once they have said.
-export interface LiveStatus { state: LiveState; me: LiveMember | null; others: Array<LiveMember & { at?: string }>; playing: LivePlay | null }
+export interface LiveStatus { state: LiveState; me: LiveMember | null; others: Array<LiveMember & { at?: string }>; playing: LivePlay | null; locks: Record<LockPart, LiveMember> }
 
 // Where the music is: tick `tick` of the transport (counted from its start, count-in included) is
 // heard at `wall` on this computer's clock. The play mode, the song entry it started from and the
@@ -93,7 +102,7 @@ export const LIVE_LEAD_SECONDS = 0.3;
 interface Edit { op: Operation; scene: string }
 // Something of this browser's applied here and not yet back from the room: an edit, or a whole
 // project. `n` is the message it went in; an entry without one has not been sent.
-interface Own { n?: number; edit?: Edit; keys?: string[]; project?: unknown }
+interface Own { n?: number; edit?: Edit; keys?: string[]; project?: unknown; keep?: LockPart[] }
 
 // Edits that change the open scene, and so are applied in the scene they were made in. A lane's sound
 // is one: in a scene with a sound of its own for the lane, an edit to it is that scene's.
@@ -220,6 +229,41 @@ export function createLiveSession(deps: LiveDeps) {
   let pending: Own[] = [];
   let queue: Own[] = [];
   let wholeWanted = false;
+  // The parts others held when the whole project was changed here, which it left alone.
+  let wholeKeep: LockPart[] | null = null;
+  // Which member holds each locked part. Only what comes from the room changes it, in the room's order,
+  // so it is the same in every browser: the first to ask has a part until they let go or leave.
+  const locks = new Map<LockPart, string>();
+  const heldByOthers = (from = me?.id): LockPart[] => [...locks].filter(([, holder]) => holder !== from).map(([part]) => part);
+  const touches = (op: Operation, held: LockPart[]) => {
+    const parts = held.length ? partsOf(op, (store.exportProject() as { project?: { songAutomation?: never } }).project?.songAutomation) : [];
+    return parts === 'all' ? held.length > 0 : parts.some(part => held.includes(part));
+  };
+  const wantWhole = () => { if (!wholeWanted) wholeKeep = state === 'live' ? heldByOthers() : null; wholeWanted = true; };
+  const unlockAll = (id: string) => { for (const [part, holder] of locks) if (holder === id) locks.delete(part); };
+  function takeLock(message: Record<string, unknown>) {
+    const part = message.lock, from = String(message.from);
+    if (!isLockPart(part)) return;
+    if (message.on === true) { if (!locks.has(part)) locks.set(part, from); }
+    else if (locks.get(part) === from) locks.delete(part);
+    changed();
+  }
+  function sendLock(part: LockPart, on: boolean) {
+    if (state !== 'live') return;
+    // What was changed under the lock goes before it is let go.
+    schedule(true);
+    send({ t: 'op', n: ++sent, locks: true, edits: [], lock: part, on });
+  }
+  // A lane of this person's that is gone is held no longer.
+  const dropGone = () => { for (const [part, holder] of locks) if (holder === me?.id && !store.hasPart(part)) sendLock(part, false); };
+  const members = () => [...(me ? [me] : []), ...others];
+  store.useLocks({
+    held: () => Object.fromEntries(heldByOthers().flatMap(part => {
+      const holder = others.find(member => member.id === locks.get(part));
+      return holder ? [[part, holder.user]] : [];
+    })),
+    refused: message => deps.refused?.(message),
+  });
   let sent = 0;
   let saving: boolean | null = null;
   let buffered: Record<string, unknown>[] = [];
@@ -251,7 +295,7 @@ export function createLiveSession(deps: LiveDeps) {
     const own = [...pending, ...queue];
     let wiped = false;
     for (const entry of own) {
-      if (entry.project !== undefined) { await store.receiveLive(entry.project); wiped = true; }
+      if (entry.project !== undefined) { await store.receiveLive(store.withParts(entry.project, entry.keep ?? [])); wiped = true; }
       else if (entry.edit && (wiped || overlap(entry.keys!, theirs))) applyIn(entry.edit);
     }
     // Edits made here while a whole project was being put in place were made on the one before it.
@@ -270,18 +314,20 @@ export function createLiveSession(deps: LiveDeps) {
     if (state !== 'live') return;
     if (wholeWanted) {
       wholeWanted = false;
+      const keep = wholeKeep ?? heldByOthers().filter(part => !queue.some(entry => entry.edit && touches(entry.edit.op, [part])));
+      wholeKeep = null;
       // The project as it is now holds every edit waiting to go.
       queue = [];
       const project = store.exportProject();
       const n = ++sent;
       // Too large to send: the others would be left with a different project, so the session ends.
-      if (!send({ t: 'replace', n, project })) { close(); return; }
-      pending.push({ n, project });
+      if (!send({ t: 'replace', n, project, keep })) { close(); return; }
+      pending.push({ n, project, keep });
       return;
     }
     if (!queue.length) return;
     const n = ++sent;
-    if (!send({ t: 'op', n, edits: queue.map(entry => entry.edit) })) { wholeWanted = true; flush(); return; }
+    if (!send({ t: 'op', n, locks: true, edits: queue.map(entry => entry.edit) })) { wholeWanted = true; flush(); return; }
     for (const entry of queue) entry.n = n;
     pending.push(...queue);
     queue = [];
@@ -297,7 +343,7 @@ export function createLiveSession(deps: LiveDeps) {
     openScene = store.openSceneId();
     if (notice.origin !== 'local' || state === 'closed' || !OP_META[notice.op.type].share) return;
     // Reset All makes a scene of its own inside the store, so the result goes, not the edit.
-    if (notice.op.type === 'scene.replace') { wholeWanted = true; schedule(); return; }
+    if (notice.op.type === 'scene.replace') { wantWhole(); schedule(); return; }
     let op = notice.op;
     if (op.type === 'guest.patch') {
       const { state: _state, ...patch } = op.patch;
@@ -310,12 +356,13 @@ export function createLiveSession(deps: LiveDeps) {
     if (last?.edit && last.edit.op.type === op.type && last.edit.scene === madeIn && sameKeys(last.keys!, keys)) last.edit = edit;
     else queue.push({ edit, keys });
     schedule();
+    if (op.type === 'synth.remove') dropGone();
   });
 
   const stopEvents = store.subscribe(message => {
     if (message.type === 'init' || message.type === 'restored') openScene = store.openSceneId();
     // Undo and redo put back a whole project here, so the whole project goes to everyone.
-    if (message.type === 'restored' && state !== 'closed') { wholeWanted = true; schedule(true); }
+    if (message.type === 'restored' && state !== 'closed') { wantWhole(); schedule(true); dropGone(); }
   });
 
   function timeClocks() {
@@ -389,16 +436,22 @@ export function createLiveSession(deps: LiveDeps) {
 
   async function take(message: Record<string, unknown>) {
     if (message.t === 'transport') { hear(message); return; }
+    // Someone who left while this browser was joining.
+    if (message.t === 'leave') { unlockAll(String(message.id)); changed(); return; }
+    if (message.t === 'op' && message.lock !== undefined) takeLock(message);
     if (me && message.from === me.id) {
       pending = pending.filter(entry => entry.n !== message.n);
       return;
     }
     if (message.t === 'replace') {
-      if (!await store.receiveLive(message.project)) return;
+      const keep = Array.isArray(message.keep) ? message.keep.filter(isLockPart) : heldByOthers(String(message.from));
+      if (!await store.receiveLive(store.withParts(message.project, keep))) return;
       await reapply(['']);
       return;
     }
-    const edits = readEdits(message.edits);
+    // An edit that crossed with the lock on its way was made before its sender could know, and counts.
+    const barred = message.locks === true ? [] : heldByOthers(String(message.from));
+    const edits = readEdits(message.edits).filter(edit => !touches(edit.op, barred));
     for (const edit of edits) applyIn(edit);
     await reapply(edits.flatMap(edit => editKeys(edit.op, edit.scene)));
   }
@@ -438,7 +491,12 @@ export function createLiveSession(deps: LiveDeps) {
         if (isRecord(message.member)) others = [...others, message.member as unknown as LiveMember];
         hostingChanged();
         changed();
-        if (state === 'live') { timeClocks(); sendPlace(); }
+        if (state === 'live') {
+          timeClocks();
+          sendPlace();
+          // Said again, in case whoever sends them the project could not say it.
+          for (const [part, holder] of locks) if (holder === me?.id) sendLock(part, true);
+        }
         return;
       case 'leave': {
         const gone = others.find(member => member.id === message.id);
@@ -446,6 +504,8 @@ export function createLiveSession(deps: LiveDeps) {
         clocks.delete(String(message.id));
         places.delete(String(message.id));
         unclocked.delete(String(message.id));
+        // While joining, the locks are on their way with the project, and this comes after them.
+        if (state === 'joining') buffered.push(message); else unlockAll(String(message.id));
         // The music they started is not playing anywhere this browser knows of.
         if (gone && playing?.by === gone.user && !deps.transport?.now()) playing = null;
         hostingChanged();
@@ -454,7 +514,7 @@ export function createLiveSession(deps: LiveDeps) {
       }
       case 'send-state': {
         if (state !== 'live') return;
-        send({ t: 'state', to: message.to, project: store.exportProject() });
+        send({ t: 'state', to: message.to, project: store.exportProject(), locks: Object.fromEntries(locks) });
         // Someone joining while the music plays is told where it is.
         const here = deps.transport?.now();
         if (here) send({ t: 'transport', kind: 'play', to: message.to, ...here });
@@ -474,7 +534,10 @@ export function createLiveSession(deps: LiveDeps) {
         return;
       case 'state': {
         if (state !== 'joining' || message.to !== me?.id) return;
-        // The edits made here meanwhile were made on this browser's copy, and go on top of the one sent.
+        if (isRecord(message.locks)) for (const [part, holder] of Object.entries(message.locks)) if (isLockPart(part) && typeof holder === 'string') locks.set(part, holder);
+        // The edits made here meanwhile were made on this browser's copy, and go on top of the one sent,
+        // but not onto a part someone holds.
+        { const held = heldByOthers(); queue = queue.filter(entry => !entry.edit || !touches(entry.edit.op, held)); }
         if (await store.receiveLive(message.project)) await reapply(['']);
         await goLive();
         return;
@@ -493,6 +556,8 @@ export function createLiveSession(deps: LiveDeps) {
     cancelWait?.();
     stopOps();
     stopEvents();
+    locks.clear();
+    store.useLocks(null);
     changed();
   }
 
@@ -511,7 +576,11 @@ export function createLiveSession(deps: LiveDeps) {
     close,
     // Whether any edit of this browser's has not yet come back from the room.
     unsent: () => pending.length > 0 || queue.length > 0 || wholeWanted,
-    status: (): LiveStatus => ({ state, me, others: others.map(member => (places.has(member.id) ? { ...member, at: places.get(member.id) } : member)), playing }),
+    status: (): LiveStatus => ({ state, me, others: others.map(member => (places.has(member.id) ? { ...member, at: places.get(member.id) } : member)), playing,
+      locks: Object.fromEntries([...locks].flatMap(([part, id]) => { const holder = members().find(member => member.id === id); return holder ? [[part, holder]] : []; })),
+    }),
+    // Asks the room for a part, or lets it go. It is held once the room has answered.
+    lock(part: LockPart, on: boolean) { if (isLockPart(part) && store.hasPart(part)) sendLock(part, on); },
     // This person is now at another unit of the rack. Sent only when it changes, and again to anyone joining.
     place(at: string) {
       if (at === here) return;
@@ -588,7 +657,7 @@ function remember(next: { key: string; id: string } | null) {
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach(listener => listener());
 
-export const liveStatus = (): LiveStatus => running?.session.status() ?? { state: 'closed', me: null, others: [], playing: null };
+export const liveStatus = (): LiveStatus => running?.session.status() ?? { state: 'closed', me: null, others: [], playing: null, locks: {} };
 export const subscribeLive = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 
 export function liveSessionMessage(status: LiveStatus): string {
@@ -653,6 +722,33 @@ export const liveJam = {
   },
 };
 
+// Locks, for the rack. `of` says, as text so a store's snapshot is the same until it changes, how a part
+// stands: nothing outside a session with someone else in it, else who holds it ('' for nobody).
+export interface PartLock { by: string; mine: boolean; colour: number }
+let refusal = '';
+let refusalTimer: ReturnType<typeof setTimeout> | null = null;
+const LOCK_NOTICE_MS = 6_000;
+const setRefusal = (message: string) => {
+  if (refusalTimer) clearTimeout(refusalTimer);
+  refusalTimer = message ? setTimeout(() => setRefusal(''), LOCK_NOTICE_MS) : null;
+  if (refusal === message) return;
+  refusal = message;
+  changed();
+};
+export const liveLocks = {
+  of(part: LockPart): string {
+    const status = running?.session.status();
+    if (!status || status.state !== 'live') return '';
+    const holder = status.locks[part];
+    if (!holder && !status.others.length) return '';
+    return JSON.stringify(holder ? { by: holder.user, mine: holder.id === status.me?.id, colour: holder.colour } : { by: '', mine: false, colour: 0 });
+  },
+  set: (part: LockPart, on: boolean) => running?.session.lock(part, on),
+  // What was last refused, for a few seconds.
+  refusal: () => refusal,
+  dismiss: () => setRefusal(''),
+};
+
 // Where on the rack this person is, kept for a session that starts later.
 let place = '';
 export function livePlace(at: string) {
@@ -709,6 +805,7 @@ function check() {
     later: (run, ms) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
     wall: () => performance.timeOrigin + performance.now(),
     jam: played => studioJam?.(played),
+    refused: setRefusal,
     transport: {
       start: play => studioTransport?.start(play),
       stop: () => studioTransport?.stop(),

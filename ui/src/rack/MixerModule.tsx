@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { createDefaultSynthParameters } from '@discobot/engine';
 import type { Studio } from '../studio/useStudio';
 import { tracked } from '../studio/tracked';
@@ -18,6 +18,10 @@ import SteadyAudio from '../components/SteadyAudio';
 import { dragClass, useDragOrder } from './useDragOrder';
 import type { DrumInstrument, DrumRow } from '../types';
 import { TRACK_VOLUME } from '../services/audioTracks';
+import { useOthersLocks, useOutOfReach } from './LaneLock';
+import { DRUMS_PART, lanePart } from '../services/lockedParts';
+
+const LOCKED = '[data-locked] .mixer-pan, [data-locked] .fader, [data-locked] .mixer-ms';
 
 const SOUND_DEFAULTS = createDefaultSynthParameters();
 const laneParsePan = (input: string) => parsePan(input, 'lane');
@@ -33,6 +37,8 @@ interface StripProps {
   lane?: number;
   // The guest this channel's voice is handed to, if any: it is not in the mix but heard through the guest.
   handedTo?: string;
+  // Who else in a live session has this channel's lane or the drums locked, if anyone.
+  lockedBy?: string;
   // `word` is what the fader sets, where the strip's name does not already say: "level", "volume".
   level: { word?: string; value: number; max?: number; home: number; hint: string; onChange: (value: number) => void };
   pan?: { value: number; kind: 'lane' | 'drum'; onChange: (value: number) => void };
@@ -44,13 +50,13 @@ interface StripProps {
 
 // One channel: its name, a pan knob if it has a pan, the fader, and mute and solo if it has them.
 // A part a channel does not have keeps its room, so the faders stand in one line across the desk.
-function Strip({ about, name, under, drum, lane, handedTo, level, pan, muted, solo, onMute, onSolo }: StripProps) {
-  const caption = handedTo ? `→ ${handedTo}` : under;
+function Strip({ about, name, under, drum, lane, handedTo, lockedBy, level, pan, muted, solo, onMute, onSolo }: StripProps) {
+  const caption = lockedBy ? `Locked by ${lockedBy}` : handedTo ? `→ ${handedTo}` : under;
   return (
-    <div className="mixer-strip" role="group" aria-label={`Mixer ${about}`} data-drum={drum} data-lane={lane} data-muted={muted ? 'true' : undefined} data-handed={handedTo ? 'true' : undefined}>
+    <div className="mixer-strip" role="group" aria-label={`Mixer ${about}`} data-drum={drum} data-lane={lane} data-muted={muted ? 'true' : undefined} data-handed={handedTo && !lockedBy ? 'true' : undefined} data-locked={lockedBy ? 'true' : undefined}>
       <div className="mixer-name">
         <b>{name}</b>
-        {caption && <span title={handedTo ? `Sent to the guest ${handedTo}, and heard through it` : caption}>{caption}</span>}
+        {caption && <span title={handedTo && !lockedBy ? `Sent to the guest ${handedTo}, and heard through it` : caption}>{caption}</span>}
       </div>
       <div className="mixer-pan">
         {pan && (
@@ -105,11 +111,16 @@ function MixerModule({ studio, channels, onHelp }: { studio: Studio; channels: M
   const hidden = useFolded('mixer');
   const handed = useHandOvers();
   const { lanes, drums, guests, tracks, returns } = channels;
+  const sectionRef = useRef<HTMLElement>(null);
+  const locks = useOthersLocks([...lanes.map(lane => lanePart(lane.id)), DRUMS_PART]);
+  const drumsLockedBy = locks[DRUMS_PART]?.by;
+  // Told again when who holds what changes, since the strips to put out of reach are found by it.
+  useOutOfReach(sectionRef, Object.keys(locks).length > 0, LOCKED, Object.keys(locks).join());
   // A lane's strip dragged to another's place moves the lane there on the rack too (roadmap 20).
   const laneOrder = useDragOrder('mixer-lanes', (from, to) => { void studio.handleLaneMove(lanes[from].id, lanes[to].id); }, false, '.mixer-name');
 
   return (
-    <section className="rack-unit mixer-unit" aria-label="Mixer module" data-unit="mixer" data-folded={hidden ? 'true' : undefined}>
+    <section ref={sectionRef} className="rack-unit mixer-unit" aria-label="Mixer module" data-unit="mixer" data-folded={hidden ? 'true' : undefined}>
       <div className="rack-row">
         <div className={onHelp ? 'rack-plate static helped' : 'rack-plate static'}>
           <b>Mixer</b>
@@ -131,6 +142,7 @@ function MixerModule({ studio, channels, onHelp }: { studio: Studio; channels: M
                 name={lane.name}
                 under={lane.model}
                 handedTo={handed[`synth:${lane.id}`]}
+                lockedBy={locks[lanePart(lane.id)]?.by}
                 level={{ word: 'level', value: lane.level, max: 2, home: SOUND_DEFAULTS.gain, hint: 'How loud this lane is. The same as its Level knob', onChange: (value) => { void studio.handleParameterChange(lane.id, { gain: value }); } }}
                 pan={{ value: lane.pan, kind: 'lane', onChange: (value) => { void studio.handleParameterChange(lane.id, { pan: value }); } }}
                 muted={lane.muted}
@@ -182,6 +194,7 @@ function MixerModule({ studio, channels, onHelp }: { studio: Studio; channels: M
                 name={DRUM_ROW_NAMES[drum.id]}
                 drum={drum.id}
                 handedTo={handed[`drum:${drum.id}`]}
+                lockedBy={drumsLockedBy}
                 level={{ word: 'volume', value: drum.volume, home: (drum.id in DRUM_SETTINGS_DEFAULT ? DRUM_SETTINGS_DEFAULT[drum.id as DrumInstrument] : EXTRA_ROW_SETTINGS).volume, hint: 'How loud this drum is. The same as its Volume knob', onChange: value => studio.handleDrumSettingsChange(drum.id, { volume: value }) }}
                 pan={{ value: drum.pan, kind: 'drum', onChange: value => studio.handleDrumSettingsChange(drum.id, { pan: value }) }}
                 muted={drum.muted}
@@ -195,6 +208,7 @@ function MixerModule({ studio, channels, onHelp }: { studio: Studio; channels: M
               name="All"
               under="Drums"
               handedTo={handed.drums}
+              lockedBy={drumsLockedBy}
               level={{ word: 'volume', value: channels.drumMaster, home: 1, hint: 'Level of the whole drum kit. The same as the Master knob on the drums', onChange: studio.handleDrumMasterVolumeChange }}
               muted={channels.kit.muted}
               solo={channels.kit.solo}
