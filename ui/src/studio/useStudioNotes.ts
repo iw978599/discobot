@@ -4,7 +4,8 @@
 import { drumHeard, laneHeard } from '../services/unitActivity';
 import { useCallback, useEffect, useRef } from 'react';
 import { scaleLock, toScale } from '../services/scaleLock';
-import { liveJam } from '../services/liveSession';
+import { liveJam, liveTransport } from '../services/liveSession';
+import { jamWait, nextSixteenth } from '../services/jamTiming';
 import { MidiMessage, MidiSource } from '../hooks/useMidiInput';
 import { localService } from '../services/localService';
 import { DRUMS_PART, lanePart } from '../services/lockedParts';
@@ -21,16 +22,19 @@ import { useComputerKeyboard } from '../hooks/useComputerKeyboard';
 import { CHORD_WINDOW_MS, midiNoteToName } from './studioState';
 import type { StudioCore } from './useStudioCore';
 import { midiOut, type PlayedNote } from '../services/midiOutput';
-import type { DrumSettings } from '../types';
+import type { DrumSettings, SynthParameters } from '../types';
 import { createClockFollower } from '../services/midiClockFollow';
 import { MidiSustain, SUSTAIN_PEDAL, pedalDown } from '../services/midiSustain';
 
 // A note or a pad played by hand goes to the others in a live session and, when sending them is
-// on, to the MIDI output.
-const played = (event: PlayedNote, settings?: DrumSettings) => {
-  liveJam.send(event);
-  midiOut.played(event, settings);
+// on, to the MIDI output. `landed` is the sixteenth it is for, which the others put it on, and how long
+// it waits for it here: no time, unless this person's own notes are snapped too.
+interface Landed { tick: number; wait: number }
+const played = (event: PlayedNote, landed: { tick?: number; wait: number } | null, settings?: DrumSettings) => {
+  liveJam.send(landed?.tick === undefined ? event : { ...event, tick: landed.tick });
+  after(landed?.wait ?? 0, () => midiOut.played(event, settings));
 };
+const after = (seconds: number, run: () => void) => { if (seconds > 0) setTimeout(run, seconds * 1000); else run(); };
 
 // What this part of the studio uses from the rest of it.
 export interface StudioNotesNeeds {
@@ -39,7 +43,7 @@ export interface StudioNotesNeeds {
 }
 
 export function useStudioNotes(core: StudioCore, needs: StudioNotesNeeds) {
-  const { kitMixRef, engine, synthsRef, setSynths, quantizeRef, transportRef, signatureOfRef, currentSceneIdRef, recordHeldRef, midiChordRef, recordingRef, synthAudio, liveArpRef, browserMutedRef, effectsLoopRef, globalTempo, synths, selectedSynthId, liveLanesRef, midiHeldRef, midiDestinationsRef, setMidiDestinations, midiInChannelsRef, selectedSynthIdRef, midiLearnRef, setMidiTies, setMidiLearn, midiTiesRef, applyParamTargetRef, midiPadLearnRef, midiPadsRef, setMidiPads, setMidiPadLearn, drumStateRef, drumAudio, midiModeRef, globalTempoRef, midiFollowClockRef, externalTempoRef, setExternalTempo, handleGlobalPlayStopRef } = core;
+  const { kitMixRef, engine, synthsRef, setSynths, quantizeRef, exportingRef, transportRef, signatureOfRef, currentSceneIdRef, recordHeldRef, midiChordRef, recordingRef, synthAudio, liveArpRef, browserMutedRef, effectsLoopRef, globalTempo, synths, selectedSynthId, liveLanesRef, midiHeldRef, midiDestinationsRef, setMidiDestinations, midiInChannelsRef, selectedSynthIdRef, midiLearnRef, setMidiTies, setMidiLearn, midiTiesRef, applyParamTargetRef, midiPadLearnRef, midiPadsRef, setMidiPads, setMidiPadLearn, drumStateRef, drumAudio, midiModeRef, globalTempoRef, midiFollowClockRef, externalTempoRef, setExternalTempo, handleGlobalPlayStopRef } = core;
   const clockFollowerRef = useRef(createClockFollower());
   // Each controller's sustain pedal, and the keys it is keeping sounding (midiHeldRef's keys).
   const sustainRef = useRef(new MidiSustain());
@@ -74,7 +78,7 @@ export function useStudioNotes(core: StudioCore, needs: StudioNotesNeeds) {
   // Where a note played now on this lane is recorded: the step the player is hearing, moved
   // towards the nearest step by the quantize strength. Null when the transport is not running, or
   // is still counting in.
-  const recordedStep = useCallback((synthId: number, strength = quantizeRef.current): { step: number; offset: number } | null => {
+  const recordedStep = useCallback((synthId: number, strength = quantizeRef.current, landed?: number): { step: number; offset: number } | null => {
     const transport = transportRef.current;
     const pattern = synthsRef.current.find(s => s.id === synthId)?.pattern;
     if (!transport?.running || !pattern || pattern.steps.length === 0 || playhead.get(synthId) < 0) return null;
@@ -83,7 +87,7 @@ export function useStudioNotes(core: StudioCore, needs: StudioNotesNeeds) {
     const perBar = stepsPerBar(pattern.steps.length, pattern.bars, signature);
     return recordPosition({
       // What is heard now left the clock a moment ago.
-      heardTicks: transport.ticksAt(context.currentTime - (context.outputLatency || 0)),
+      heardTicks: landed ?? transport.ticksAt(context.currentTime - (context.outputLatency || 0)),
       scheduledTicks: transport.scheduledTicks, playheadStep: playhead.get(synthId),
       ticksPerStep: barTicks(signature) / perBar, steps: pattern.steps.length, strength,
     });
@@ -118,11 +122,12 @@ ${note}`, held = recordHeldRef.current.get(key);
   };
   const endRecordedHolds = () => { for (const held of [...recordHeldRef.current.values()]) endRecordedHold(held.synthId, held.note, true); };
   // A note recorded from the keys: one played with another, within a moment, joins its chord.
-  const recordNote = useCallback((synthId: number, note: string, velocity: number): boolean => {
+  // One that waited for a sixteenth is recorded there, where it was heard.
+  const recordNote = useCallback((synthId: number, note: string, velocity: number, landed?: number): boolean => {
     if (localService.lockedBy(lanePart(synthId))) return false;
     const now = performance.now(), chord = midiChordRef.current;
     const joins = chord !== null && chord.synthId === synthId && now - chord.at < CHORD_WINDOW_MS;
-    const at = joins ? { step: chord.stepIndex, offset: 0 } : recordedStep(synthId);
+    const at = joins ? { step: chord.stepIndex, offset: 0 } : recordedStep(synthId, landed === undefined ? undefined : 1, landed);
     if (!at) return false;
     const ticks = heardTicks();
     if (ticks !== null) {
@@ -136,6 +141,32 @@ ${note}`, { synthId, note, step: at.step, ticks });
   }, [recordedStep, upsertStepNote]);
   // The scale lock (scaleLock.ts): a key played by hand sounds as the nearest note of the key and
   // scale. What a key became is kept until it is let go, so a lock changed meanwhile leaves no note held.
+  // In a live session with the music playing, the sixteenth a note played now lands on, counted alike in
+  // every browser. With Snap my notes on it waits for that here too.
+  const landing = (): Landed | null => {
+    const transport = transportRef.current;
+    if (!transport?.running || exportingRef.current || !liveTransport.shared()) return null;
+    const ticks = transport.ticksAt(engine.getContext().currentTime), tick = nextSixteenth(ticks);
+    return { tick, wait: liveJam.snapMine() ? (tick - ticks) * transport.secondsPerTick : 0 };
+  };
+  // Notes that waited, until they are let go: each is let go as much later, so it keeps its length.
+  const waitedRef = useRef(new Map<string, { wait: number; ending: ReturnType<typeof setTimeout> | null }>());
+  // Sounds a key's note on a lane, now or when its sixteenth comes.
+  const sound = (synthId: number, params: SynthParameters, note: string, velocity: number, bpm: number, wait: number) => {
+    const key = `${synthId}:${note}`, before = waitedRef.current.get(key);
+    // The same note again before the last one ended: that one goes first, so it is never cut off by it.
+    if (before) { if (before.ending) clearTimeout(before.ending); waitedRef.current.delete(key); silence(synthId, note); }
+    if (wait > 0) waitedRef.current.set(key, { wait, ending: null });
+    if (params.arpeggiator.enabled) {
+      after(wait, () => { if (wait === 0 || waitedRef.current.has(key)) liveArpRef.current!.press(synthId, note, velocity, arpLane(synthId)); });
+      return undefined;
+    }
+    return synthAudio.playNote(note, params, undefined, velocity, browserMutedRef.current, effectsLoopRef.current, bpm, synthId, wait > 0 ? engine.getContext().currentTime + wait : undefined);
+  };
+  const silence = (synthId: number, note: string) => {
+    liveArpRef.current!.release(synthId, note);
+    synthAudio.stopNote(note, synthsRef.current.find(s => s.id === synthId)?.synthParams, synthId);
+  };
   const lockedKeysRef = useRef(new Map<string, string>());
   const toLock = (note: string) => { const lock = scaleLock.get(); return lock.locked ? toScale(note, lock) : note; };
   const handleNotePlay = useCallback(async (synthId: number, pressed: string) => {
@@ -144,17 +175,15 @@ ${note}`, { synthId, note, step: at.step, ticks });
     const synth = synthsRef.current.find(s => s.id === synthId);
     if (!synth?.synthParams) return;
     if (!laneHeard(synthsRef.current, synthId, kitMixRef.current)) return;
-    played({ kind: 'note', lane: synthId, note, velocity: 1, on: true });
+    const landed = landing(), wait = landed?.wait ?? 0;
+    played({ kind: 'note', lane: synthId, note, velocity: 1, on: true }, landed);
     // Recording: the note goes where it was played in the bar, not on the selected step. It is
     // taken before the sound starts, so starting audio cannot make it late.
-    const recorded = recordingRef.current && synth.isPlaying && recordNote(synthId, note, 1);
+    const recorded = recordingRef.current && synth.isPlaying && recordNote(synthId, note, 1, wait > 0 ? landed!.tick : undefined);
 
-    await synthAudio.ensureAudioReady();
-    if (synth.synthParams.arpeggiator.enabled) {
-      liveArpRef.current!.press(synthId, note, 1, arpLane(synthId));
-    } else {
-      await synthAudio.playNote(note, synth.synthParams, undefined, 1, browserMutedRef.current, effectsLoopRef.current, globalTempo, synthId);
-    }
+    // A note only waits while the music plays, when the audio is on already.
+    if (wait === 0) await synthAudio.ensureAudioReady();
+    await sound(synthId, synth.synthParams, note, 1, globalTempo, wait);
 
     // Starting audio can take a moment the first time; use the pattern as it is now, not as it
     // was when the key went down, or a quick second note would undo the first.
@@ -175,9 +204,10 @@ ${note}`, { synthId, note, step: at.step, ticks });
     const synthParams = synthsRef.current.find(s => s.id === synthId)?.synthParams;
     if (!synthParams) return;
     endRecordedHold(synthId, note, true);
-    played({ kind: 'note', lane: synthId, note, velocity: 0, on: false });
-    liveArpRef.current!.release(synthId, note);
-    synthAudio.stopNote(note, synthParams, synthId);
+    const waitedKey = `${synthId}:${note}`, waited = waitedRef.current.get(waitedKey);
+    played({ kind: 'note', lane: synthId, note, velocity: 0, on: false }, waited ? { wait: waited.wait } : null);
+    if (!waited) { silence(synthId, note); return; }
+    waited.ending ??= setTimeout(() => { waitedRef.current.delete(waitedKey); silence(synthId, note); }, waited.wait * 1000);
   }, [synthAudio]);
   const keyboardSynth = synths.find(s => s.id === selectedSynthId);
   const computerKeyNotes = useComputerKeyboard({
@@ -309,14 +339,15 @@ ${note}`, { synthId, note, step: at.step, ticks });
       const drums = drumStateRef.current;
       if (!instrument || !drums[instrument]) return;
       const velocity = Math.max(0.05, message.velocity / 127);
-      played({ kind: 'hit', drum: instrument, velocity }, drums[instrument].settings);
-      if (drumHeard(drums, instrument, kitMixRef.current)) void drumAudio.playDrumHit(instrument, drums[instrument].settings, velocity);
+      const landed = landing(), wait = landed?.wait ?? 0;
+      played({ kind: 'hit', drum: instrument, velocity }, landed, drums[instrument].settings);
+      if (drumHeard(drums, instrument, kitMixRef.current)) void drumAudio.playDrumHit(instrument, drums[instrument].settings, velocity, wait > 0 ? engine.getContext().currentTime + wait : undefined);
       const transport = transportRef.current;
       if (midiModeRef.current === 'record' && transport?.running && playhead.get('drums') >= 0 && !localService.lockedBy(DRUMS_PART)) {
         // On the step the player is hearing, as a recorded note is: the scheduler is ahead of that.
         const context = engine.getContext();
         const { step } = recordPosition({
-          heardTicks: transport.ticksAt(context.currentTime - (context.outputLatency || 0)), scheduledTicks: transport.scheduledTicks,
+          heardTicks: wait > 0 ? landed!.tick : transport.ticksAt(context.currentTime - (context.outputLatency || 0)), scheduledTicks: transport.scheduledTicks,
           playheadStep: playhead.get('drums'), ticksPerStep: 2, steps: drums[instrument].steps.length, strength: 1,
         });
         localService.applyAll([
@@ -347,12 +378,9 @@ ${note}`, { synthId, note, step: at.step, ticks });
       const heldKey = `${source.id}\n${message.channel}:${message.note}`;
       if (sustainRef.current.struck(source.id, heldKey)) letGo(heldKey);
       midiHeldRef.current.set(heldKey, { synthId: targetSynth.id, note: noteName, device: source.name });
-      played({ kind: 'note', lane: targetSynth.id, note: noteName, velocity, on: true });
-      if (targetSynth.synthParams.arpeggiator.enabled) {
-        liveArpRef.current!.press(targetSynth.id, noteName, velocity, arpLane(targetSynth.id));
-      } else {
-        void synthAudio.playNote(noteName, targetSynth.synthParams, undefined, velocity, browserMutedRef.current, effectsLoopRef.current, globalTempo, targetSynth.id);
-      }
+      const landed = landing();
+      played({ kind: 'note', lane: targetSynth.id, note: noteName, velocity, on: true }, landed);
+      void sound(targetSynth.id, targetSynth.synthParams, noteName, velocity, globalTempo, landed?.wait ?? 0);
       return;
     }
 
@@ -373,20 +401,15 @@ ${note}`, { synthId, note, step: at.step, ticks });
   }, [handleNoteRelease, releaseLiveGestures, upsertStepNote, globalTempo, synthAudio, recordNote, drumAudio]);
   // Someone else in a live session played a note or hit a drum: it is heard here on the same lane,
   // with this browser's own sound, mutes and arpeggiator, and is never recorded or sent on. With
-  // snap on and the music playing it starts on the next step here, which hides how long it took to
-  // arrive, and its release waits as long, so the note keeps its length. Nothing plays before this
-  // page's audio is on.
+  // snap on and the music playing it starts on the sixteenth it landed on, the same one for everyone it
+  // reaches in time (jamTiming.ts), which hides how long it took to arrive, and its release waits as
+  // long, so the note keeps its length. Nothing plays before this page's audio is on.
   const jamHeldRef = useRef(new Map<string, number>());
   useEffect(() => liveJam.connect(played => {
     const context = engine.getContext();
     if (context.state !== 'running') return;
     const transport = transportRef.current;
-    let wait = 0;
-    if (liveJam.snap() && transport?.running) {
-      // A step is two ticks of the transport.
-      const ticks = transport.ticksAt(context.currentTime);
-      wait = (Math.ceil(ticks / 2) * 2 - ticks) * 60 / Math.max(20, globalTempoRef.current) / 8;
-    }
+    const wait = liveJam.snap() && transport?.running ? jamWait(transport.ticksAt(context.currentTime), transport.secondsPerTick, played.tick) : 0;
     if (played.kind === 'hit') {
       const drums = drumStateRef.current, track = drums[played.drum];
       if (!track || !drumHeard(drums, played.drum, kitMixRef.current)) return;

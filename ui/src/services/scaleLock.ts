@@ -6,30 +6,41 @@ import { RANDOM_KEYS, RANDOM_SCALES, asRandomChoice, storeRandomChoice, storedRa
 // computer keyboard, MIDI) sounds as the nearest note of the scale, the piano roll and the keyboard
 // mark the notes outside it and the roll takes no new note there, and the chord menu has chords
 // made of the scale's own notes. Like Randomize's key and scale, it is this browser's, not the
-// project's: how the tools are being used, not part of the song.
+// project's: how the tools are being used, not part of the song. In a live session the key and scale are
+// everyone's (liveSession.ts): what someone else chose is used here while the session lasts and is not
+// kept, and this browser's own come back afterwards. The lock stays each person's own.
 
 const LOCK_KEY = 'discobot_scale_lock_v1';
 
 export interface ScaleLock extends RandomChoice { locked: boolean }
 
 const readLocked = () => { try { return localStorage.getItem(LOCK_KEY) === 'on'; } catch { return false; } };
-let state: ScaleLock = { ...storedRandomChoice(), locked: readLocked() };
+// What was last chosen in this browser, by whoever uses it.
+let own: RandomChoice = storedRandomChoice();
+let state: ScaleLock = { ...own, locked: readLocked() };
 const listeners = new Set<() => void>();
+let tellSession: ((choice: RandomChoice) => void) | null = null;
+const put = (choice: RandomChoice) => { state = { ...choice, locked: state.locked }; listeners.forEach(listener => listener()); };
 
 export const scaleLock = {
   // The same object until something changes, as useSyncExternalStore needs.
   get: (): ScaleLock => state,
   choose(next: Partial<RandomChoice>) {
     const choice = asRandomChoice({ key: state.key, scale: state.scale, ...next });
-    state = { ...choice, locked: state.locked };
+    own = choice;
     storeRandomChoice(choice);
-    listeners.forEach(listener => listener());
+    put(choice);
+    tellSession?.(choice);
   },
   setLocked(locked: boolean) {
     state = { ...state, locked };
     try { localStorage.setItem(LOCK_KEY, locked ? 'on' : 'off'); } catch { /* for this visit only */ }
     listeners.forEach(listener => listener());
   },
+  // Someone else's choice in a live session, or null when it is over.
+  share(choice: RandomChoice | null) { put(choice ? asRandomChoice(choice) : own); },
+  // The live session hears of each choice made here.
+  connect(tell: (choice: RandomChoice) => void) { tellSession = tell; },
   subscribe(listener: () => void) {
     listeners.add(listener);
     return () => { listeners.delete(listener); };

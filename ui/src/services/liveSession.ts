@@ -6,6 +6,8 @@ import { projectSync } from './projectSync';
 import { DRUM_INSTRUMENTS } from './drumKits';
 import { isLaneId } from './lanes';
 import { isLockPart, partsOf, type LockPart } from './lockedParts';
+import { RANDOM_KEYS, RANDOM_SCALES, type RandomChoice } from './randomize';
+import { scaleLock } from './scaleLock';
 import type { DrumRow } from '../types';
 import { EXTRA_DRUMS } from '@discobot/engine';
 
@@ -18,8 +20,9 @@ import { EXTRA_DRUMS } from '@discobot/engine';
 // What is sent:
 //   op       { n, edits: [{ op, scene }] }  edits made here, a run of them to one part sent as one
 //   replace  { n, project }                 the whole project, after undo or redo or Reset All
-//   state    { to, project, locks }         the whole project, for someone joining, and who holds what
+//   state    { to, project, locks, key }    the whole project, for someone joining, who holds what, and the key
 //   op       { edits: [], lock, on }        a part locked or let go (docs/LIVE_SESSIONS_PLAN.md, "Locks")
+//   op       { edits: [], key }             the key and scale everyone plays in, changed
 // An `op` carries `locks: true` and a `replace` the parts it left alone (`keep`): a browser from before
 // there were locks sends neither, and what it does to a part someone else holds is left out.
 // Opening a scene is not sent: each person opens their own, and every edit says the scene it was
@@ -60,6 +63,8 @@ export interface LiveDeps {
   wall?(): number;
   // Someone else played a note or hit a drum.
   jam?(played: HeardJam): void;
+  // The key and scale in use here, and taking the session's: `by` changed it, or nobody when joining.
+  key?: { get(): RandomChoice; take(choice: RandomChoice, by: string | null): void };
   // An edit made here was refused, because someone else holds the part it changes.
   refused?(message: string): void;
 }
@@ -76,10 +81,11 @@ export interface LivePlay extends LiveAnchor { by: string }
 export interface LiveTransportHandlers { start(play: LivePlay): void; stop(): void; now(): LiveAnchor | null }
 
 // Playing together: a key someone pressed or let go on a lane, or a drum they hit, as it happens.
-// It is sound only, never an edit: nothing is recorded, undone or saved from it.
+// It is sound only, never an edit: nothing is recorded, undone or saved from it. `tick` is the
+// sixteenth it landed on (jamTiming.ts), while the music plays.
 export type LiveJam =
-  | { kind: 'note'; lane: number; note: string; velocity: number; on: boolean }
-  | { kind: 'hit'; drum: DrumRow; velocity: number };
+  | { kind: 'note'; lane: number; note: string; velocity: number; on: boolean; tick?: number }
+  | { kind: 'hit'; drum: DrumRow; velocity: number; tick?: number };
 export type HeardJam = LiveJam & { by: string };
 
 // A knob's drag is a few messages a second, not one for every value.
@@ -188,12 +194,20 @@ const NOTE_NAME = /^[A-G]#?-?\d$/;
 export function readJam(value: unknown): LiveJam | null {
   if (!isRecord(value) || typeof value.velocity !== 'number' || !Number.isFinite(value.velocity)) return null;
   const velocity = Math.max(0, Math.min(1, value.velocity));
+  const landed = Number.isSafeInteger(value.tick) && (value.tick as number) >= 0 ? { tick: value.tick as number } : {};
   if (value.kind === 'note' && isLaneId(value.lane) && typeof value.note === 'string' && NOTE_NAME.test(value.note) && typeof value.on === 'boolean') {
-    return { kind: 'note', lane: value.lane, note: value.note, velocity, on: value.on };
+    return { kind: 'note', lane: value.lane, note: value.note, velocity, on: value.on, ...landed };
   }
   // Any row a kit can have, an added one too; one this browser's project does not have is not played.
-  if (value.kind === 'hit' && ([...DRUM_INSTRUMENTS, ...EXTRA_DRUMS] as readonly unknown[]).includes(value.drum)) return { kind: 'hit', drum: value.drum as DrumRow, velocity };
+  if (value.kind === 'hit' && ([...DRUM_INSTRUMENTS, ...EXTRA_DRUMS] as readonly unknown[]).includes(value.drum)) return { kind: 'hit', drum: value.drum as DrumRow, velocity, ...landed };
   return null;
+}
+
+// A key and scale from someone else. One this browser does not know (a newer app's) is left out.
+export function readKey(value: unknown): RandomChoice | null {
+  if (!isRecord(value) || !(RANDOM_KEYS as readonly unknown[]).includes(value.key)) return null;
+  if (typeof value.scale !== 'string' || !Object.prototype.hasOwnProperty.call(RANDOM_SCALES, value.scale)) return null;
+  return { key: value.key, scale: value.scale } as RandomChoice;
 }
 
 // Edits from someone else are untrusted: an edit is only ever an operation that is shared, and the
@@ -265,6 +279,13 @@ export function createLiveSession(deps: LiveDeps) {
     refused: message => deps.refused?.(message),
   });
   let sent = 0;
+  // Keys chosen here and not yet back from the room, which puts them after anything heard meanwhile.
+  let ownKeys = 0;
+  function takeKey(message: Record<string, unknown>) {
+    if (message.from === me?.id) { ownKeys = Math.max(0, ownKeys - 1); return; }
+    const choice = readKey(message.key);
+    if (choice && !ownKeys) deps.key?.take(choice, others.find(member => member.id === message.from)?.user ?? null);
+  }
   let saving: boolean | null = null;
   let buffered: Record<string, unknown>[] = [];
   let cancelFlush: (() => void) | null = null;
@@ -439,6 +460,7 @@ export function createLiveSession(deps: LiveDeps) {
     // Someone who left while this browser was joining.
     if (message.t === 'leave') { unlockAll(String(message.id)); changed(); return; }
     if (message.t === 'op' && message.lock !== undefined) takeLock(message);
+    if (message.t === 'op' && message.key !== undefined) takeKey(message);
     if (me && message.from === me.id) {
       pending = pending.filter(entry => entry.n !== message.n);
       return;
@@ -514,7 +536,7 @@ export function createLiveSession(deps: LiveDeps) {
       }
       case 'send-state': {
         if (state !== 'live') return;
-        send({ t: 'state', to: message.to, project: store.exportProject(), locks: Object.fromEntries(locks) });
+        send({ t: 'state', to: message.to, project: store.exportProject(), locks: Object.fromEntries(locks), key: deps.key?.get() });
         // Someone joining while the music plays is told where it is.
         const here = deps.transport?.now();
         if (here) send({ t: 'transport', kind: 'play', to: message.to, ...here });
@@ -535,6 +557,7 @@ export function createLiveSession(deps: LiveDeps) {
       case 'state': {
         if (state !== 'joining' || message.to !== me?.id) return;
         if (isRecord(message.locks)) for (const [part, holder] of Object.entries(message.locks)) if (isLockPart(part) && typeof holder === 'string') locks.set(part, holder);
+        { const key = readKey(message.key); if (key) deps.key?.take(key, null); }
         // The edits made here meanwhile were made on this browser's copy, and go on top of the one sent,
         // but not onto a part someone holds.
         { const held = heldByOthers(); queue = queue.filter(entry => !entry.edit || !touches(entry.edit.op, held)); }
@@ -581,6 +604,13 @@ export function createLiveSession(deps: LiveDeps) {
     }),
     // Asks the room for a part, or lets it go. It is held once the room has answered.
     lock(part: LockPart, on: boolean) { if (isLockPart(part) && store.hasPart(part)) sendLock(part, on); },
+    // The key and scale chosen here: everyone's from now on, in the room's order.
+    sendKey(key: RandomChoice) {
+      // With nobody here it goes with the project to whoever joins.
+      if (state !== 'live' || !others.length) return;
+      ownKeys++;
+      send({ t: 'op', n: ++sent, locks: true, edits: [], key });
+    },
     // This person is now at another unit of the rack. Sent only when it changes, and again to anyone joining.
     place(at: string) {
       if (at === here) return;
@@ -704,10 +734,12 @@ export const liveTransport = {
 
 // Playing together. The studio is told what someone else played and tells the session what was
 // played here. Whether others' notes are snapped to this browser's next step while the music plays
-// is this browser's own choice, kept here like the rack's view; it starts on.
-const SNAP_KEY = 'discobot_jam_snap_v1';
+// is this browser's own choice, kept here like the rack's view; it starts on. So is whether this
+// person's own notes are, which starts off.
+const SNAP_KEY = 'discobot_jam_snap_v1', SNAP_MINE_KEY = 'discobot_jam_snap_mine_v1';
 let studioJam: ((played: HeardJam) => void) | null = null;
 let snap = (() => { try { return localStorage.getItem(SNAP_KEY) !== 'off'; } catch { return true; } })();
+let snapMine = (() => { try { return localStorage.getItem(SNAP_MINE_KEY) === 'on'; } catch { return false; } })();
 export const liveJam = {
   connect(handler: (played: HeardJam) => void) {
     studioJam = handler;
@@ -715,12 +747,43 @@ export const liveJam = {
   },
   send: (played: LiveJam) => running?.session.sendJam(played),
   snap: () => snap,
+  snapMine: () => snapMine,
+  setSnapMine(on: boolean) {
+    snapMine = on;
+    try { localStorage.setItem(SNAP_MINE_KEY, on ? 'on' : 'off'); } catch { /* for this visit only */ }
+    changed();
+  },
   setSnap(on: boolean) {
     snap = on;
     try { localStorage.setItem(SNAP_KEY, on ? 'on' : 'off'); } catch { /* for this visit only */ }
     changed();
   },
 };
+
+// The session's key and scale. `keyFor` is the session whose key is in use here: it is kept while a lost
+// connection is tried again, so nobody goes out of key meanwhile, and let go when the session is left.
+let keyFor = '';
+let keyNews = '';
+let keyTimer: ReturnType<typeof setTimeout> | null = null;
+const KEY_NOTICE_MS = 6_000;
+function setKeyNews(text: string) {
+  if (keyTimer) clearTimeout(keyTimer);
+  keyTimer = text ? setTimeout(() => setKeyNews(''), KEY_NOTICE_MS) : null;
+  if (keyNews === text) return;
+  keyNews = text;
+  changed();
+}
+function leaveKey() {
+  if (!keyFor) return;
+  keyFor = '';
+  setKeyNews('');
+  scaleLock.share(null);
+}
+export const liveKey = {
+  // Who changed it to what, for a few seconds.
+  news: () => keyNews,
+};
+scaleLock.connect(choice => running?.session.sendKey(choice));
 
 // Locks, for the rack. `of` says, as text so a store's snapshot is the same until it changes, how a part
 // stands: nothing outside a session with someone else in it, else who holds it ('' for nobody).
@@ -785,6 +848,7 @@ function stop() {
 function check() {
   const target = wanted();
   const key = target ? `${target.owner}/${target.id}` : '';
+  if (keyFor && keyFor !== key) leaveKey();
   if ((running?.key ?? '') === key) return;
   // Waiting to try this one again: the wait stands, whatever else has changed.
   if (retryTimer && retryKey === key) return;
@@ -805,6 +869,14 @@ function check() {
     later: (run, ms) => { const timer = setTimeout(run, ms); return () => clearTimeout(timer); },
     wall: () => performance.timeOrigin + performance.now(),
     jam: played => studioJam?.(played),
+    key: {
+      get: () => { const { key, scale } = scaleLock.get(); return { key, scale }; },
+      take: (choice, by) => {
+        keyFor = key;
+        scaleLock.share(choice);
+        if (by) setKeyNews(`${by} changed the key to ${choice.key} ${RANDOM_SCALES[choice.scale].name.toLowerCase()}.`);
+      },
+    },
     refused: setRefusal,
     transport: {
       start: play => studioTransport?.start(play),
