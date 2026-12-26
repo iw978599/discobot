@@ -618,8 +618,9 @@ export async function renderArrangement(arrangement: ExportArrangement, options:
     connectEffects(ctx, level, master, take.sends ?? { reverb: 0, delay: 0, drive: 0, phaser: 0 }, 1, arrangement.effectsLoop, 'synth', arrangement.tempo, {}, [], fx);
     source.start(0);
   });
-  // The browser's render stops at each point to say so, on a whole render quantum, and goes on.
-  if (onProgress) {
+  // The browser's render stops at each point to say so, on a whole render quantum, and goes on. Not every
+  // browser can stop one (Firefox cannot): there the bar waits at the half and the file is the same.
+  if (onProgress && typeof ctx.suspend === 'function') {
     for (let point = 1; point < PROGRESS_POINTS; point++) {
       const at = Math.floor(frames * point / PROGRESS_POINTS / 128) * 128;
       if (at > 0) void ctx.suspend(at / sampleRate).then(() => { onProgress(share + (1 - share) * point / PROGRESS_POINTS); return ctx.resume(); });

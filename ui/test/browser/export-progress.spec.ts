@@ -107,3 +107,11 @@ test('the dialog can be closed while a file is being made, and the rack carries 
   expect((await download).suggestedFilename()).toMatch(/\.wav$/);
   await expect(page.getByRole('status').filter({ hasText: 'Scene WAV finished' })).toBeVisible();
 });
+
+test('a browser that cannot pause an offline render still exports', async ({ page }) => {
+  await page.evaluate(() => { delete (OfflineAudioContext.prototype as { suspend?: unknown }).suspend; window.releaseExport(); });
+  await openExport(page);
+  const download = page.waitForEvent('download');
+  await go(page).click();
+  expect((await download).suggestedFilename()).toMatch(/\.wav$/);
+});
