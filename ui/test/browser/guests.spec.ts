@@ -199,6 +199,29 @@ test('a WAV export records the guest by playing through once, and the named inst
   expect(withGuest(0, 0.05), 'the kick is still there').toBeGreaterThan(0.02);
 });
 
+test('a guest that makes no sound is not said to be broken, and an export does not wait for it', async ({ page }, testInfo) => {
+  await menu(page, 'Add Guest Instrument');
+  const dialog = page.getByRole('dialog', { name: 'Add a guest instrument', exact: true });
+  await expect(dialog.getByRole('group', { name: 'Mirrorball by Discobot', exact: true }).getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
+  await dialog.getByLabel('Address of the instrument\'s page', { exact: true }).fill(`${guestAddress(String(testInfo.project.use.baseURL))}?silent=1`);
+  await dialog.getByRole('button', { name: 'Add Guest', exact: true }).click();
+  const unit = page.getByRole('region', { name: /^Guest instrument / });
+  await expect(unit).toHaveAttribute('data-status', 'ready');
+  await page.getByRole('button', { name: /Play All/ }).click();
+  await expect(unit.frameLocator('iframe').getByRole('status')).not.toContainText('Stopped');
+  // The unit complains after two and a half seconds of nothing from a guest that should be heard.
+  await page.waitForTimeout(4000);
+  await expect(unit.locator('.guest-trouble')).toHaveCount(0);
+  await page.getByRole('button', { name: /Stop All/ }).click();
+  let recorded = false;
+  await page.exposeFunction('noteRecording', () => { recorded = true; });
+  await page.evaluate(() => { new MutationObserver(() => { if (document.body.textContent?.includes('Recording the guest instruments')) (window as unknown as { noteRecording(): void }).noteRecording(); }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
+  const download = page.waitForEvent('download', { timeout: 30_000 });
+  await exportAs(page, 'Scene WAV');
+  await download;
+  expect(recorded, 'nothing is played through').toBe(false);
+});
+
 test('a song export gives a guest each scene\'s own mute, whichever scene is open', async ({ page }, testInfo) => {
   const baseURL = String(testInfo.project.use.baseURL);
   const { readFile } = await import('node:fs/promises');

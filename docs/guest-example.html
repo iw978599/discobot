@@ -39,6 +39,8 @@
   var TAKES_NOTES = new URLSearchParams(location.search).get('notes') === '1';
   // ?files=1 makes this a guest that keeps a file with the host's project (the optional "files"
   // feature): a short recording, made by a button, whose id is kept in the settings.
+  // A guest that makes no sound, such as one that draws, leaves 'audio' out of its features: ?silent=1.
+  var SILENT = new URLSearchParams(location.search).get('silent') === '1';
   var KEEPS_FILES = new URLSearchParams(location.search).get('files') === '1';
   // ?send=1 makes this a guest that sends a drum sound to the host's drum lanes, by the handshake
   // in SEND_PROTOCOL.md: the host says "ready" to its frame, and "Send a Sound" sends one.
@@ -331,7 +333,7 @@
     else if (m.type === 'transport') setTransport(m.playing ? { playing: true, bpm: Number(m.bpm), anchorWall: Number(m.anchorWall), anchorBeat: Number(m.anchorBeat) } : { playing: false });
     else if (m.type === 'getState') send({ type: 'state', id: m.id, state: state });
     else if (m.type === 'setState') applyState(m.state);
-    else if (m.type === 'audio') { if (m.on) startStreaming(); else stopStreaming(); }
+    else if (m.type === 'audio') { if (m.on && !SILENT) startStreaming(); else stopStreaming(); }
     else if (TAKES_NOTES && m.type === 'sources' && Array.isArray(m.sources)) {
       sources = m.sources.filter(function (s) { return s && typeof s.id === 'string' && typeof s.name === 'string'; });
       showLanes();
@@ -414,7 +416,7 @@
   document.getElementById('lane-control').hidden = !TAKES_NOTES;
   // Kept only while hosted: a page on its own has nowhere to keep a file.
   document.getElementById('keep').hidden = !KEEPS_FILES || !hosted;
-  send({ type: 'ready', name: 'Beat Bell', features: ['transport', 'state', 'audio'].concat(TAKES_INPUT ? ['input'] : [], TAKES_NOTES ? ['notes'] : [], KEEPS_FILES ? ['files'] : []) });
+  send({ type: 'ready', name: 'Beat Bell', features: ['transport', 'state'].concat(SILENT ? [] : ['audio'], TAKES_INPUT ? ['input'] : [], TAKES_NOTES ? ['notes'] : [], KEEPS_FILES ? ['files'] : []) });
 })();
 </script>
 </body>

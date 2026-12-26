@@ -1662,3 +1662,10 @@ has Credits (`docs/agents/names-and-licences.md`). Open, and the owner's to deci
 Web Activity for Android, Capacitor for iPhone); in-app purchase; and for an iPhone build, replacing the
 two GPL-family parts, eSpeak NG (the Vocoder's voice) and LAME (MP3s), with the system's own speech and
 AAC encoder.
+
+### Mirrorball in the rack (2026-12-26)
+
+Mirrorball, a page that draws Discobot songs from their notes (`discobot-mirrorball`, a repository of its
+own), can also be a guest that draws the music as it plays. The change that lets it in adds a second address
+to `FIRST_PARTY_GUESTS`: such a page shares Discobot's origin, so the frame does not keep it from this
+browser's projects or the signed-in session. That is the owner's to decide, by merging the change or not.
