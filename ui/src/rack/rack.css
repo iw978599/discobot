@@ -554,6 +554,7 @@
 /* Locks in a live session (LaneLock.tsx): the line along the top of a lane or the drums, and the look of
    a part someone else holds, whose controls are out of reach (`inert`). */
 .lane-lock { display: flex; align-items: center; gap: 8px; min-height: 28px; color: var(--text-plain); font-family: var(--sentence-font); font-size: var(--type-label); }
+.lane-lock .rack-btn { font-family: var(--panel-font); }
 .lane-lock-by { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
 .lane-lock-by::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--present); }
 .rack [data-locked] [inert], .desk-tracks [data-locked] [inert] { opacity: 0.5; cursor: not-allowed; }
