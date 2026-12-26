@@ -38,7 +38,7 @@ with `discobotGuest: 1` and a `type`. Ignore anything else.
 
 | `type` | Fields | When |
 |---|---|---|
-| `ready` | `name` (string), `features` (array of `'transport'`, `'state'`, `'audio'`, and optionally `'input'`, `'notes'` and `'files'`) | Once, when the page has loaded. |
+| `ready` | `name` (string), `features` (array of `'transport'`, `'state'`, `'audio'`, and optionally `'input'`, `'notes'` and `'files'`). A guest that makes no sound leaves `'audio'` out: the host then does not report that none has arrived, and does not play the music through to record it for an export. | Once, when the page has loaded. |
 | `state` | `id` (echoed), `state` (any JSON, up to 100,000 characters) | In answer to `getState`. |
 | `stateChanged` | none | Optional. After the user changes a setting, so the host asks sooner. Do not send it for every step of a drag. |
 | `audio` | `wall` (number), `sampleRate` (number), `left`, `right` (`Float32Array`, same length, at most 16,384 frames) | Continuously, while audio is on. Pass both buffers in the transfer list. |

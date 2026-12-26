@@ -34,6 +34,7 @@ export const FEATURED_GUESTS: Array<{ name: string; by: string; about: string; u
   { name: 'Axis Stack', by: 'Aaron Van Dorn', about: 'An XY effects pad in the manner of a Kaoss Pad: each axis drives a stack of effects', url: 'https://aaronvandorn.github.io/Axis-Stack/' },
   { name: 'Drum Foundry', by: 'Aaron Van Dorn', about: 'A drum synthesizer for designing one-shot sounds and kits, and sending them to the drum lanes', url: 'https://aaronvandorn.github.io/Drum-Foundry/' },
   { name: 'Discobot Rack', by: 'Discobot', about: 'A modular synth: modules, knobs and patch cables', url: 'https://iw978599.github.io/discobot-rack/' },
+  { name: 'Mirrorball', by: 'Discobot', about: 'Pictures drawn from the notes as they play, with a window for a second screen. It makes no sound', url: 'https://iw978599.github.io/discobot-mirrorball/' },
 ];
 export const MAX_GUEST_STATE_CHARS = 100_000;
 export const GUEST_PROTOCOL = 1;
@@ -62,7 +63,7 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 // Discobot's storage, the signed-in session included, and reach into the page. That is accepted only
 // because the same person writes both. Never add a page by anyone else here, and never loosen the match:
 // every other address on this site, and the bare site itself, must go on being refused.
-export const FIRST_PARTY_GUESTS: readonly string[] = ['https://iw978599.github.io/discobot-rack/'];
+export const FIRST_PARTY_GUESTS: readonly string[] = ['https://iw978599.github.io/discobot-rack/', 'https://iw978599.github.io/discobot-mirrorball/'];
 
 // Returns the address in a normal form, or null if it is not one a guest may be loaded from.
 // `ownOrigin` is refused, but for FIRST_PARTY_GUESTS: a page from Discobot's own address would not be kept apart from it.
@@ -198,10 +199,14 @@ const transportListeners = new Set<(state: GuestTransport) => void>();
 const connected = new Map<string, { latencyMs: number; warm: boolean }>();
 // For each connected guest, a way to fetch its settings right now and save them.
 const captures = new Map<string, () => Promise<void>>();
+// Connected guests that said they make no sound: nothing is wrong when none arrives, and an export need not wait for them.
+const silent = new Set<string>();
 
 export const guestLink = {
   connect(id: string, latencyMs: number) { connected.set(id, { latencyMs, warm: connected.get(id)?.warm ?? false }); },
-  disconnect(id: string) { connected.delete(id); captures.delete(id); },
+  disconnect(id: string) { connected.delete(id); captures.delete(id); silent.delete(id); },
+  setSilent(id: string, value: boolean) { if (value) silent.add(id); else silent.delete(id); },
+  isSilent: (id: string) => silent.has(id),
   onCapture(id: string, capture: () => Promise<void>) { captures.set(id, capture); },
   // Asks every guest for its settings and waits, briefly, for them to be saved. Run before the
   // open scene is left, so what the guest was just set to is recorded in that scene and not the next.

@@ -81,7 +81,7 @@ export function useStudioExport(core: StudioCore, needs: StudioExportNeeds) {
     // A song gives each guest its scene's own level and mute bar by bar, so a guest is recorded
     // if any scene of the song plays it, whatever the open scene says.
     const songGains = wholeSong && arrangement.bars ? new Map(guestsRef.current.map(guest => [guest.id, guestBarGains(arrangement.bars!, guest, hasDrums(guest.id))])) : null;
-    const audible = guestsRef.current.filter(guest => songGains ? songGains.get(guest.id)!.some(gain => gain > 0) : !guest.muted && guest.volume > 0 && (!kitMixRef.current.solo || hasDrums(guest.id)));
+    const audible = guestsRef.current.filter(guest => !guestLink.isSilent(guest.id)).filter(guest => songGains ? songGains.get(guest.id)!.some(gain => gain > 0) : !guest.muted && guest.volume > 0 && (!kitMixRef.current.solo || hasDrums(guest.id)));
     // A voice with a guest is heard through the guest, in the take, and left out of the render.
     // Without a play-through it is with a guest that is silent, as it is when playing.
     handedByBarRef.current = [[...guestInputs.all().map(entry => entry.source), ...guestNotes.played()]];

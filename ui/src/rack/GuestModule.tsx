@@ -172,6 +172,8 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
         takesInput = Array.isArray(data.features) && data.features.includes('input');
         takesNotes = Array.isArray(data.features) && data.features.includes('notes');
         keepsFiles = Array.isArray(data.features) && data.features.includes('files');
+        // A list that leaves sound out is a guest that makes none; no list at all says nothing either way.
+        guestLink.setSilent(id, Array.isArray(data.features) && !data.features.includes('audio'));
         ready = true;
         link.current = { ready: true, send };
         setStatus('ready');
@@ -232,6 +234,8 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
         if (player.push(data.wall, data.sampleRate, data.left, data.right)) guestCapture.feed(source, data.wall as number, data.sampleRate as number, data.left as Float32Array, data.right as Float32Array, latencyMs);
       } else if (data.type === 'audio') {
         if (!playerRef.current) {
+          // Whatever it said, it does make sound.
+          guestLink.setSilent(id, false);
           // A voice handed to this guest is played earlier by as much as the guest is told to be.
           playerRef.current = createGuestPlayer(raiseLatency, latencyMs);
           playerRef.current.setVolume(levelRef.current);
@@ -276,7 +280,7 @@ function GuestModule({ studio, guest, onHelp }: { studio: Studio; guest: Guest; 
       const blocks = blocksHeard();
       setReadout({
         blocks, late: players().reduce((sum, player) => sum + player.stats.late, 0), latencyMs, failed: stats?.failed ?? false,
-        silentFor: playingSince > 0 && blocks === blocksAtStart ? Date.now() - playingSince : 0,
+        silentFor: playingSince > 0 && blocks === blocksAtStart && !guestLink.isSilent(id) ? Date.now() - playingSince : 0,
       });
     }, READOUT_MS);
     return () => {
