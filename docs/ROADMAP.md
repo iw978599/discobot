@@ -22,6 +22,12 @@ for.
 
 ### 0. Finishing what is built
 
+Done 2026-12-26: **in step and in key in a live session** (asked for by the owner after four people jammed).
+One key and scale for everyone, and a note heard on the same sixteenth by everyone it reaches in time, with
+an option to snap one's own. `docs/LIVE_SESSIONS_PLAN.md`, "In step and in key", has what was wrong with
+Snap. Not verified by ear. Open, small, if the owner agrees: a tempo change while playing puts the browsers a few
+milliseconds apart, and joining part way through a scene with a tempo of its own starts out of step.
+
 Done 2026-12-26: **locks in a live session** (asked for by the owner that day). Someone in a jam can lock
 a synth lane or the drums so only they can change it; the others see who has it. No change to the server.
 `docs/LIVE_SESSIONS_PLAN.md`, "Locks", has the rules and the known limits.

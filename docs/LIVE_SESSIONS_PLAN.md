@@ -136,6 +136,31 @@ live on the site with someone on 2026-10-22 and said it "worked pretty great". A
 recorded as audio with Record Session (roadmap V24), which takes what one browser hears onto an
 audio track; it does not need the room.
 
+### In step and in key
+
+Asked for by the owner on 2026-12-26, after four people had jammed: it was great locked in, and what broke
+it was falling out of step or out of key.
+
+**What Snap did.** Each browser rounded a note up from when it *arrived there*. One played just before a
+sixteenth reached some people before it and some after, and they heard it a sixteenth apart; whoever
+played it heard it in a third place. Now a `jam` note carries `tick`, the first sixteenth at or after it on
+the transport every browser counts alike, and is heard on that one wherever it arrives in time
+(`services/jamTiming.ts`). Up to 30 ms late it plays at once; later than that, on the next sixteenth there.
+**Snap my notes to the beat** (each browser's choice, starting off) makes the player's own notes wait for the
+same sixteenth, their release waiting as long; recorded, they go on that step. A browser from before sends
+no `tick` and is heard as it was.
+
+**The key** is everyone's while the session lasts: `op` messages with no edits and a `key`, so the room's
+order decides, and the `state` sent to someone joining carries it. It is not in the project or undone.
+`scaleLock.share` puts someone else's choice in use without keeping it; what a person chooses themselves is
+kept as theirs, as before; leaving brings theirs back, but a lost connection that is being tried again does
+not. Holding the keys to it (Keep me in key, the scale lock) stays each person's own. No server change.
+
+Found on the way and not changed: a tempo change is applied as it arrives, so each one puts the browsers a
+few milliseconds apart until Play is pressed again (120 to 90 with 60 ms between them: about 20 ms); and
+someone who starts listening part way through a scene with a tempo of its own is placed by the project's
+tempo, so out of step.
+
 ## Locks
 
 Asked for by the owner on 2026-12-26: in a session, someone can lock a synth lane or the drums so that

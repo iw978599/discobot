@@ -34,7 +34,7 @@ export const outChannel = (channels: MidiOutChannels, part: number | 'drums') =>
   const chosen = channels[String(part)];
   return Number.isInteger(chosen) && chosen! >= 1 && chosen! <= 16 ? chosen! : part === 'drums' ? MIDI_DRUM_CHANNEL : part;
 };
-// A note or a pad played by hand, as a live session hands it on.
+// A note or a pad played by hand.
 export type PlayedNote = { kind: 'note'; lane: number; note: string; velocity: number; on: boolean } | { kind: 'hit'; drum: DrumRow; velocity: number };
 
 const NOTE_ON = 0x90, NOTE_OFF = 0x80, CONTROL = 0xb0, ALL_SOUND_OFF = 120, ALL_NOTES_OFF = 123, SUSTAIN = 64;

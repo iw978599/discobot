@@ -72,6 +72,9 @@ export class BrowserTransport {
   // The tick the scheduler will play next, counted from the start.
   get scheduledTicks() { return this.ticks; }
 
+  // Seconds in a tick at the tempo now.
+  get secondsPerTick() { return this.tickSeconds; }
+
   // Where a time on the audio clock falls, in ticks from the start and as a fraction. The
   // scheduler runs ahead of the clock, so this is behind `scheduledTicks`.
   ticksAt(time: number): number {

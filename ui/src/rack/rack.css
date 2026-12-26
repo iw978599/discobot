@@ -540,6 +540,8 @@
   color: var(--text-plain); font-family: var(--sentence-font); font-size: var(--type-body);
 }
 .live-snap, .live-rejoin { margin-left: auto; }
+.live-key { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.live-key label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-label); font-family: var(--panel-font); font-size: var(--type-label); }
 .live-person { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
 .live-person::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--present); }
 /* A guests unit off screen keeps `position: fixed`: its rule in the phone block is more specific. */

@@ -60,3 +60,22 @@ test('a ninth in the key is five of its notes, every other one upwards', () => {
   assert.equal(inScale('F#4', { key: 'C', scale: 'lydian' }), true);
   assert.equal(inScale('F4', { key: 'C', scale: 'lydian' }), false);
 });
+
+test('a live session\'s key is used while it lasts and not kept; what is chosen here is, and is told', () => {
+  scaleLock.choose({ key: 'C', scale: 'major' });
+  scaleLock.setLocked(true);
+  const told: unknown[] = [];
+  scaleLock.connect(choice => told.push(choice));
+  scaleLock.share({ key: 'D', scale: 'dorian' });
+  assert.deepEqual(scaleLock.get(), { key: 'D', scale: 'dorian', locked: true });
+  assert.deepEqual(told, [], 'someone else\'s choice is not told back');
+  scaleLock.share(null);
+  assert.deepEqual(scaleLock.get(), { key: 'C', scale: 'major', locked: true });
+  scaleLock.share({ key: 'D', scale: 'dorian' });
+  scaleLock.choose({ key: 'E' });
+  assert.deepEqual(told, [{ key: 'E', scale: 'dorian' }]);
+  scaleLock.share(null);
+  assert.equal(scaleLock.get().key, 'E', 'a choice of this person\'s own is kept');
+  scaleLock.connect(() => {});
+  scaleLock.setLocked(false);
+});

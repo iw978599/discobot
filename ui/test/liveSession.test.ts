@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LocalProjectService } from '../src/services/localService.ts';
-import { readJam, BATCH_MS, CLOCK_PINGS, JOIN_WAIT_MS, LISTEN_WAIT_MS, createLiveSession, editKeys, overlap, liveSessionMessage, liveUnavailableReason, type HeardJam, type LiveAnchor, type LivePlay, type LiveStatus } from '../src/services/liveSession.ts';
+import type { RandomChoice } from '../src/services/randomize.ts';
+import { readJam, readKey, BATCH_MS, CLOCK_PINGS, JOIN_WAIT_MS, LISTEN_WAIT_MS, createLiveSession, editKeys, overlap, liveSessionMessage, liveUnavailableReason, type HeardJam, type LiveAnchor, type LivePlay, type LiveStatus } from '../src/services/liveSession.ts';
 import { formerSelf, freeColour, joined, left, received, type Peer } from '../../server/src/live.ts';
 import { comparable, defaults, ok, setup, storage } from './helpers/store.ts';
 
@@ -49,6 +50,8 @@ function room() {
     // What the others played, as this browser heard it.
     const heard: HeardJam[] = [];
     const refused: string[] = [];
+    // The key and scale in use here, and who changed it.
+    const key = { now: { key: 'C', scale: 'minor-pentatonic' } as RandomChoice, from: [] as Array<string | null> };
     const id = peers.some(entry => entry.id === user) ? `${user}${since + 1}` : user;
     const peer: Peer = { id, user, colour: freeColour(peers), since: ++since, send: text => inbox.push(text) };
     const session = createLiveSession({
@@ -64,6 +67,7 @@ function room() {
       saving: on => saving.push(on),
       wall: () => now + skew,
       jam: played => heard.push(played),
+      key: { get: () => key.now, take: (choice, by) => { key.now = choice; key.from.push(by); } },
       refused: message => refused.push(message),
       transport: {
         start: play => { music.started.push(play); music.now = { wall: play.wall, tick: play.tick, mode: play.mode, entry: play.entry, countIn: play.countIn }; },
@@ -77,7 +81,7 @@ function room() {
     joined(peers, peer);
     // The connection is lost on this browser's side, and the room does not hear of it.
     const drop = () => events.closed();
-    const made = { user, store, session, inbox, sent, saving, music, heard, refused, drop, receive: (text: string) => events.received(text) };
+    const made = { user, store, session, inbox, sent, saving, music, heard, key, refused, drop, receive: (text: string) => events.received(text) };
     browsers.push(made);
     return made;
   }
@@ -490,6 +494,43 @@ test('a note played or a drum hit in one browser is heard in the others, with wh
     { kind: 'hit', drum: 'snare', velocity: 0.6, by: 'ann' },
   ]);
   assert.deepEqual(ann.heard, [], 'nobody hears their own playing back');
+});
+
+test('a note says which sixteenth it landed on, and only a place that could be one is taken', async () => {
+  const { live, ann, ben } = await twoInSession();
+  ann.session.sendJam({ kind: 'note', lane: 1, note: 'C4', velocity: 1, on: true, tick: 34 });
+  await live.deliver();
+  assert.equal(ben.heard[0].tick, 34);
+  for (const tick of [-2, 1.5, '34', null, Infinity]) assert.deepEqual(readJam({ kind: 'hit', drum: 'kick', velocity: 1, tick }), { kind: 'hit', drum: 'kick', velocity: 1 });
+});
+
+const choose = (browser: Browser, key: RandomChoice['key'], scale: RandomChoice['scale']) => { browser.key.now = { key, scale }; browser.session.sendKey(browser.key.now); };
+
+test('the key is everyone\'s: anyone changes it, someone joining is given it, and it is no edit', async () => {
+  const { live, ann, ben } = await twoInSession();
+  assert.deepEqual(ben.key.from, [null], 'joining takes the session\'s, which nobody just changed');
+  choose(ben, 'D', 'dorian');
+  await live.deliver();
+  assert.deepEqual(ann.key.now, { key: 'D', scale: 'dorian' });
+  assert.deepEqual(ann.key.from, ['ben']);
+  assert.equal(ann.store.canUndo?.() ?? false, false);
+  const cat = live.browser('cat');
+  cat.key.now = { key: 'F#', scale: 'major' };
+  await live.deliver();
+  assert.deepEqual(cat.key.now, { key: 'D', scale: 'dorian' });
+});
+
+test('two people changing the key at once end in the same one, the room\'s last', async () => {
+  const { live, ann, ben } = await twoInSession();
+  choose(ann, 'E', 'minor');
+  choose(ben, 'G', 'major');
+  await live.deliver();
+  assert.deepEqual([ann.key.now, ben.key.now], [{ key: 'G', scale: 'major' }, { key: 'G', scale: 'major' }]);
+  choose(ann, 'A', 'blues');
+  await live.deliver();
+  assert.deepEqual(ben.key.now, { key: 'A', scale: 'blues' });
+  assert.equal(readKey({ key: 'H', scale: 'major' }), null);
+  assert.equal(readKey({ key: 'C', scale: 'toString' }), null);
 });
 
 test('playing alone sends nothing, and only what could be played is taken from someone else', async () => {

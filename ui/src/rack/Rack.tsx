@@ -24,7 +24,8 @@ import ShareDialog from './ShareDialog';
 import LiveSessionDialog from './LiveSessionDialog';
 import AccountDialog, { useAccountUser, useSyncStatus } from './AccountDialog';
 import { projectSync } from '../services/projectSync';
-import { liveJam, liveLocks, livePlace, liveStatus, liveSummary, liveUnavailableReason, retryLiveSession, subscribeLive } from '../services/liveSession';
+import JamKey from './JamKey';
+import { liveJam, liveKey, liveLocks, livePlace, liveStatus, liveSummary, liveUnavailableReason, retryLiveSession, subscribeLive } from '../services/liveSession';
 import { markWalkthroughSeen } from '../services/walkthrough';
 import Walkthrough from './Walkthrough';
 import MidiImportDialog from './MidiImportDialog';
@@ -135,6 +136,8 @@ export default function Rack({ studio }: { studio: Studio }) {
   const peopleText = useSyncExternalStore(subscribeLive, livePeople);
   const people = useMemo(() => parsePeople(peopleText), [peopleText]);
   const snap = useSyncExternalStore(subscribeLive, liveJam.snap);
+  const snapMine = useSyncExternalStore(subscribeLive, liveJam.snapMine);
+  const keyNews = useSyncExternalStore(subscribeLive, liveKey.news);
   const liveMessage = useSyncExternalStore(subscribeLive, liveSummary);
   const lost = useSyncExternalStore(subscribeLive, liveLost);
   // What was just refused because someone else has a lane or the drums locked.
@@ -447,13 +450,23 @@ export default function Rack({ studio }: { studio: Studio }) {
                 {at < people.length - 1 ? ',' : ''}
               </Fragment>
             ))}
+            {people.length > 0 && <JamKey />}
+            {keyNews && <span className="live-key-news">{keyNews}</span>}
             {people.length > 0 && <button
               className={`rack-btn live-snap ${snap ? 'on' : ''}`}
               aria-pressed={snap}
               onClick={() => liveJam.setSnap(!snap)}
-              title="While the music plays, the notes the others play start on the next step here, so the time they take to arrive is not heard"
+              title="While the music plays, each note the others play starts on the step it was played for, so the time it takes to arrive is not heard"
             >
               Snap their notes to the beat
+            </button>}
+            {people.length > 0 && <button
+              className={`rack-btn ${snapMine ? 'on' : ''}`}
+              aria-pressed={snapMine}
+              onClick={() => liveJam.setSnapMine(!snapMine)}
+              title="While the music plays, each note you play waits for the next step, where the others hear it too"
+            >
+              Snap my notes to the beat
             </button>}
             {people.length > 0 && <SessionRecordButton onToggle={() => { void studio.handleRecordSession(); }} />}
             {lost && <button className="rack-btn live-rejoin" onClick={retryLiveSession}>Rejoin Now</button>}

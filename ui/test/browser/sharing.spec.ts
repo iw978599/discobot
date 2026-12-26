@@ -212,6 +212,20 @@ test('two people work on one project together or in turns, and it ends when the 
   await snap.click();
   await expect(snap).toHaveAttribute('aria-pressed', 'false');
   await snap.click();
+  // This person's own notes are snapped only if they ask for it.
+  const mine = page.getByRole('button', { name: 'Snap my notes to the beat', exact: true });
+  await expect(mine).toHaveAttribute('aria-pressed', 'false');
+  await mine.click();
+  await expect(mine).toHaveAttribute('aria-pressed', 'true');
+  await mine.click();
+  // One key and scale for both: each sees the other's change, and who made it.
+  await dana.getByLabel('Session key', { exact: true }).selectOption('D');
+  await dana.getByLabel('Session scale', { exact: true }).selectOption('dorian');
+  await expect(page.getByLabel('Session key', { exact: true })).toHaveValue('D', { timeout: 10_000 });
+  await expect(page.getByLabel('Session scale', { exact: true })).toHaveValue('dorian', { timeout: 10_000 });
+  await expect(page.locator('.live-key-news')).toHaveText('Dana changed the key to D dorian.');
+  await page.getByLabel('Session key', { exact: true }).selectOption('F');
+  await expect(dana.getByLabel('Session key', { exact: true })).toHaveValue('F', { timeout: 10_000 });
   // Dana locks a lane: Ian sees whose it is and cannot change it, until she lets it go.
   const lane = (who: Page) => who.locator('.rack [data-unit="synth-2"]');
   for (const who of [page, dana]) if (onPhone(who)) await who.locator('.unit-bar [data-tab="synth-2"]').click();
