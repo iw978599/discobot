@@ -1681,3 +1681,9 @@ browser's projects or the signed-in session. That is the owner's to decide, by m
 Two more guests of Discobot's own, added to `FEATURED_GUESTS` and `FIRST_PARTY_GUESTS` once the owner had
 allowed the guest instruments built for Discobot onto the list: Struck, an instrument of things that ring, and
 Hollow, a room to be heard in. Not verified by ear.
+
+### Remove All Projects (2027-01-01)
+
+Done: a button at the end of All Projects removes every project from this browser and, signed in, from the
+account, after asking. A project made in another browser is brought here first so that it goes too; one that is
+changed elsewhere in the same moment comes back, as with a single delete. Other people's shared projects are only left.

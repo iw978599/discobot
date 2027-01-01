@@ -72,6 +72,7 @@ export default function ProjectsDialog({ studio, onClose }: { studio: Studio; on
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
   const [deleting, setDeleting] = useState<{ id: string; name: string; from: string } | null>(null);
+  const [removingAll, setRemovingAll] = useState<'ask' | 'busy' | null>(null);
   const [protectedStorage, setProtectedStorage] = useState<boolean | null>(null);
   // The project whose sharing is on show, and why one that was shared could not be opened.
   const [sharing, setSharing] = useState<string | null>(null);
@@ -212,6 +213,25 @@ export default function ProjectsDialog({ studio, onClose }: { studio: Studio; on
         {protectedStorage === false && ' The browser may clear them if it runs short of space, so export the ones you care about.'}
         {' '}Use Project → Export Project for a backup file.
       </p>
+      {studio.projects.length > 0 && (
+        <div className="rack-dialog-actions start">
+          <button className="rack-btn danger" disabled={removingAll === 'busy'} title="Remove every project and start with an empty one" onClick={() => setRemovingAll('ask')}>
+            {removingAll === 'busy' ? 'Removing…' : 'Remove All Projects'}
+          </button>
+        </div>
+      )}
+      {removingAll === 'ask' && (
+        <ConfirmDialog
+          title="Remove all projects?"
+          confirmLabel="Remove All"
+          onCancel={() => setRemovingAll(null)}
+          onConfirm={() => { setRemovingAll('busy'); void studio.handleDeleteAllProjects().finally(() => setRemovingAll(null)); }}
+        >
+          This removes {studio.projects.length === 1 ? 'your 1 project' : `all ${studio.projects.length} projects`}{user ? ` from this browser, and every project in ${user.username}'s account` : ' from this browser'}, with their earlier versions.
+          {user && Object.keys(sync.shared).length > 0 && ' Projects other people shared with you are not deleted for them.'}
+          {' '}It cannot be undone. Export any you want to keep first.
+        </ConfirmDialog>
+      )}
       {deleting && (
         <ConfirmDialog
           title="Delete this project?"

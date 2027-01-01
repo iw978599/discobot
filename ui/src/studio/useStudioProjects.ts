@@ -70,6 +70,15 @@ export function useStudioProjects(core: StudioCore, needs: StudioProjectsNeeds) 
       return ok;
     });
   }, [leaveProject, projectAction]);
+  const handleDeleteAllProjects = useCallback(async () => {
+    leaveProject();
+    // The account's projects are brought here first, or one made in another browser since would be left behind.
+    await projectSync.sync();
+    const result = await localService.deleteAllProjects();
+    if (!result.ok) setStorageError(result.error);
+    if (result.removed.length) void projectSync.noteDeleted(...result.removed);
+    return result.ok;
+  }, [leaveProject]);
   // A project from a file or a share link becomes a new project in the library and is opened.
   const handleImportProject = useCallback(async (data: unknown): Promise<boolean> => {
     leaveProject();
@@ -203,5 +212,5 @@ export function useStudioProjects(core: StudioCore, needs: StudioProjectsNeeds) 
     setMidiImportData(null);
     setMidiImportAssignments({});
   };
-  return { handleExportProject, handleNewProject, handleOpenProject, handleCopyProject, handleRestoreVersion, handleCopyVersion, handleRenameProject, handleDeleteProject, handleImportProject, handleImportProjectFile, handleMidiImportClick, handleMidiImportFile, handleMidiImportApplyAll };
+  return { handleExportProject, handleNewProject, handleOpenProject, handleCopyProject, handleRestoreVersion, handleCopyVersion, handleRenameProject, handleDeleteProject, handleDeleteAllProjects, handleImportProject, handleImportProjectFile, handleMidiImportClick, handleMidiImportFile, handleMidiImportApplyAll };
 }

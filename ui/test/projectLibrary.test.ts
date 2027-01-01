@@ -93,6 +93,20 @@ test('projects can be created, opened, copied, renamed and deleted, each keeping
   assert.deepEqual(await names(service), ['Untitled'], 'deleting the last project starts a fresh one');
 });
 
+test('removing all projects leaves one fresh one, and nothing of the others', async () => {
+  const { load, library } = browser();
+  const service = await load();
+  await service.newProject('One');
+  await service.newProject('Two');
+  const ids = (await service.listProjects()).map(project => project.id);
+  const result = await service.deleteAllProjects();
+  assert.equal(result.ok, true);
+  assert.deepEqual([...result.removed].sort(), [...ids].sort());
+  assert.deepEqual(await names(service), ['Untitled']);
+  assert.equal(ids.includes(service.snapshot().projectId), false);
+  for (const id of ids) assert.deepEqual([await library.get(id), await library.listVersions(id)], [undefined, []]);
+});
+
 test('the open project and the library both survive a reload', async () => {
   const { load } = browser();
   const service = await load();

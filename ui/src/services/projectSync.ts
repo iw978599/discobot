@@ -476,18 +476,20 @@ export function createProjectSync(deps: SyncDeps) {
     },
     // Call after deleting a project here, so it is deleted from the account too. Sync never
     // infers a deletion from a project being absent: lost browser storage must not empty the account.
-    noteDeleted: async (id: string) => {
+    noteDeleted: async (...ids: string[]) => {
       const username = deps.user();
       if (!username) return;
       await running;
       const { meta } = load(username);
-      // Deleting a project someone else shared only removes it here and leaves; it is theirs.
-      const link = meta.shared[id];
-      if (link) { meta.left[id] = link.owner; delete meta.shared[id]; }
-      const linked = meta.projects[id];
-      if (linked && linked.revision > 0) meta.deleted[id] = linked.revision;
-      delete meta.projects[id];
-      meta.localOnly = meta.localOnly.filter(entry => entry !== id);
+      for (const id of ids) {
+        // Deleting a project someone else shared only removes it here and leaves; it is theirs.
+        const link = meta.shared[id];
+        if (link) { meta.left[id] = link.owner; delete meta.shared[id]; }
+        const linked = meta.projects[id];
+        if (linked && linked.revision > 0) meta.deleted[id] = linked.revision;
+        delete meta.projects[id];
+      }
+      meta.localOnly = meta.localOnly.filter(entry => !ids.includes(entry));
       save(username, meta);
       await sync();
     },

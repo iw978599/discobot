@@ -171,7 +171,7 @@ export const MANUAL: ManualSection[] = [
   {
     id: 'help-projects', title: 'Projects and sharing', entries: [
       { title: 'Saving', text: 'The open project saves itself in this browser as you work. The small word beside its name says where it is: Saved (in this browser), In account, Browser only (signed in, but this project is not in the account), Saving, or Not saving when another tab has the project.' },
-      { title: 'All Projects', text: 'Click the project\'s name to see every project in this browser, and open, rename, copy or delete one. **Save a Copy** in the Project menu keeps the project as it is now.' },
+      { title: 'All Projects', text: 'Click the project\'s name to see every project in this browser, and open, rename, copy or delete one. **Remove All Projects**, at the end of the list, clears them all, in your account too if you are signed in. **Save a Copy** in the Project menu keeps the project as it is now.' },
       { title: 'Version History', text: 'Earlier versions of the project, kept as you work, up to twenty. Open one as a project of its own, or put the project back to it.' },
       { title: 'Project files', text: '**Export Project** downloads the whole project as a file, with the imported samples it uses where they fit (12 MB in all). **Import Project** adds one to your projects. It never replaces the open project.' },
       { title: 'Clearing your browser', text: 'Projects and samples live in this browser\'s storage. Clearing the site\'s data deletes them, so export what you want to keep, or keep projects in an account.' },

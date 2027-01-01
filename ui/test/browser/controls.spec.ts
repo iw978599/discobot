@@ -432,6 +432,28 @@ test('piano-roll keyboard navigation, 32-step editing and cancelled painting pre
   expect((await project(page)).synths[0].pattern.steps).toHaveLength(16);
 });
 
+test('all projects can be removed at once, after being asked', async ({ page }) => {
+  await more(page);
+  await page.getByRole('button', { name: /^Project: / }).click();
+  const dialog = page.getByRole('dialog', { name: 'Projects', exact: true });
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await dialog.getByLabel('Project name', { exact: true }).fill('Friday jam');
+  await dialog.getByLabel('Project name', { exact: true }).press('Enter');
+  await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(dialog.getByLabel('Version of Friday jam', { exact: true }).locator('option')).toHaveCount(2);
+  const sure = page.getByRole('dialog', { name: 'Remove all projects?', exact: true });
+  await dialog.getByRole('button', { name: 'Remove All Projects', exact: true }).click();
+  await expect(sure).toContainText('all 2 projects');
+  await expect(sure.getByRole('button', { name: 'Cancel', exact: true }), 'Cancel has the focus, so Enter never removes').toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(sure).toHaveCount(0);
+  await expect(dialog.getByRole('group', { name: 'Project Friday jam', exact: true }), 'nothing was removed').toBeVisible();
+  await dialog.getByRole('button', { name: 'Remove All Projects', exact: true }).click();
+  await sure.getByRole('button', { name: 'Remove All', exact: true }).click();
+  await expect(dialog.getByRole('group', { name: 'Project Untitled', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('group')).toHaveCount(1);
+});
+
 test('projects dialog traps focus, closes with Escape, and renames, copies and deletes projects', async ({ page }) => {
   const opener = page.getByRole('button', { name: /^Project: / });
   await more(page);
@@ -440,7 +462,7 @@ test('projects dialog traps focus, closes with Escape, and renames, copies and d
   await expect(dialog.getByRole('button', { name: 'Close projects', exact: true })).toBeFocused();
   await expect(dialog.getByRole('group', { name: 'Project Untitled', exact: true })).toContainText('Open now');
   await page.keyboard.press('Shift+Tab');
-  await expect(dialog.getByRole('button', { name: 'Delete', exact: true }).last()).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Remove All Projects', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   // On a phone the name is in the top bar's sheet, which went away as the dialog opened: the

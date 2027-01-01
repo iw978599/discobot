@@ -649,6 +649,23 @@ export class LocalProjectService {
     } catch { return { ok: false, error: 'The project could not be deleted.' }; }
   }
 
+  // Empties the library and starts a fresh project. Resolves to the ids that went, even when one could
+  // not be, so that the account is told of exactly those.
+  async deleteAllProjects(): Promise<ProjectResult & { removed: string[] }> {
+    const removed: string[] = [];
+    try {
+      const open = this.state!.projectId;
+      const ids = (await this.library.list()).map(project => project.id);
+      // The open one last: deleting it opens what is left, which is then nothing.
+      for (const id of [...ids.filter(entry => entry !== open), open]) {
+        const result = await this.deleteProject(id);
+        if (!result.ok) return { ...result, error: 'Not every project could be removed.', removed };
+        removed.push(id);
+      }
+      return { ok: true, removed };
+    } catch { return { ok: false, error: 'Not every project could be removed.', removed }; }
+  }
+
   // Checks and repairs a project file without opening it, so a shared song can be shown first.
   readProjectFile(file: unknown): { ok: true; project: State } | { ok: false; error: string } {
     const input = record(file);
