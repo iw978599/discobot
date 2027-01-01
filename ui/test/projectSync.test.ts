@@ -221,6 +221,34 @@ test('a project changed in two browsers is kept twice, and nothing is overwritte
   assert.equal(laptop.service.snapshot().tempo, 150);
 });
 
+test('removing all projects empties the account and every browser, and they do not come back', async () => {
+  const remote = await server();
+  const laptop = await browser(remote);
+  await laptop.signIn();
+  laptop.use();
+  await laptop.service.newProject('One');
+  await laptop.service.newProject('Two');
+  await laptop.run();
+  const phone = await browser(remote);
+  await phone.signIn();
+  // Made on the phone, and not seen on the laptop until it looks.
+  phone.use();
+  await phone.service.newProject('Three');
+  await phone.run();
+
+  await laptop.run();
+  laptop.use();
+  const { removed } = await laptop.service.deleteAllProjects();
+  await laptop.sync.noteDeleted(...removed);
+  assert.deepEqual(await laptop.names(), ['Untitled']);
+  assert.deepEqual(await accountNames(remote), ['Untitled'], 'only the fresh one is in the account');
+  await laptop.run();
+  assert.deepEqual(await laptop.names(), ['Untitled']);
+  await phone.run();
+  const left = await phone.names();
+  for (const name of ['One', 'Two', 'Three']) assert.equal(left.includes(name), false, name);
+});
+
 test('deleting a project removes it everywhere, unless it was changed elsewhere first', async () => {
   const remote = await server();
   const laptop = await browser(remote);
